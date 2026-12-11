@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab Editor | JM</title>
+<link rel="icon" type="image/png" href="data/favicon.png">
+<!--
+  Text tab editor. Everything runs in this page; no outside scripts are loaded,
+  so nothing else on the page can read the GitHub token kept in localStorage.
+
+  Storage
+    - Every tab autosaves to this browser (localStorage "tabEditor.docs").
+    - "Back up" writes tabs as .txt files into a secret GitHub Gist, using a
+      token with only the "gist" scope. Each backup is a new gist revision.
+-->
+<style>
+  :root {
+    --bg: #15171a;
+    --panel: #1d2024;
+    --panel-2: #25292e;
+    --text: #e6e6e6;
+    --muted: #8b929a;
+    --accent: #e0a84a;
+    --ok: #7bc47f;
+    --err: #ff6b6b;
+    --sidebar-w: 260px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  button, input { font: inherit; }
+
+  .app { display: flex; height: 100vh; height: 100dvh; }
+
+  /* ---------- sidebar ---------- */
+  aside { width: var(--sidebar-w); flex: none; background: var(--panel); display: flex;
+    flex-direction: column; border-right: 1px solid #000; transition: margin-left .15s ease; }
+  .app.hide-sidebar aside { margin-left: calc(-1 * var(--sidebar-w)); }
+  .links { padding: 10px 14px 0; display: flex; justify-content: space-between; }
+  .links a { color: var(--muted); text-decoration: none; font-size: 13px; }
+  .links a:hover { color: var(--text); }
+  .side-actions { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid #000; }
+  .side-actions button { flex: 1; }
+
+  .docs { flex: 1; overflow-y: auto; padding: 6px 0 20px; }
+  .doc { display: block; width: 100%; text-align: left; border: 0; background: none;
+    color: var(--text); padding: 8px 14px 8px 18px; cursor: pointer;
+    border-left: 3px solid transparent; }
+  .doc:hover { background: var(--panel-2); }
+  .doc.active { border-left-color: var(--accent); background: var(--panel-2); color: var(--accent); }
+  .doc small { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; }
+  .doc small.pending { color: var(--accent); }
+
+  .help { padding: 10px 14px; border-top: 1px solid #000; color: var(--muted); font-size: 12px; line-height: 1.8; }
+  kbd { background: var(--panel-2); border: 1px solid #3a3f45; border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, monospace; color: var(--text); }
+
+  /* ---------- buttons ---------- */
+  .btn { background: var(--panel-2); border: 1px solid #343a41; color: var(--text);
+    border-radius: 5px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: #4a525b; background: #2c3137; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1a1a; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger:hover { border-color: var(--err); color: var(--err); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  /* ---------- main ---------- */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .top { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    background: var(--panel); border-bottom: 1px solid #000; }
+  .top .icon { background: none; border: 0; color: var(--text); font-size: 16px; cursor: pointer;
+    padding: 2px 6px; border-radius: 5px; }
+  .top .icon:hover { background: var(--panel-2); }
+  #title { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; color: var(--text);
+    font-size: 17px; font-weight: 600; padding: 4px 8px; border-radius: 5px; outline: none; }
+  #title:hover { border-color: #333; }
+  #title:focus { border-color: var(--accent); background: var(--bg); }
+
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px;
+    background: var(--panel); border-bottom: 1px solid #000; }
+  .tools .sep { width: 1px; background: #343a41; margin: 2px 4px; }
+
+  .editor-wrap { flex: 1; min-height: 0; display: flex; background: #1a1c1f; }
+  #editor { flex: 1; resize: none; border: 0; outline: none; background: transparent; color: #f0f0f0;
+    font: 15px/1.45 ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+    padding: 16px 18px; white-space: pre; overflow: auto; tab-size: 4; caret-color: var(--accent); }
+  #editor::selection { background: rgba(224, 168, 74, .35); }
+
+  .status { display: flex; justify-content: space-between; gap: 12px; padding: 5px 12px;
+    background: var(--panel); border-top: 1px solid #000; color: var(--muted); font-size: 12px; }
+  .status .ok { color: var(--ok); }
+  .status .pending { color: var(--accent); }
+  .status .err { color: var(--err); }
+
+  /* ---------- settings dialog ---------- */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid #343a41; border-radius: 8px;
+    padding: 20px 22px; width: min(460px, calc(100% - 32px)); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin: 0 0 6px; font-size: 18px; }
+  dialog p { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+  dialog label { display: block; margin: 12px 0 4px; font-size: 13px; }
+  dialog input { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #333;
+    background: var(--bg); color: var(--text); outline: none; font-family: ui-monospace, monospace; }
+  dialog input:focus { border-color: var(--accent); }
+  .dialog-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .dialog-actions .grow { flex: 1; }
+  #settingsMsg { min-height: 18px; margin-top: 10px; font-size: 13px; }
+
+  @media (max-width: 700px) {
+    :root { --sidebar-w: 80vw; }
+    aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 5; }
+    .help { display: none; }
+    #editor { font-size: 14px; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside>
+    <div class="links">
+      <a href="tabs.html">‹ Tab viewer</a>
+      <a href="about.html">JM Photography</a>
+    </div>
+    <div class="side-actions">
+      <button class="btn primary" id="btnNew">+ New tab</button>
+      <button class="btn" id="btnRestore" title="Bring in tabs from your Gist backup">Restore</button>
+    </div>
+    <div class="docs" id="docs"></div>
+    <div class="help">
+      On staff lines, typing <b>overwrites</b>.<br>
+      <kbd>Space</kbd> skip &nbsp; <kbd>Bksp</kbd> clear<br>
+      <kbd>Enter</kbd> line below staff (before its first letter: above)<br>
+      <kbd>Alt</kbd>+<kbd>N</kbd> new staff &nbsp; <kbd>Alt</kbd>+<kbd>E</kbd> add measure<br>
+      <kbd>Alt</kbd>+<kbd>I</kbd> / <kbd>Alt</kbd>+<kbd>D</kbd> insert / delete column<br>
+      <kbd>Alt</kbd>+<kbd>C</kbd> / <kbd>V</kbd> / <kbd>X</kbd> copy / paste / delete measure<br>
+      <kbd>Alt</kbd>+<kbd>B</kbd> bar line &nbsp; <kbd>Ctrl</kbd>+<kbd>S</kbd> back up
+    </div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <button class="icon" id="btnSidebar" title="Toggle sidebar">☰</button>
+      <input id="title" placeholder="Untitled" autocomplete="off" spellcheck="false">
+      <button class="btn" id="btnDownload" title="Download this tab as a .txt file">Download</button>
+      <button class="btn danger" id="btnDelete" title="Delete this tab from this browser">Delete</button>
+      <button class="btn" id="btnSettings" title="Backup settings">⚙</button>
+      <button class="btn primary" id="btnBackup" title="Back up all changed tabs to your Gist (Ctrl+S)">Back up</button>
+    </div>
+
+    <div class="tools">
+      <button class="btn" id="btnStaff" title="Add a 6-string staff below (Alt+N)">+ Staff</button>
+      <button class="btn" id="btnExtend" title="Add a 16-dash measure to this staff (Alt+E)">+ Measure</button>
+      <span class="sep"></span>
+      <button class="btn" id="btnInsCol" title="Insert a column at the cursor on all strings (Alt+I)">Insert column</button>
+      <button class="btn" id="btnDelCol" title="Delete the column at the cursor on all strings (Alt+D)">Delete column</button>
+      <button class="btn" id="btnBar" title="Put a bar line at the cursor on all strings (Alt+B)">Bar line |</button>
+      <span class="sep"></span>
+      <button class="btn" id="btnCopyM" title="Copy the measure the cursor is in, all strings (Alt+C)">Copy measure</button>
+      <button class="btn" id="btnPasteM" title="Replace the measure the cursor is in with the copied one; after the last bar line it adds a new measure (Alt+V)">Paste measure</button>
+      <button class="btn danger" id="btnDelM" title="Delete the measure the cursor is in, all strings (Alt+X)">Delete measure</button>
+    </div>
+
+    <div class="editor-wrap">
+      <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+    </div>
+
+    <div class="status">
+      <span id="statusLeft"></span>
+      <span id="statusRight"></span>
+    </div>
+  </main>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <h2>Backup settings</h2>
+    <p>Stored only in this browser. Set this up once on each device you use.</p>
+    <label for="gistId">Gist ID</label>
+    <input id="gistId" autocomplete="off" spellcheck="false" placeholder="32 characters, 0-9 and a-f">
+    <label for="token">GitHub token (gist scope only)</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…">
+    <div id="settingsMsg"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn danger" id="btnForget">Forget token</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="btnTest">Test</button>
+      <button type="button" class="btn" id="btnCancel">Cancel</button>
+      <button type="button" class="btn primary" id="btnSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const app = $("app"), editor = $("editor"), titleInput = $("title");
+
+const KEYS = {
+  docs: "tabEditor.docs",
+  current: "tabEditor.current",
+  measure: "tabEditor.copiedMeasure",
+  gistId: "tabEditor.gistId",
+  token: "tabEditor.token",
+};
+
+const STAFF = /^[A-Ga-g][#b]? *\|/;      // a staff line: e|---, E |---, Bb|---, ...
+const TUNING = ["e", "B", "G", "D", "A", "E"];
+const STRINGS = TUNING.length;
+const MEASURE = 16;                     // dashes per measure: |----------------|
+const NEW_STAFF_MEASURES = 2;
+
+// ==========================
+// Documents (localStorage)
+// ==========================
+// doc = { id, title, text, created, updated, backupName, backedUpText }
+
+let docs = loadDocs();
+let current = null;
+
+function loadDocs() {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEYS.docs) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+
+function saveDocs() {
+  try {
+    localStorage.setItem(KEYS.docs, JSON.stringify(docs));
+    return true;
+  } catch (err) {
+    console.error(err);
+    setStatus("Couldn't save in this browser (storage full?). Download or back up now.", "err");
+    return false;
+  }
+}
+
+const measureText = () => "-".repeat(MEASURE) + "|";
+
+function staffText(measures = NEW_STAFF_MEASURES, names = TUNING) {
+  return names.map(n => `${n}|` + measureText().repeat(measures)).join("\n");
+}
+
+function newDoc(title = "", text = null) {
+  const now = Date.now();
+  const doc = {
+    id: now.toString(36) + Math.random().toString(36).slice(2, 7),
+    title,
+    text: text ?? staffText() + "\n",
+    created: now,
+    updated: now,
+    backupName: null,
+    backedUpText: null,
+  };
+  docs.unshift(doc);
+  saveDocs();
+  return doc;
+}
+
+const displayTitle = (d) => d.title.trim() || "Untitled";
+
+// Backup file name for each doc: its title, made safe and unique across all tabs.
+function backupNames() {
+  const names = new Map(), used = new Set();
+  const byAge = [...docs].sort((a, b) => a.created - b.created);
+  for (const d of byAge) {
+    const base = displayTitle(d).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Untitled";
+    let name = `${base}.txt`, n = 2;
+    while (used.has(name.toLowerCase()) || name.toLowerCase() === "readme.txt") name = `${base} (${n++}).txt`;
+    used.add(name.toLowerCase());
+    names.set(d.id, name);
+  }
+  return names;
+}
+
+function needsBackup(d, names = backupNames()) {
+  return d.text.trim() !== "" && (d.text !== d.backedUpText || d.backupName !== names.get(d.id));
+}
+
+// ==========================
+// Sidebar + current doc
+// ==========================
+
+function renderList() {
+  const list = $("docs");
+  const names = backupNames();
+  list.innerHTML = "";
+  const sorted = [...docs].sort((a, b) => b.updated - a.updated);
+  for (const d of sorted) {
+    const b = document.createElement("button");
+    b.className = "doc" + (d === current ? " active" : "");
+    b.textContent = displayTitle(d);
+    const small = document.createElement("small");
+    const pending = needsBackup(d, names);
+    small.textContent = (pending ? "● not backed up · " : "") + timeAgo(d.updated);
+    if (pending) small.className = "pending";
+    b.appendChild(small);
+    b.onclick = () => { openDoc(d); if (isNarrow()) app.classList.add("hide-sidebar"); };
+    list.appendChild(b);
+  }
+}
+
+function openDoc(d) {
+  flushEdit();
+  current = d;
+  localStorage.setItem(KEYS.current, d.id);
+  titleInput.value = d.title;
+  editor.value = d.text;
+  document.title = displayTitle(d) + " · Tab Editor";
+  // Put the caret on the first staff, just after "e|-", ready to type.
+  const m = /^[A-Ga-g][#b]? *\|/m.exec(d.text);
+  const pos = m ? m.index + m[0].length : 0;
+  editor.setSelectionRange(pos, pos);
+  editor.scrollTop = 0;
+  editor.scrollLeft = 0;
+  renderList();
+  updateStatus();
+}
+
+// Autosave: copy the editor into the doc shortly after typing stops.
+let editTimer = null;
+function onEdit() {
+  clearTimeout(editTimer);
+  editTimer = setTimeout(flushEdit, 300);
+  statusOverride = null;
+  updateStatus("Saving…");
+}
+function flushEdit() {
+  clearTimeout(editTimer);
+  if (!current) return;
+  const text = editor.value, title = titleInput.value;
+  if (text === current.text && title === current.title) { updateStatus(); return; }
+  current.text = text;
+  current.title = title;
+  current.updated = Date.now();
+  document.title = displayTitle(current) + " · Tab Editor";
+  if (saveDocs()) updateStatus();
+  renderList();
+}
+
+// ==========================
+// Status bar
+// ==========================
+
+let statusOverride = null;
+function setStatus(msg, kind = "") {
+  statusOverride = { msg, kind };
+  paintStatus();
+  clearTimeout(setStatus.t);
+  if (kind !== "err") setStatus.t = setTimeout(() => { statusOverride = null; paintStatus(); }, 4000);
+}
+
+let lastSaving = null;
+function updateStatus(saving = null) {
+  lastSaving = saving;
+  paintStatus();
+}
+
+function paintStatus() {
+  const left = $("statusLeft"), right = $("statusRight");
+  if (statusOverride) {
+    left.innerHTML = `<span class="${statusOverride.kind}">${escapeHtml(statusOverride.msg)}</span>`;
+  } else if (!current) {
+    left.textContent = "";
+  } else if (lastSaving) {
+    left.textContent = lastSaving;
+  } else {
+    const pending = needsBackup(current);
+    const cloud = !hasSettings() ? `<span class="pending">Backup not set up (⚙)</span>`
+      : pending ? `<span class="pending">● Not backed up</span>`
+      : current.backedUpText ? `<span class="ok">✓ Backed up</span>` : "";
+    left.innerHTML = `Saved in this browser${cloud ? " · " + cloud : ""}`;
+  }
+  const pos = editor.selectionStart, text = editor.value;
+  const ls = text.lastIndexOf("\n", pos - 1) + 1;
+  const line = text.slice(0, pos).split("\n").length;
+  right.textContent = `Line ${line}, Col ${pos - ls + 1}`;
+}
+
+// ==========================
+// Editing helpers
+// ==========================
+
+// Replace text through the browser's own editing so Ctrl+Z still works.
+function replaceRange(start, end, str, caret = start + str.length) {
+  editor.focus();
+  editor.setSelectionRange(start, end);
+  let ok = false;
+  try { ok = document.execCommand("insertText", false, str); } catch { ok = false; }
+  if (!ok || editor.value.slice(start, start + str.length) !== str) {
+    editor.setRangeText(str, start, end, "end");
+    onEdit();
+  }
+  editor.setSelectionRange(caret, caret);
+}
+
+function lineBounds(text, pos) {
+  const start = text.lastIndexOf("\n", pos - 1) + 1;
+  let end = text.indexOf("\n", pos);
+  if (end === -1) end = text.length;
+  return { start, end, line: text.slice(start, end) };
+}
+
+// The staff (run of consecutive staff lines) containing the caret, or null.
+function staffAt(pos) {
+  const text = editor.value;
+  const lines = text.split("\n");
+  const starts = [];
+  let off = 0;
+  for (const l of lines) { starts.push(off); off += l.length + 1; }
+  let idx = text.slice(0, pos).split("\n").length - 1;
+  if (!STAFF.test(lines[idx])) return null;
+  let runStart = idx, runEnd = idx;
+  while (runStart > 0 && STAFF.test(lines[runStart - 1])) runStart--;
+  while (runEnd < lines.length - 1 && STAFF.test(lines[runEnd + 1])) runEnd++;
+  // Staffs written with no blank line between them form one long run:
+  // treat it as consecutive 6-string staffs.
+  let first = runStart, last = runEnd;
+  if (runEnd - runStart + 1 > STRINGS) {
+    first = runStart + Math.floor((idx - runStart) / STRINGS) * STRINGS;
+    last = Math.min(first + STRINGS - 1, runEnd);
+  }
+  return {
+    lines: lines.slice(first, last + 1),
+    start: starts[first],
+    end: starts[last] + lines[last].length,
+    row: idx - first,
+    col: pos - starts[idx],
+  };
+}
+
+const prefixLen = (line) => line.indexOf("|") + 1;
+
+// Apply fn(line) to every line of the staff at the caret; caret moves by caretShift on its line.
+function editStaff(fn, caretShift = 0) {
+  const pos = editor.selectionStart;
+  const s = staffAt(pos);
+  if (!s) { setStatus("Put the cursor on a staff first."); return; }
+  const out = s.lines.map(fn);
+  let caret = s.start;
+  for (let i = 0; i < s.row; i++) caret += out[i].length + 1;
+  caret += Math.min(Math.max(s.col + caretShift, prefixLen(out[s.row])), out[s.row].length);
+  replaceRange(s.start, s.end, out.join("\n"), caret);
+}
+
+function columnOf(s) {
+  // Column to act on: never inside the "e|" name area.
+  return Math.max(s.col, ...s.lines.map(prefixLen));
+}
+
+function insertColumn() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  const col = columnOf(s);
+  editStaff(l => l.length >= col ? l.slice(0, col) + "-" + l.slice(col) : l);
+}
+
+function deleteColumn() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  const col = columnOf(s);
+  editStaff(l => col < l.length ? l.slice(0, col) + l.slice(col + 1) : l);
+}
+
+function barLine() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  const col = columnOf(s);
+  editStaff(l => {
+    const padded = l.length <= col ? l + "-".repeat(col - l.length + 1) : l;
+    return padded.slice(0, col) + "|" + padded.slice(col + 1);
+  }, 1);
+}
+
+function extendStaff() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  // Even out ragged lines, then add one full measure after the closing bar.
+  const body = s.lines.map(l => l.endsWith("|") && l.length > prefixLen(l) ? l.slice(0, -1) : l);
+  const width = Math.max(...body.map(l => l.length));
+  editStaff((l, i) => body[i].padEnd(width, "-") + "|" + measureText());
+}
+
+// ---------- copy / paste measure ----------
+
+// Split a staff line into its name ("E |") and the measures between bar lines.
+function measuresOf(line) {
+  const head = line.slice(0, prefixLen(line));
+  const parts = line.slice(head.length).split("|");
+  if (line.length > head.length && line.endsWith("|")) parts.pop();
+  return { head, parts };
+}
+
+// Which measure (0 = first) a column falls in; past the last bar = parts.length.
+function measureIndexAt(line, col) {
+  const pre = prefixLen(line);
+  if (col <= pre) return 0;
+  return (line.slice(pre, col).match(/\|/g) || []).length;
+}
+
+function copyMeasure() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  const count = measuresOf(s.lines[s.row]).parts.length;
+  const k = Math.min(measureIndexAt(s.lines[s.row], s.col), count - 1);
+  const rows = s.lines.map(l => {
+    const { parts } = measuresOf(l);
+    return parts[Math.min(k, parts.length - 1)] ?? "";
+  });
+  localStorage.setItem(KEYS.measure, JSON.stringify(rows));
+  setStatus(`Copied measure ${k + 1}.`, "ok");
+  editor.focus();
+}
+
+function pasteMeasure() {
+  let rows;
+  try { rows = JSON.parse(localStorage.getItem(KEYS.measure) || "null"); } catch { rows = null; }
+  if (!Array.isArray(rows) || !rows.length) return setStatus("Copy a measure first.");
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+
+  const width = Math.max(...rows.map(r => r.length));
+  const k = measureIndexAt(s.lines[s.row], s.col);
+  const append = k >= measuresOf(s.lines[s.row]).parts.length;
+
+  let pastedAt = k;
+  const out = s.lines.map((l, i) => {
+    const { head, parts } = measuresOf(l);
+    const m = (rows[i] ?? "").padEnd(width, "-");
+    if (append) {
+      parts.push(m);
+      if (i === s.row) pastedAt = parts.length - 1;
+    } else {
+      while (parts.length < k) parts.push("-".repeat(MEASURE));
+      parts[k] = m;
+    }
+    return head + parts.join("|") + "|";
+  });
+
+  // Caret: first column of the next measure (or after the last bar), so
+  // pressing Paste again fills the following measure.
+  const { head, parts } = measuresOf(out[s.row]);
+  let col = head.length;
+  for (let j = 0; j <= pastedAt; j++) col += parts[j].length + 1;
+  let caret = s.start;
+  for (let i = 0; i < s.row; i++) caret += out[i].length + 1;
+  replaceRange(s.start, s.end, out.join("\n"), caret + col);
+  setStatus(append ? "Added the copied measure at the end." : `Pasted into measure ${k + 1}.`, "ok");
+}
+
+function deleteMeasure() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  const count = measuresOf(s.lines[s.row]).parts.length;
+  if (count <= 1) return setStatus("That's the staff's only measure. Select the staff and delete it as text instead.");
+  const k = Math.min(measureIndexAt(s.lines[s.row], s.col), count - 1);
+
+  const out = s.lines.map(l => {
+    const { head, parts } = measuresOf(l);
+    if (k < parts.length) parts.splice(k, 1);
+    return head + parts.join("|") + "|";
+  });
+
+  // Caret: start of the measure that moved into this spot, or after the last bar.
+  const { head, parts } = measuresOf(out[s.row]);
+  let col = head.length;
+  for (let j = 0; j < Math.min(k, parts.length); j++) col += parts[j].length + 1;
+  let caret = s.start;
+  for (let i = 0; i < s.row; i++) caret += out[i].length + 1;
+  replaceRange(s.start, s.end, out.join("\n"), caret + col);
+  setStatus(`Deleted measure ${k + 1}.`, "ok");
+}
+
+function addStaff() {
+  const text = editor.value, pos = editor.selectionStart;
+  const s = staffAt(pos);
+  let names = TUNING, measures = NEW_STAFF_MEASURES, at;
+  if (s) {
+    // Same strings, and as many 16-dash measures as fit the staff above.
+    names = s.lines.map(l => l.slice(0, prefixLen(l) - 1));
+    const width = Math.max(...s.lines.map(l => l.length - prefixLen(l)));
+    measures = Math.max(1, Math.round(width / (MEASURE + 1)));
+    at = s.end;
+  } else {
+    at = lineBounds(text, pos).end;
+  }
+  const block = staffText(measures, names);
+  const before = at === 0 && text === "" ? "" : "\n\n";
+  const caret = at + before.length + names[0].length + 1;   // just after "e|"
+  replaceRange(at, at, before + block, caret);
+}
+
+// ==========================
+// Keyboard: overtype on staff lines
+// ==========================
+
+editor.addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
+
+  if (e.altKey && !e.ctrlKey && !e.metaKey) {
+    const k = e.key.toLowerCase();
+    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure };
+    if (map[k]) { e.preventDefault(); map[k](); }
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) return;
+
+  const s = editor.selectionStart;
+  if (s !== editor.selectionEnd) return;
+  const text = editor.value;
+  const { start, end, line } = lineBounds(text, s);
+  if (!STAFF.test(line)) return;
+  const col = s - start, pre = prefixLen(line);
+
+  if (e.key === "Enter") {
+    // Never split a staff: open a free line below it. Only with the cursor
+    // before the staff's very first letter does Enter open a line above it
+    // (room for "Verse:", or to separate two staffs that touch).
+    e.preventDefault();
+    const st = staffAt(s);
+    if (s === st.start) replaceRange(st.start, st.start, "\n", st.start);
+    else replaceRange(st.end, st.end, "\n");
+  } else if (e.key === " ") {
+    if (col < pre || s >= end) return;
+    e.preventDefault();
+    editor.setSelectionRange(s + 1, s + 1);
+    paintStatus();
+  } else if (e.key === "Backspace") {
+    if (col <= pre) return;
+    e.preventDefault();
+    replaceRange(s - 1, s, "-", s - 1);
+  } else if (e.key === "Delete") {
+    if (col < pre || s >= end) return;
+    e.preventDefault();
+    replaceRange(s, s + 1, "-", s);
+  } else if (e.key.length === 1) {
+    if (col < pre || s >= end) return;      // name area or end of line: normal typing
+    e.preventDefault();
+    replaceRange(s, s + 1, e.key, s + 1);
+  }
+});
+
+editor.addEventListener("input", onEdit);
+titleInput.addEventListener("input", onEdit);
+titleInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); editor.focus(); }
+});
+["keyup", "click", "select"].forEach(ev => editor.addEventListener(ev, paintStatus));
+
+// ==========================
+// GitHub Gist backup
+// ==========================
+
+const getGistId = () => (localStorage.getItem(KEYS.gistId) || "").trim();
+const getToken = () => (localStorage.getItem(KEYS.token) || "").trim();
+const hasSettings = () => !!(getGistId() && getToken());
+
+async function gist(method, body, gistId = getGistId(), token = getToken()) {
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+      method,
+      cache: "no-store",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Couldn't reach GitHub. Check your internet connection.");
+  }
+  if (res.ok) return res.json();
+  if (res.status === 401) throw new Error("GitHub rejected the token. It may have expired or been deleted: make a new one (⚙).");
+  if (res.status === 404) throw new Error("Gist not found. Check the Gist ID, and that the token has the gist scope and belongs to the gist's account.");
+  if (res.status === 403 || res.status === 429) throw new Error("GitHub is limiting requests right now. Try again in a minute.");
+  if (res.status === 422) throw new Error("GitHub refused the backup (422). A tab may be empty or too large.");
+  throw new Error(`GitHub error ${res.status}.`);
+}
+
+let busy = false;
+async function backup() {
+  flushEdit();
+  if (!hasSettings()) { openSettings("Add your Gist ID and token to turn on backups."); return; }
+  if (busy) return;
+  const names = backupNames();
+  const changed = docs.filter(d => needsBackup(d, names));
+  if (!changed.length) { setStatus("Everything is already backed up.", "ok"); return; }
+
+  const files = {};
+  const claimed = new Set(docs.map(d => names.get(d.id)));
+  for (const d of changed) {
+    const name = names.get(d.id);
+    files[name] = { content: d.text };
+    // Renamed tab: remove its old file (it stays in the gist's history).
+    if (d.backupName && d.backupName !== name && !claimed.has(d.backupName)) files[d.backupName] = null;
+  }
+
+  busy = true;
+  $("btnBackup").disabled = true;
+  setStatus(`Backing up ${changed.length} tab${changed.length > 1 ? "s" : ""}…`);
+  try {
+    await gist("PATCH", { files });
+    for (const d of changed) { d.backupName = names.get(d.id); d.backedUpText = d.text; }
+    saveDocs();
+    renderList();
+    setStatus(`Backed up ${changed.length} tab${changed.length > 1 ? "s" : ""} ✓`, "ok");
+  } catch (err) {
+    setStatus(err.message, "err");
+  } finally {
+    busy = false;
+    $("btnBackup").disabled = false;
+  }
+}
+
+async function restore() {
+  flushEdit();
+  if (!hasSettings()) { openSettings("Add your Gist ID and token to restore from your backup."); return; }
+  if (busy) return;
+  busy = true;
+  setStatus("Reading your backup…");
+  try {
+    const g = await gist("GET");
+    let added = 0, copies = 0;
+    for (const [name, f] of Object.entries(g.files || {})) {
+      if (!name.toLowerCase().endsWith(".txt") || name.toLowerCase() === "readme.txt") continue;
+      let content = f.content;
+      if (f.truncated) content = await (await fetch(f.raw_url)).text();
+      const title = name.slice(0, -4);
+      const local = docs.find(d => d.backupName === name);
+      if (local && local.text === content) continue;
+      if (local) {
+        // Keep both: the local tab has changes the backup doesn't.
+        newDoc(`${title} (from backup)`, content);
+        copies++;
+      } else {
+        const d = newDoc(title, content);
+        d.backupName = name;
+        d.backedUpText = content;
+        added++;
+      }
+    }
+    saveDocs();
+    renderList();
+    if (!added && !copies) setStatus("Nothing new in your backup: this browser already has it all.", "ok");
+    else setStatus(`Restored ${added} tab${added === 1 ? "" : "s"}` +
+      (copies ? `, plus ${copies} backup cop${copies === 1 ? "y" : "ies"} of tabs that differ here` : "") + " ✓", "ok");
+  } catch (err) {
+    setStatus(err.message, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+// ==========================
+// Settings dialog
+// ==========================
+
+const dlg = $("settings");
+function openSettings(msg = "") {
+  $("gistId").value = getGistId();
+  $("token").value = getToken();
+  showSettingsMsg(msg);
+  dlg.showModal();
+  (getGistId() ? $("token") : $("gistId")).focus();
+}
+function showSettingsMsg(msg, kind = "") {
+  const el = $("settingsMsg");
+  el.textContent = msg;
+  el.style.color = kind === "err" ? "var(--err)" : kind === "ok" ? "var(--ok)" : "var(--muted)";
+}
+function readSettingsForm() {
+  // Accept a pasted gist URL or embed code as well as a bare ID.
+  const raw = $("gistId").value.trim();
+  const m = raw.match(/gist\.github(?:usercontent)?\.com\/[^\/\s"']+\/([0-9a-f]+)/i);
+  return { gistId: m ? m[1] : raw, token: $("token").value.trim() };
+}
+function validSettings({ gistId, token }) {
+  if (!/^[0-9a-f]{20,40}$/i.test(gistId)) { showSettingsMsg("That Gist ID doesn't look right: it should be letters a-f and digits only.", "err"); return false; }
+  if (!token) { showSettingsMsg("Paste your token.", "err"); return false; }
+  return true;
+}
+
+$("btnSave").onclick = () => {
+  const s = readSettingsForm();
+  if (!validSettings(s)) return;
+  localStorage.setItem(KEYS.gistId, s.gistId);
+  localStorage.setItem(KEYS.token, s.token);
+  dlg.close();
+  setStatus("Backup settings saved.", "ok");
+  renderList();
+};
+$("btnTest").onclick = async () => {
+  const s = readSettingsForm();
+  if (!validSettings(s)) return;
+  showSettingsMsg("Checking…");
+  try {
+    const g = await gist("GET", null, s.gistId, s.token);
+    showSettingsMsg(`Connected ✓ "${g.description || "gist"}", ${Object.keys(g.files || {}).length} file(s).`, "ok");
+  } catch (err) {
+    showSettingsMsg(err.message, "err");
+  }
+};
+$("btnForget").onclick = () => {
+  localStorage.removeItem(KEYS.token);
+  $("token").value = "";
+  showSettingsMsg("Token removed from this browser.", "ok");
+  paintStatus();
+};
+$("btnCancel").onclick = () => dlg.close();
+
+// ==========================
+// Other actions
+// ==========================
+
+function download() {
+  flushEdit();
+  if (!current) return;
+  const blob = new Blob([current.text.replace(/\n/g, "\r\n")], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = backupNames().get(current.id);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function deleteCurrent() {
+  if (!current) return;
+  const backedUp = current.backupName ? " Its last backup stays in your Gist." : "";
+  if (!confirm(`Delete "${displayTitle(current)}" from this browser?${backedUp}`)) return;
+  docs = docs.filter(d => d !== current);
+  saveDocs();
+  current = null;
+  openDoc(docs[0] || newDoc());
+}
+
+function timeAgo(t) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(t).toLocaleDateString();
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+const isNarrow = () => window.matchMedia("(max-width: 700px)").matches;
+
+$("btnNew").onclick = () => {
+  flushEdit();
+  openDoc(newDoc());
+  titleInput.focus();
+  if (isNarrow()) app.classList.add("hide-sidebar");
+};
+$("btnRestore").onclick = restore;
+$("btnBackup").onclick = backup;
+$("btnSettings").onclick = () => openSettings();
+$("btnDownload").onclick = download;
+$("btnDelete").onclick = deleteCurrent;
+$("btnSidebar").onclick = () => app.classList.toggle("hide-sidebar");
+$("btnStaff").onclick = addStaff;
+$("btnExtend").onclick = extendStaff;
+$("btnInsCol").onclick = insertColumn;
+$("btnDelCol").onclick = deleteColumn;
+$("btnBar").onclick = barLine;
+$("btnCopyM").onclick = copyMeasure;
+$("btnPasteM").onclick = pasteMeasure;
+$("btnDelM").onclick = deleteMeasure;
+
+// Toolbar buttons shouldn't steal the cursor from the editor.
+document.querySelectorAll(".tools button").forEach(b =>
+  b.addEventListener("mousedown", e => e.preventDefault()));
+
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); backup(); }
+});
+window.addEventListener("beforeunload", flushEdit);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushEdit(); });
+
+// Another tab of this page changed the saved tabs: pick up the changes.
+window.addEventListener("storage", (e) => {
+  if (e.key !== KEYS.docs) return;
+  docs = loadDocs();
+  const same = current && docs.find(d => d.id === current.id);
+  current = null;
+  openDoc(same || docs[0] || newDoc());
+});
+
+setInterval(renderList, 60000);   // keep "x min ago" fresh
+
+// ==========================
+// Start
+// ==========================
+
+if (isNarrow()) app.classList.add("hide-sidebar");
+const startId = localStorage.getItem(KEYS.current);
+openDoc(docs.find(d => d.id === startId) || docs[0] || newDoc());
+</script>
+</body>
+</html>

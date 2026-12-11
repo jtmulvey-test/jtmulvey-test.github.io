@@ -26,6 +26,7 @@
     flex-direction: column; border-right: 1px solid #000; transition: margin-left .15s ease; }
   .app.hide-sidebar aside, .app.focus aside { margin-left: calc(-1 * var(--sidebar-w)); }
 
+  .home-links { display: flex; justify-content: space-between; }
   .home { display: block; padding: 10px 14px 0; color: var(--muted); text-decoration: none; font-size: 13px; }
   .home:hover { color: var(--text); }
 
@@ -88,7 +89,10 @@
 <body>
 <div class="app" id="app">
   <aside>
-    <a class="home" href="about.html">‹ Back to JM Photography</a>
+    <div class="home-links">
+      <a class="home" href="about.html">‹ Back to JM Photography</a>
+      <a class="home" href="tab-editor.html">✎ Editor</a>
+    </div>
     <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
     <div class="list" id="list"></div>
     <div class="help">
