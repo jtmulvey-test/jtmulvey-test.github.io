@@ -64,6 +64,7 @@
   .btn.primary:hover { filter: brightness(1.08); }
   .btn.danger:hover { border-color: var(--err); color: var(--err); }
   .btn:disabled { opacity: .5; cursor: default; }
+  .btn.on { border-color: var(--accent); color: var(--accent); }
 
   /* ---------- main ---------- */
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -159,6 +160,8 @@
       <button class="btn" id="btnCopyM" title="Copy the measure the cursor is in, all strings (Alt+C)">Copy measure</button>
       <button class="btn" id="btnPasteM" title="Replace the measure the cursor is in with the copied one; after the last bar line it adds a new measure (Alt+V)">Paste measure</button>
       <button class="btn danger" id="btnDelM" title="Delete the measure the cursor is in, all strings (Alt+X)">Delete measure</button>
+      <span class="sep"></span>
+      <button class="btn" id="btnExpand" title="Show measures spaced in groups of 4: | ---- ---- ---- ---- |. Display only: tabs are still saved compact.">Expanded view</button>
     </div>
 
     <div class="editor-wrap">
@@ -199,6 +202,7 @@ const KEYS = {
   docs: "tabEditor.docs",
   current: "tabEditor.current",
   measure: "tabEditor.copiedMeasure",
+  expanded: "tabEditor.expandedView",
   gistId: "tabEditor.gistId",
   token: "tabEditor.token",
 };
@@ -208,6 +212,11 @@ const TUNING = ["e", "B", "G", "D", "A", "E"];
 const STRINGS = TUNING.length;
 const MEASURE = 16;                     // dashes per measure: |----------------|
 const NEW_STAFF_MEASURES = 2;
+const GROUP = 4;                        // expanded view: | ---- ---- ---- ---- |
+
+// Expanded view only changes what the editor shows. Tabs are always stored,
+// backed up and downloaded compact; the conversions below sit in between.
+let expanded = localStorage.getItem(KEYS.expanded) === "1";
 
 // ==========================
 // Documents (localStorage)
@@ -305,10 +314,10 @@ function openDoc(d) {
   current = d;
   localStorage.setItem(KEYS.current, d.id);
   titleInput.value = d.title;
-  editor.value = d.text;
+  editor.value = storeToView(d.text);
   document.title = displayTitle(d) + " · Tab Editor";
-  // Put the caret on the first staff, just after "e|-", ready to type.
-  const m = /^[A-Ga-g][#b]? *\|/m.exec(d.text);
+  // Put the caret on the first staff, just after "e|", ready to type.
+  const m = /^[A-Ga-g][#b]? *\|/m.exec(editor.value);
   const pos = m ? m.index + m[0].length : 0;
   editor.setSelectionRange(pos, pos);
   editor.scrollTop = 0;
@@ -328,7 +337,7 @@ function onEdit() {
 function flushEdit() {
   clearTimeout(editTimer);
   if (!current) return;
-  const text = editor.value, title = titleInput.value;
+  const text = viewToStore(editor.value), title = titleInput.value;
   if (text === current.text && title === current.title) { updateStatus(); return; }
   current.text = text;
   current.title = title;
@@ -420,16 +429,115 @@ function staffAt(pos) {
     first = runStart + Math.floor((idx - runStart) / STRINGS) * STRINGS;
     last = Math.min(first + STRINGS - 1, runEnd);
   }
+  // lines and col are always compact, even in expanded view; start/end are
+  // positions in the editor.
   return {
-    lines: lines.slice(first, last + 1),
+    lines: lines.slice(first, last + 1).map(collapseLine),
     start: starts[first],
     end: starts[last] + lines[last].length,
     row: idx - first,
-    col: pos - starts[idx],
+    col: toCompactCol(lines[idx], pos - starts[idx]),
   };
 }
 
 const prefixLen = (line) => line.indexOf("|") + 1;
+
+// ---------- expanded view conversions ----------
+
+// Compact staff line -> expanded, plus map[i] = expanded column of compact column i.
+function expandLine(line) {
+  if (!STAFF.test(line)) return { text: line, map: null };
+  const head = line.slice(0, prefixLen(line));
+  const map = [];
+  let out = head, ci = 0;
+  for (; ci < head.length; ci++) map[ci] = ci;
+  const parts = line.slice(head.length).split("|");
+  parts.forEach((p, idx) => {
+    if (p.length) {
+      out += " ";
+      for (let j = 0; j < p.length; j++) {
+        if (j > 0 && j % GROUP === 0) out += " ";
+        map[ci++] = out.length;
+        out += p[j];
+      }
+      out += " ";
+    }
+    if (idx < parts.length - 1) { map[ci++] = out.length; out += "|"; }
+  });
+  map[ci] = out.length;
+  return { text: out, map };
+}
+
+function collapseLine(line) {
+  if (!STAFF.test(line)) return line;
+  const pre = prefixLen(line);
+  return line.slice(0, pre) + line.slice(pre).replace(/ /g, "");
+}
+
+function toCompactCol(line, col) {
+  if (!STAFF.test(line)) return col;
+  const pre = prefixLen(line);
+  return col <= pre ? col : pre + line.slice(pre, col).replace(/ /g, "").length;
+}
+
+const storeToView = (text) => expanded ? text.split("\n").map(l => expandLine(l).text).join("\n") : text;
+const viewToStore = (text) => text.split("\n").map(collapseLine).join("\n");
+
+function posViewToStore(text, pos) {
+  const lines = text.split("\n");
+  const idx = text.slice(0, pos).split("\n").length - 1;
+  let off = 0;
+  for (let i = 0; i < idx; i++) off += collapseLine(lines[i]).length + 1;
+  return off + toCompactCol(lines[idx], pos - (text.lastIndexOf("\n", pos - 1) + 1));
+}
+
+function posStoreToView(text, pos) {
+  if (!expanded) return pos;
+  const lines = text.split("\n");
+  const idx = text.slice(0, pos).split("\n").length - 1;
+  let off = 0;
+  for (let i = 0; i < idx; i++) off += expandLine(lines[i]).text.length + 1;
+  const col = pos - (text.lastIndexOf("\n", pos - 1) + 1);
+  const e = expandLine(lines[idx]);
+  return off + (e.map ? (e.map[col] ?? e.text.length) : col);
+}
+
+// Write compact staff lines back over staff s, putting the caret at compact
+// column col of line row (expanding first if the view is expanded).
+function applyStaff(s, out, row, col) {
+  const view = out.map(l => expanded ? expandLine(l) : { text: l, map: null });
+  let caret = s.start;
+  for (let i = 0; i < row; i++) caret += view[i].text.length + 1;
+  caret += view[row].map ? (view[row].map[col] ?? view[row].text.length) : col;
+  replaceRange(s.start, s.end, view.map(v => v.text).join("\n"), caret);
+}
+
+function setExpanded(on) {
+  flushEdit();
+  const pos = posViewToStore(editor.value, editor.selectionStart);
+  const { scrollTop } = editor;
+  expanded = on;
+  localStorage.setItem(KEYS.expanded, on ? "1" : "0");
+  $("btnExpand").classList.toggle("on", on);
+  if (current) {
+    editor.value = storeToView(current.text);
+    const p = posStoreToView(current.text, pos);
+    editor.setSelectionRange(p, p);
+    editor.scrollTop = scrollTop;
+  }
+  editor.focus();
+  paintStatus();
+}
+
+// Re-tidy the whole text (e.g. after a paste): staff lines lose stray spaces
+// and, in expanded view, get the grouped spacing.
+function normalizeView() {
+  const store = viewToStore(editor.value);
+  const view = storeToView(store);
+  if (view === editor.value) return;
+  const caret = posStoreToView(store, posViewToStore(editor.value, editor.selectionStart));
+  replaceRange(0, editor.value.length, view, caret);
+}
 
 // Apply fn(line) to every line of the staff at the caret; caret moves by caretShift on its line.
 function editStaff(fn, caretShift = 0) {
@@ -437,10 +545,8 @@ function editStaff(fn, caretShift = 0) {
   const s = staffAt(pos);
   if (!s) { setStatus("Put the cursor on a staff first."); return; }
   const out = s.lines.map(fn);
-  let caret = s.start;
-  for (let i = 0; i < s.row; i++) caret += out[i].length + 1;
-  caret += Math.min(Math.max(s.col + caretShift, prefixLen(out[s.row])), out[s.row].length);
-  replaceRange(s.start, s.end, out.join("\n"), caret);
+  const col = Math.min(Math.max(s.col + caretShift, prefixLen(out[s.row])), out[s.row].length);
+  applyStaff(s, out, s.row, col);
 }
 
 function columnOf(s) {
@@ -542,9 +648,7 @@ function pasteMeasure() {
   const { head, parts } = measuresOf(out[s.row]);
   let col = head.length;
   for (let j = 0; j <= pastedAt; j++) col += parts[j].length + 1;
-  let caret = s.start;
-  for (let i = 0; i < s.row; i++) caret += out[i].length + 1;
-  replaceRange(s.start, s.end, out.join("\n"), caret + col);
+  applyStaff(s, out, s.row, col);
   setStatus(append ? "Added the copied measure at the end." : `Pasted into measure ${k + 1}.`, "ok");
 }
 
@@ -565,9 +669,7 @@ function deleteMeasure() {
   const { head, parts } = measuresOf(out[s.row]);
   let col = head.length;
   for (let j = 0; j < Math.min(k, parts.length); j++) col += parts[j].length + 1;
-  let caret = s.start;
-  for (let i = 0; i < s.row; i++) caret += out[i].length + 1;
-  replaceRange(s.start, s.end, out.join("\n"), caret + col);
+  applyStaff(s, out, s.row, col);
   setStatus(`Deleted measure ${k + 1}.`, "ok");
 }
 
@@ -584,7 +686,7 @@ function addStaff() {
   } else {
     at = lineBounds(text, pos).end;
   }
-  const block = staffText(measures, names);
+  const block = storeToView(staffText(measures, names));
   const before = at === 0 && text === "" ? "" : "\n\n";
   const caret = at + before.length + names[0].length + 1;   // just after "e|"
   replaceRange(at, at, before + block, caret);
@@ -611,6 +713,8 @@ editor.addEventListener("keydown", (e) => {
   const { start, end, line } = lineBounds(text, s);
   if (!STAFF.test(line)) return;
   const col = s - start, pre = prefixLen(line);
+  // In expanded view, hop over the display-only spaces between groups.
+  const skip = (p) => { if (expanded) while (p < end && text[p] === " ") p++; return p; };
 
   if (e.key === "Enter") {
     // Never split a staff: open a free line below it. Only with the cursor
@@ -623,24 +727,34 @@ editor.addEventListener("keydown", (e) => {
   } else if (e.key === " ") {
     if (col < pre || s >= end) return;
     e.preventDefault();
-    editor.setSelectionRange(s + 1, s + 1);
+    let p = skip(s);
+    if (p < end) p = skip(p + 1);
+    editor.setSelectionRange(p, p);
     paintStatus();
   } else if (e.key === "Backspace") {
     if (col <= pre) return;
     e.preventDefault();
-    replaceRange(s - 1, s, "-", s - 1);
+    let p = s;
+    if (expanded) while (p - 1 >= start + pre && text[p - 1] === " ") p--;
+    if (p - 1 < start + pre) { editor.setSelectionRange(p, p); return; }
+    replaceRange(p - 1, p, "-", p - 1);
   } else if (e.key === "Delete") {
     if (col < pre || s >= end) return;
+    const p = skip(s);
+    if (p >= end) return;
     e.preventDefault();
-    replaceRange(s, s + 1, "-", s);
+    replaceRange(p, p + 1, "-", p);
   } else if (e.key.length === 1) {
     if (col < pre || s >= end) return;      // name area or end of line: normal typing
+    const p = skip(s);
+    if (p >= end) return;
     e.preventDefault();
-    replaceRange(s, s + 1, e.key, s + 1);
+    replaceRange(p, p + 1, e.key, skip(p + 1));
   }
 });
 
 editor.addEventListener("input", onEdit);
+editor.addEventListener("paste", () => setTimeout(normalizeView, 0));
 titleInput.addEventListener("input", onEdit);
 titleInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); editor.focus(); }
@@ -868,6 +982,8 @@ $("btnBar").onclick = barLine;
 $("btnCopyM").onclick = copyMeasure;
 $("btnPasteM").onclick = pasteMeasure;
 $("btnDelM").onclick = deleteMeasure;
+$("btnExpand").onclick = () => setExpanded(!expanded);
+$("btnExpand").classList.toggle("on", expanded);
 
 // Toolbar buttons shouldn't steal the cursor from the editor.
 document.querySelectorAll(".tools button").forEach(b =>
