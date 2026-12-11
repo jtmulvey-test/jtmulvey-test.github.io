@@ -156,6 +156,31 @@
             white-space: pre-line;
         }
 
+        #tabsLink {
+            display: inline-block;
+            margin-top: 38px;
+            padding: 12px 26px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 2px;
+            color: white;
+            font-size: 18px;
+            letter-spacing: 0.02em;
+            text-decoration: none;
+            transition:
+                background-color 0.2s ease,
+                color 0.2s ease;
+        }
+
+        #tabsLink:hover {
+            background: white;
+            color: black;
+        }
+
+        #tabsLink:focus-visible {
+            outline: 1px solid white;
+            outline-offset: 5px;
+        }
+
         #status {
             margin-top: 34px;
             color: var(--secondary-text);
@@ -268,6 +293,8 @@
         <div id="status">Loading about page...</div>
 
         <div id="aboutText"></div>
+
+        <a id="tabsLink" href="tabs.html">Guitar Tabs</a>
     </main>
 
     <script>
