@@ -265,7 +265,9 @@ body {
     filter: none;
     user-select: none;
     -webkit-user-drag: none;
-    pointer-events: none;
+    /* auto so right-click gives the browser's image menu (Copy image, Save image as).
+       Clicks still reach the #viewer handlers by bubbling. */
+    pointer-events: auto;
     visibility: visible;
     transition: none;
 }

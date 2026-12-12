@@ -6285,7 +6285,8 @@ viewer.addEventListener(
 viewer.addEventListener(
     "mousedown",
     function (event) {
-        if (zoomLevel <= minimumZoom) {
+        // Only the left button pans; right-click is left for the image menu.
+        if (event.button !== 0 || zoomLevel <= minimumZoom) {
             return;
         }
 
