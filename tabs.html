@@ -134,9 +134,9 @@ let tabs = [];          // all tabs from data/tabs.json
 let visible = [];       // tabs currently shown in the sidebar (filtered, in display order)
 let current = null;     // the open tab object
 let kbIndex = -1;       // keyboard highlight in the list
-let fitMode = localStorage.getItem("fitMode") === "page" ? "page" : "width";
+let fitMode = "page";   // reset in open(); see there
 let zoom = 1;           // multiplier on top of the fit size; resets per tab
-let twoPage = localStorage.getItem("twoPage") === "1";
+let twoPage = true;
 
 const FOLDER_NAMES = {
   beatles: "Beatles",
@@ -226,6 +226,10 @@ function open(path) {
   if (!t) return;
   current = t;
   zoom = 1;
+  // Every newly opened tab starts side by side with both pages fully visible
+  // (on phones: one page at full width). The buttons still change it for this tab.
+  twoPage = true;
+  fitMode = isNarrow() ? "width" : "page";
   localStorage.setItem("lastTab", path);
   history.replaceState(null, "", "#" + encodeURIComponent(path));
   $("title").innerHTML = `${escapeHtml(t.title)}<small>${escapeHtml(folderLabel(t.folder))}</small>`;
@@ -330,13 +334,11 @@ document.addEventListener("fullscreenchange", () => {
 const toggleFit = () => {
   fitMode = fitMode === "width" ? "page" : "width";
   zoom = 1;
-  localStorage.setItem("fitMode", fitMode);
   relayoutKeepingPlace();
 };
 const toggleTwo = () => {
   twoPage = !twoPage;
   zoom = 1;
-  localStorage.setItem("twoPage", twoPage ? "1" : "0");
   relayoutKeepingPlace();
 };
 const setZoom = (z) => { zoom = Math.min(4, Math.max(0.2, z)); relayoutKeepingPlace(); };
