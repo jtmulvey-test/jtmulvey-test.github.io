@@ -506,10 +506,12 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 continue
             previous_chord = name
             beat = 1 + min(bar_len - 1, round(col * bar_len / width)) / 4
+            harm_id = new_id()
             if beat == 1:
-                beat = 0      # chord from the start of the bar: show it over the bar line
+                beat = 0      # chord from the start of the bar: centred over the bar line
+                BARLINE_HARMS.add(harm_id)
             controls.append(
-                f'<harm xml:id="{new_id()}" staff="1" tstamp="{beat:g}" place="above">{escape(name)}</harm>'
+                f'<harm xml:id="{harm_id}" staff="1" tstamp="{beat:g}" place="above">{escape(name)}</harm>'
             )
         # Section label after the chord names, so verovio stacks it above them.
         if m["label"]:
@@ -521,6 +523,9 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
         out.append(
             f'<measure xml:id="{new_id("m")}" n="{0 if pickup else shown_number}"'
             f'{" metcon=" + chr(34) + "false" + chr(34) if pickup else ""}>'
+            # verovio numbers the first bar of every line but the first; number
+            # bar 1 too (after a pickup, that's the second bar).
+            f'{"<mNum>1</mNum>" if not pickup and shown_number == 1 else ""}'
             f'<staff n="1"><layer n="1">{beam(notation, new_id)}</layer></staff>'
             f'<staff n="2"><layer n="1">{"".join(tab)}</layer></staff>'
             f'{"".join(controls)}\0TIES{number}\0</measure>'
@@ -592,6 +597,12 @@ def fix_mojibake(text):
     return re.sub("[\u00c2-\u00ef][\u0080-\u00bf\u0152-\u2122]{1,2}", redo, text)
 
 
+CHORD_GAP = 220          # space between the highest note/beam/slur and the chord names (SVG units)
+LABEL_GAP = 70           # space between the chord/label row and the bar number below it
+LABEL_LIFT = 1.15        # on a line with a section label, the row sits 15% further above the staff
+CHAR_WIDTH = 250         # rough width of one bold character of a chord name / label (SVG units)
+CHORD_SIDE = 60          # extra room checked either side of a chord name
+GLYPH_WIDTH = 300        # rough width of a note head or other glyph (SVG units)
 TAB_NUMBER_SCALE = 1.15  # fret-number size relative to verovio's default
 STAFF_LINES = re.compile(
     r'(class="staff">\s*)((?:<path d="M-?\d+ -?\d+ L-?\d+ -?\d+" stroke-width="\d+" />\s*)+)')
@@ -608,6 +619,154 @@ def solid_staff_lines(match):
     joined = "".join(f'<path d="M{a} {y} L{b} {y}" stroke-width="{w}" />\n'
                      for y, (a, b, w) in lines.items())
     return match.group(1) + joined
+
+
+def text_groups(chunk, cls):
+    """(start, end) spans of the <g class=cls> groups holding text in chunk."""
+    return [(m.start(), chunk.index("</g>", m.end()) + 4)
+            for m in re.finditer(rf'<g id="[^"]+" class="{cls}">', chunk)]
+
+
+def path_lines(d):
+    """Polylines [(x, y), ...] along an SVG path (absolute M/L/C/H/V),
+    sampling curves so a slur counts by its real shape, not its control points."""
+    lines, cur, x, y = [], [], 0.0, 0.0
+    for cmd, args in re.findall(r"([MLCHVmlchvZz])([^MLCHVmlchvZz]*)", d):
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", args)]
+        if cmd == "M" and len(nums) >= 2:
+            if len(cur) > 1:
+                lines.append(cur)
+            x, y = nums[0], nums[1]
+            cur = [(x, y)]
+            nums = nums[2:]
+            cmd = "L"
+        if cmd == "L":
+            for i in range(0, len(nums) - 1, 2):
+                x, y = nums[i], nums[i + 1]
+                cur.append((x, y))
+        elif cmd == "C":
+            for i in range(0, len(nums) - 5, 6):
+                x1, y1, x2, y2, x3, y3 = nums[i:i + 6]
+                for k in range(1, 21):
+                    t = k / 20
+                    a, b, c, e = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3
+                    cur.append((a * x + b * x1 + c * x2 + e * x3, a * y + b * y1 + c * y2 + e * y3))
+                x, y = x3, y3
+        elif cmd == "H":
+            for n in nums:
+                x = n
+                cur.append((x, y))
+        elif cmd == "V":
+            for n in nums:
+                y = n
+                cur.append((x, y))
+    if len(cur) > 1:
+        lines.append(cur)
+    return lines
+
+
+def top_between(lines, lo, hi):
+    """Highest (smallest) y of any polyline where it passes over x in [lo, hi]."""
+    best = None
+    for line in lines:
+        for (x1, y1), (x2, y2) in zip(line, line[1:]):
+            a, b = max(lo, min(x1, x2)), min(hi, max(x1, x2))
+            if a > b:
+                continue
+            if x1 == x2:
+                y = min(y1, y2)
+            else:
+                ya = y1 + (y2 - y1) * (a - x1) / (x2 - x1)
+                yb = y1 + (y2 - y1) * (b - x1) / (x2 - x1)
+                y = min(ya, yb)
+            best = y if best is None else min(best, y)
+    return best
+
+
+def chord_rows(svg):
+    """Put each line's chord names and section labels in one row, as low as
+    it can go: just clear of the notes, stems, beams and slurs under each
+    name (verovio places them one by one and can't see what rowden_style
+    moved). Labels start at the line's left edge; a line with a label keeps
+    the row clear of the bar number too."""
+    out = []
+    for system in re.split(r'(?=<g id="[^"]+" class="system">)', svg):
+        harms = text_groups(system, "harm")
+        labels = text_groups(system, "reh")
+        if not harms and not labels:
+            out.append(system)
+            continue
+        skip = sorted(harms + labels)
+        drawn = "".join(system[a:b] for a, b in
+                        zip([0] + [e for _, e in skip], [s for s, _ in skip] + [len(system)]))
+        # Everything drawn on the line, as polylines: paths, beams, glyphs
+        # (a glyph as a short line from its origin, about a notehead wide).
+        lines = []
+        for d in re.findall(r'\bd="([^"]+)"', drawn):
+            lines += path_lines(d)
+        for pts in re.findall(r'\bpoints="([^"]+)"', drawn):
+            nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", pts)]
+            poly = list(zip(nums[0::2], nums[1::2]))
+            lines.append(poly + poly[:1])
+        for gx, gy in re.findall(r'<use [^>]*translate\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)', drawn):
+            lines.append([(float(gx), float(gy)), (float(gx) + GLYPH_WIDTH, float(gy))])
+        # Bar numbers are text, so add each as a line across its top.
+        for attrs, size, num in re.findall(
+                r'class="mNum[^"]*">\s*<text ([^>]*)>\s*<tspan[^>]*>\s*<tspan font-size="(\d+)px">([^<]*)<', system):
+            nx = re.search(r'\bx="(-?\d+)"', attrs)
+            ny = re.search(r'\by="(-?\d+)"', attrs)
+            if ny:
+                cx, w = float(nx.group(1)) if nx else 0.0, 0.55 * int(size) * len(num)
+                top = float(ny.group(1)) - 0.72 * int(size)
+                lines.append([(cx - w / 2, top), (cx + w / 2, top)])
+        staff_top = min(float(y) for y in re.findall(r'class="staff">\s*<path d="M-?\d+ (-?\d+)', system))
+
+        def span(group):
+            x = int(re.search(r'\bx="(-?\d+)"', group).group(1))
+            width = CHAR_WIDTH * len("".join(re.findall(r'<tspan font-size="[^"]+">([^<]*)<', group)))
+            lo = x - width / 2 if 'text-anchor="middle"' in group else x
+            return lo - CHORD_SIDE, lo + width + CHORD_SIDE
+
+        # Labels start at the line's left edge: the bracket.
+        bracket = re.search(r'class="grpSym">\s*<use [^>]*translate\((-?\d+(?:\.\d+)?),', system)
+        label_x = round(float(bracket.group(1))) if bracket else None
+        bars = [m.start() for m in re.finditer(r'<g id="[^"]+" class="measure">', system)]
+
+        def place_label(group, pos):
+            bar = bisect.bisect_right(bars, pos) - 1
+            staff = re.search(r'class="staff">\s*<path d="M(-?\d+) ', system[bars[bar]:]) if bar >= 0 else None
+            x = label_x if bar == 0 and label_x is not None else int(staff.group(1)) + 40 if staff else None
+            if x is None:
+                return group
+            group = re.sub(r'\btext-anchor="[^"]*"\s*', "", group)
+            return re.sub(r'\bx="-?\d+"', f'x="{x}"', group, count=1)
+
+        placed_labels = {(a, b): place_label(system[a:b], a) for a, b in labels}
+        tops = [staff_top]
+        for group in [system[a:b] for a, b in harms] + list(placed_labels.values()):
+            top = top_between(lines, *span(group))
+            if top is not None:
+                tops.append(top)
+        row = min(tops) - CHORD_GAP
+        if labels:
+            # Clear of the bar number (verovio puts it 308 units over the top
+            # staff line, in 324px type) and the clef, and a bit higher still;
+            # the same height on every line that has a section label.
+            clear = staff_top - 308 - 0.72 * 324 - LABEL_GAP
+            row = min(row, staff_top - (staff_top - clear) * LABEL_LIFT)
+        row = round(row)
+
+        def set_y(group):
+            return re.sub(r'(<text [^>]*?\by=")-?\d+(")', rf"\g<1>{row}\g<2>", group, count=1)
+
+        edits = {(a, b): set_y(system[a:b]) for a, b in harms}
+        edits.update({k: set_y(v) for k, v in placed_labels.items()})
+        pieces, last = [], 0
+        for (a, b) in sorted(edits):
+            pieces += [system[last:a], edits[(a, b)]]
+            last = b
+        out.append("".join(pieces) + system[last:])
+    return "".join(out)
 
 
 def rowden_style(svg):
@@ -638,8 +797,47 @@ def rowden_style(svg):
                 f'x="{x}" y="{y}"{m.group(4)}<tspan font-size="{bigger}px">')
     svg = re.sub(r'(class="note">\s*<text )x="(-?\d+)" y="(-?\d+)"([^>]*>\s*)'
                  r'<tspan font-size="(\d+)px">', fret_number, svg)
-    # Chord names in bold, like the section labels.
-    svg = re.sub(r'(class="harm">\s*<text )', r'\1font-weight="bold" ', svg)
+    # Chord names in bold, like the section labels. Verovio puts a chord at
+    # the start of a bar just right of the bar line (half its width, 13 units),
+    # left-aligned; centre those on the bar line instead.
+    # In the first bar of a line there is no bar line on the left, so such a
+    # chord goes centred over the bar's first note (its tab number) instead.
+    over_note = {}
+    for system in re.split(r'(?=<g id="[^"]+" class="system">)', svg):
+        bars = list(re.finditer(r'<g id="[^"]+" class="measure">', system))
+        if not bars:
+            continue
+        first = system[bars[0].start():bars[1].start() if len(bars) > 1 else len(system)]
+        note = re.search(r'class="note">\s*<text [^>]*\bx="(-?\d+)"', first)
+        for harm in re.findall(r'<g id="([^"]+)" class="harm">', first):
+            if harm in BARLINE_HARMS and note:
+                over_note[harm] = int(note.group(1))
+
+    def chord_name(m):
+        attrs = m.group(3)
+        if m.group(2) in over_note:
+            attrs = re.sub(r'\bx="(-?\d+)"', f'x="{over_note[m.group(2)]}"', attrs, 1)
+            attrs = 'text-anchor="middle" ' + attrs
+        elif m.group(2) in BARLINE_HARMS:
+            attrs = re.sub(r'\bx="(-?\d+)"', lambda x: f'x="{int(x.group(1)) - 13}"', attrs, 1)
+            attrs = 'text-anchor="middle" ' + attrs
+        return f'{m.group(1)}<text font-weight="bold" {attrs}'
+    svg = re.sub(r'(<g id="([^"]+)" class="harm">\s*)<text ([^>]*)', chord_name, svg)
+    svg = chord_rows(svg)
+    # A note at the top left, level with the last line of the credits on the
+    # right (where Tony Rowden's tabs have his web address).
+    if HEADER_NOTE[0]:
+        head = re.search(r'<g id="[^"]+" class="pgHead[^"]*">.*?</g>', svg, re.S)
+        if head:
+            ys = [int(y) for y in re.findall(r'text-anchor="end"[^>]*|y="(\d+)" text-anchor="end"', head.group(0)) if y]
+            ys = ys or [int(y) for y in re.findall(r'\by="(\d+)"', head.group(0))]
+            size = (re.findall(r'text-anchor="end">\s*<tspan[^>]*>\s*<tspan font-size="(\d+)px"', head.group(0)) or ["405"])[-1]
+            note = (f'<text font-size="0px"><tspan x="0" y="{max(ys)}" text-anchor="start">'
+                    f'<tspan font-size="{size}px">{escape(HEADER_NOTE[0])}</tspan></tspan></text>')
+            svg = svg[:head.end() - 4] + note + svg[head.end() - 4:]
+    # Lift the header a little so the first line's chord names and section
+    # label have room below the credits and note.
+    svg = re.sub(r'(<g id="[^"]+" class="pgHead[^"]*")', rf'\1 transform="translate(0, -{HEADER_LIFT})"', svg, count=1)
     return svg.replace('font-family="Times, serif"',
                        'font-family="\'Times New Roman\', Times, serif"', 1)
 
@@ -662,7 +860,7 @@ def engrave(mei):
         # breaks from --line-breaks, however short the line before them is.
         "breaks": "smart",
         "breaksSmartSb": 0,
-        "spacingSystem": 3,
+        "spacingSystem": 6,
         "minLastJustification": 0,
         "spacingStaff": 8,
         "svgViewBox": True,
@@ -726,8 +924,11 @@ def render_pdf(mei, pdf_path):
 
 
 TITLE_FOR_METADATA = [""]
+HEADER_LIFT = 300        # how far the header block is raised (SVG units)
+HEADER_NOTE = ["*Rhythms are rough approximations"]   # top left, set by --note
 TIED_TAB_NOTES = set()   # ids of tab notes written "(5)" in the text
 TAB_SLURS = {}           # tab slur id -> id of the tab note it starts on
+BARLINE_HARMS = set()    # chord names centred on the bar line that starts their bar
 
 
 # ==========================
@@ -754,6 +955,8 @@ def main():
     ap.add_argument("--key", help="major key for the key signature, e.g. G or Bb (default: guessed from the chords)")
     ap.add_argument("--frets", choices=["auto", "join", "split"], default="auto",
                     help='how to read two-digit runs like "10" (default: auto)')
+    ap.add_argument("--note", default=HEADER_NOTE[0],
+                    help='note at the top left (default: "%(default)s"; "" for none)')
     ap.add_argument("--line-breaks", default="",
                     help='start a new line after these bars, e.g. "2" or "2,6,10" '
                          "(the rest are laid out automatically)")
@@ -794,6 +997,7 @@ def main():
     if args.mei:
         out.with_suffix(".mei").write_text(mei, encoding="utf-8")
     TITLE_FOR_METADATA[0] = title
+    HEADER_NOTE[0] = args.note
     pages = render_pdf(mei, str(out))
 
     key_name = next(k for k, v in KEY_BY_NAME.items() if v == sig)
