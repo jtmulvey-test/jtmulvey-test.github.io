@@ -163,6 +163,7 @@
       <button class="btn danger" id="btnDelM" title="Delete the measure the cursor is in, all strings (Alt+X)">Delete measure</button>
       <span class="sep"></span>
       <button class="btn" id="btnExpand" title="Show measures spaced in groups of 4: | ---- ---- ---- ---- |. Display only: tabs are still saved compact.">Expanded view</button>
+      <button class="btn" id="btnTies" title="Show the ( ) tie and slur marks. Off: they show as blanks. Display only: they are still saved.">Tie lines</button>
     </div>
 
     <div class="editor-wrap">
@@ -204,6 +205,7 @@ const KEYS = {
   current: "tabEditor.current",
   measure: "tabEditor.copiedMeasure",
   expanded: "tabEditor.expandedView",
+  ties: "tabEditor.showTieLines",
   gistId: "tabEditor.gistId",
   token: "tabEditor.token",
 };
@@ -220,10 +222,15 @@ const GROUP = 4;                        // expanded view: | ---- ---- ---- ---- 
 const PAD = "\u00a0";
 const PAD_RE = /\u00a0/g;
 const UNTIMED = new Set([" ", "(", ")"]);
+// With tie lines hidden, "(" and ")" are shown as these blank characters (each
+// exactly one column wide in monospace fonts) and turned back when saved.
+const HIDE_OPEN = "\u2007", HIDE_CLOSE = "\u2008";
+const HIDDEN_RE = /[\u2007\u2008]/g;
 
 // Expanded view only changes what the editor shows. Tabs are always stored,
 // backed up and downloaded compact; the conversions below sit in between.
 let expanded = localStorage.getItem(KEYS.expanded) === "1";
+let showTies = localStorage.getItem(KEYS.ties) !== "0";
 
 // ==========================
 // Documents (localStorage)
@@ -488,7 +495,8 @@ function expandLine(line, closers = new Set()) {
 function collapseLine(line) {
   if (!STAFF.test(line)) return line;
   const pre = prefixLen(line);
-  return line.slice(0, pre) + line.slice(pre).replace(PAD_RE, "");
+  return line.slice(0, pre) + line.slice(pre).replace(PAD_RE, "")
+    .replace(HIDDEN_RE, ch => ch === HIDE_OPEN ? "(" : ")");
 }
 
 function toCompactCol(line, col) {
@@ -513,7 +521,18 @@ function expandLines(lines) {
   return res;
 }
 
-const storeToView = (text) => expanded ? expandLines(text.split("\n")).map(e => e.text).join("\n") : text;
+// Tie lines off: show a staff line's "(" and ")" as blanks (same length, so
+// every position mapping stays the same).
+function hideTies(line) {
+  if (showTies || !STAFF.test(line)) return line;
+  const pre = prefixLen(line);
+  return line.slice(0, pre) + line.slice(pre).replace(/\(/g, HIDE_OPEN).replace(/\)/g, HIDE_CLOSE);
+}
+
+function storeToView(text) {
+  const lines = text.split("\n");
+  return (expanded ? expandLines(lines).map(e => e.text) : lines).map(hideTies).join("\n");
+}
 const viewToStore = (text) => text.split("\n").map(collapseLine).join("\n");
 
 function posViewToStore(text, pos) {
@@ -539,7 +558,8 @@ function posStoreToView(text, pos) {
 // Write compact staff lines back over staff s, putting the caret at compact
 // column col of line row (expanding first if the view is expanded).
 function applyStaff(s, out, row, col) {
-  const view = expanded ? expandLines(out) : out.map(l => ({ text: l, map: null }));
+  const view = (expanded ? expandLines(out) : out.map(l => ({ text: l, map: null })))
+    .map(v => ({ ...v, text: hideTies(v.text) }));
   let caret = s.start;
   for (let i = 0; i < row; i++) caret += view[i].text.length + 1;
   caret += view[row].map ? (view[row].map[col] ?? view[row].text.length) : col;
@@ -547,12 +567,27 @@ function applyStaff(s, out, row, col) {
 }
 
 function setExpanded(on) {
+  rerenderView(() => {
+    expanded = on;
+    localStorage.setItem(KEYS.expanded, on ? "1" : "0");
+    $("btnExpand").classList.toggle("on", on);
+  });
+}
+
+function setShowTies(on) {
+  rerenderView(() => {
+    showTies = on;
+    localStorage.setItem(KEYS.ties, on ? "1" : "0");
+    $("btnTies").classList.toggle("on", on);
+  });
+}
+
+// Change a display setting and redraw the tab, keeping caret and scroll.
+function rerenderView(change) {
   flushEdit();
   const pos = posViewToStore(editor.value, editor.selectionStart);
   const { scrollTop } = editor;
-  expanded = on;
-  localStorage.setItem(KEYS.expanded, on ? "1" : "0");
-  $("btnExpand").classList.toggle("on", on);
+  change();
   if (current) {
     editor.value = storeToView(current.text);
     const p = posStoreToView(current.text, pos);
@@ -758,7 +793,7 @@ editor.addEventListener("keydown", (e) => {
   // In expanded view, hop over the display-only spaces between groups.
   const skip = (p) => { if (expanded) while (p < end && text[p] === PAD) p++; return p; };
   // Erasing a blank column's contents leaves it blank, not a timed "-".
-  const blankOf = (ch) => UNTIMED.has(ch) ? " " : "-";
+  const blankOf = (ch) => UNTIMED.has(ch) || ch === HIDE_OPEN || ch === HIDE_CLOSE ? " " : "-";
 
   if (e.key === "Enter") {
     // Never split a staff: open a free line below it. Only with the cursor
@@ -1029,6 +1064,8 @@ $("btnPasteM").onclick = pasteMeasure;
 $("btnDelM").onclick = deleteMeasure;
 $("btnExpand").onclick = () => setExpanded(!expanded);
 $("btnExpand").classList.toggle("on", expanded);
+$("btnTies").onclick = () => setShowTies(!showTies);
+$("btnTies").classList.toggle("on", showTies);
 
 // Toolbar buttons shouldn't steal the cursor from the editor.
 document.querySelectorAll(".tools button").forEach(b =>
