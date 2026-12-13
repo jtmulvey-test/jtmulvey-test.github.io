@@ -266,8 +266,18 @@ function open(path) {
     img.dataset.ratio = page.ratio;
     img.decoding = "async";
     if (i > 1) img.loading = "lazy";
+    // pCloud sometimes answers 500 for a file it hasn't cached yet, then serves it
+    // fine a moment later, so retry a few times (with a fresh URL) before giving up.
+    let tries = 0;
     img.onerror = () => {
       if (current !== t) return;
+      if (tries < 4) {
+        tries++;
+        setTimeout(() => {
+          if (current === t) img.src = pageUrl(t, page) + "?retry=" + tries;
+        }, 600 * tries);
+        return;
+      }
       $("placeholder").textContent = "Couldn't load this tab's images.";
       $("placeholder").style.display = "grid";
     };

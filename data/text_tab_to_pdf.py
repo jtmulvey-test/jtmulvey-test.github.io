@@ -1,0 +1,682 @@
+"""Turn a plain-text guitar tab into a polished PDF: standard notation over TAB.
+
+The page layout follows the classic printed-tab look (serif title, credits at
+the top right, a notation staff bracketed with a TAB staff, measure numbers,
+fret numbers without stems on the tab staff).
+
+Input: the usual text tab, e.g.
+
+    Verse:
+      G                C
+    E |----------------|----------------|
+    B |3-1-0---3-------|----------------|
+    G |--0---0---0-----|  ...
+    D |----------------|
+    A |----2-------2---|
+    E |3-------3-------|
+
+- six staff lines, high string first, any string names ("e|", "E |", "D|" ...)
+- measures separated by "|"
+- an optional chord line just above a staff (chord names placed over the beat)
+- any other text line ("Verse:", "Bridge") becomes a section label
+
+Rhythm is read from the spacing: a measure is 4/4 and its width is divided
+evenly, so in a 16-character measure each character is a sixteenth note.
+A note lasts until the next note in the measure. The result is a readable
+guess, not the recording; fix anything odd in the text and run it again.
+
+Two-digit runs such as "10" are ambiguous ("fret 10" or "1 then 0"). With
+--frets auto (default) a run is split into single frets when it is far from
+the other frets in the measure (e.g. "3-10" around frets 0-3 is 3, 1, 0).
+Use --frets join or --frets split to force one reading.
+
+Usage:
+    python data/text_tab_to_pdf.py "Artist - Title.txt"
+    python data/text_tab_to_pdf.py tab.txt -o out.pdf --title "Song" --artist "Band"
+    python data/text_tab_to_pdf.py tab.txt --tuning "D A D G B D" --key D
+
+Needs: pip install verovio pymupdf
+"""
+import argparse
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import pymupdf
+import verovio
+
+
+# ==========================
+# Settings
+# ==========================
+
+PAGE_WIDTH = 2100        # verovio units (tenths of a mm): A4
+PAGE_HEIGHT = 2970
+SCALE = 36               # overall size of the music
+MEASURE_WIDTH = 16       # sixteenths in a 4/4 measure
+
+STANDARD_TUNING = "E A D G B E"   # low to high
+
+NOTE_NAMES_SHARP = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"]
+NOTE_NAMES_FLAT = ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b"]
+PITCH_CLASS = {n: i for i, n in enumerate(NOTE_NAMES_SHARP)}
+PITCH_CLASS.update({n: i for i, n in enumerate(NOTE_NAMES_FLAT)})
+
+# Major keys by number of sharps (+) / flats (-), and their tonic pitch class.
+KEYS = {
+    -6: 6, -5: 1, -4: 8, -3: 3, -2: 10, -1: 5, 0: 0,
+    1: 7, 2: 2, 3: 9, 4: 4, 5: 11, 6: 6,
+}
+KEY_BY_NAME = {
+    "Gb": -6, "Db": -5, "Ab": -4, "Eb": -3, "Bb": -2, "F": -1, "C": 0,
+    "G": 1, "D": 2, "A": 3, "E": 4, "B": 5, "F#": 6,
+}
+# Letters that carry the key signature's sharp/flat, in order.
+SHARP_ORDER = "fcgdaeb"
+FLAT_ORDER = "beadgcf"
+
+STAFF_LINE = re.compile(r"^\s*([A-Ga-g][#b]?)\s*\|(.*)$")
+CHORD = re.compile(
+    r"^[A-G][#b]?"
+    r"(?:maj|min|m|dim|aug|sus|add|M)?\d*(?:sus\d|add\d+|[#b]\d+)*"
+    r"(?:/[A-G][#b]?)?\*?$"
+)
+
+
+# ==========================
+# Reading the text tab
+# ==========================
+
+def is_chord_line(line):
+    tokens = line.split()
+    return bool(tokens) and all(CHORD.match(t) for t in tokens)
+
+
+def parse_text(text, n_strings):
+    """Return a list of measures: {"strings": [high..low], "chords": [(col, name)], "label"}."""
+    lines = text.replace("\t", "    ").splitlines()
+    measures = []
+    pending_label = None
+    i = 0
+
+    while i < len(lines):
+        block = lines[i:i + n_strings]
+
+        if len(block) == n_strings and all(STAFF_LINE.match(l) for l in block):
+            chord_line = lines[i - 1] if i > 0 and is_chord_line(lines[i - 1]) else ""
+            first_bar = block[0].index("|")
+            bodies = [STAFF_LINE.match(l).group(2).rstrip() for l in block]
+            width = max(len(b) for b in bodies)
+            bodies = [b.ljust(width, "-") for b in bodies]
+
+            # Measure boundaries from the first string's bar lines.
+            parts = bodies[0].split("|")
+            starts, pos = [], 0
+            for part in parts:
+                starts.append(pos)
+                pos += len(part) + 1
+
+            chords = []
+            for m in re.finditer(r"\S+", chord_line):
+                rel = m.start() - (first_bar + 1)
+                chords.append((rel, m.group()))
+
+            for k, part in enumerate(parts):
+                if not part.strip("- "):
+                    if k == len(parts) - 1:
+                        continue          # trailing "|" with nothing after it
+                start, end = starts[k], starts[k] + len(part)
+                strings = [b[start:end] for b in bodies]
+                if not any(ch.isdigit() for s in strings for ch in s) and k == len(parts) - 1:
+                    continue
+                m_chords = [
+                    (max(0, rel - start), name)
+                    for rel, name in chords
+                    if start - 1 <= rel < end
+                ]
+                measures.append({
+                    "strings": strings,
+                    "chords": m_chords,
+                    "label": pending_label,
+                })
+                pending_label = None
+
+            i += n_strings
+            continue
+
+        line = lines[i].strip()
+        if line and not is_chord_line(line) and not set(line) <= set("-|= "):
+            pending_label = line.rstrip(":").strip()
+        i += 1
+
+    return measures
+
+
+def read_frets(strings, mode):
+    """Return {column: [(string_index, fret)]} for one measure (string 0 = highest)."""
+    runs = []
+    for s, text in enumerate(strings):
+        for m in re.finditer(r"\d+", text):
+            runs.append((s, m.start(), m.group()))
+
+    # Fretted single-digit notes show where the hand is; open strings and
+    # other multi-digit runs say nothing about the position.
+    position = [int(r) for _, _, r in runs if len(r) == 1 and r != "0"]
+    events = {}
+
+    for s, col, run in runs:
+        split = False
+        if len(run) > 1:
+            if mode == "split":
+                split = True
+            elif mode == "auto":
+                value = int(run)
+                far = bool(position) and abs(value - statistics.median(position)) > 5
+                split = value > 24 or far
+
+        if split:
+            for k, ch in enumerate(run):
+                events.setdefault(col + k, []).append((s, int(ch)))
+        else:
+            events.setdefault(col, []).append((s, int(run)))
+
+    return events
+
+
+# ==========================
+# Rhythm
+# ==========================
+
+def fits(value, start):
+    """Whether a note of `value` sixteenths may start at `start` (keeps beats readable)."""
+    if value == 16:
+        return start == 0
+    if value == 12:
+        return start in (0, 4)
+    if value == 8:
+        return start % 8 == 0
+    if value == 6:
+        return start % 8 in (0, 2)
+    if value == 4:
+        return start % 4 == 0
+    if value == 3:
+        return start % 4 in (0, 1)
+    if value == 2:
+        return start % 2 == 0
+    return True
+
+
+DURATIONS = {16: ("1", 0), 12: ("2", 1), 8: ("2", 0), 6: ("4", 1),
+             4: ("4", 0), 3: ("8", 1), 2: ("8", 0), 1: ("16", 0)}
+
+
+def split_duration(start, length):
+    """Break a length (in sixteenths) into notatable pieces: [(start, value)]."""
+    pieces = []
+    while length > 0:
+        for value in (16, 12, 8, 6, 4, 3, 2, 1):
+            if value <= length and fits(value, start):
+                pieces.append((start, value))
+                start += value
+                length -= value
+                break
+    return pieces
+
+
+# ==========================
+# Pitch spelling
+# ==========================
+
+def guess_key(measures):
+    """Major key (as sharps/flats count) that best fits the chord roots."""
+    roots = []
+    for m in measures:
+        for _, name in m["chords"]:
+            root = name[0].lower() + (name[1] if len(name) > 1 and name[1] in "#b" else "")
+            if root in PITCH_CLASS:
+                roots.append(PITCH_CLASS[root])
+    if not roots:
+        return 0
+
+    best = None
+    for sig, tonic in KEYS.items():
+        scale = {(tonic + i) % 12 for i in (0, 2, 4, 5, 7, 9, 11)}
+        score = sum(r in scale for r in roots) * 10
+        score += 5 * (roots[0] == tonic) + 5 * (roots[-1] == tonic)
+        score -= abs(sig)
+        if best is None or score > best[0]:
+            best = (score, sig)
+    return best[1]
+
+
+def key_accidentals(sig):
+    if sig > 0:
+        return {letter: "s" for letter in SHARP_ORDER[:sig]}
+    return {letter: "f" for letter in FLAT_ORDER[:-sig]}
+
+
+def spell(midi, sig):
+    """Return (letter, accidental 's'/'f'/'', octave) for a MIDI note in this key."""
+    names = NOTE_NAMES_FLAT if sig < 0 else NOTE_NAMES_SHARP
+    name = names[midi % 12]
+    octave = midi // 12 - 1
+    letter = name[0]
+    acc = {"#": "s", "b": "f"}.get(name[1:], "")
+    return letter, acc, octave
+
+
+# ==========================
+# MEI (the score format verovio engraves)
+# ==========================
+
+def beam(items, new_id):
+    """Join notes shorter than a quarter that fall inside the same beat under one beam."""
+    out, group, group_beat = [], [], None
+
+    def flush():
+        if len(group) > 1:
+            out.append(f'<beam xml:id="{new_id()}">{"".join(group)}</beam>')
+        else:
+            out.extend(group)
+        group.clear()
+
+    for start, value, is_note, xml in items:
+        beat = start // 4
+        beamable = is_note and value < 4 and (start + value - 1) // 4 == beat
+        if beamable and (not group or beat == group_beat):
+            group.append(xml)
+            group_beat = beat
+            continue
+        flush()
+        if beamable:
+            group.append(xml)
+            group_beat = beat
+        else:
+            out.append(xml)
+    flush()
+    return "".join(out)
+
+
+class Ids:
+    def __init__(self):
+        self.n = 0
+
+    def __call__(self, prefix="e"):
+        self.n += 1
+        return f"{prefix}{self.n}"
+
+
+def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, line_breaks=()):
+    new_id = Ids()
+    n_strings = len(tuning_midi)
+    key_acc = key_accidentals(sig)
+    keysig = f"{sig}s" if sig > 0 else f"{-sig}f" if sig < 0 else "0"
+
+    courses = "".join(
+        f'<course n="{n_strings - i}" pname="{spell(m, 0)[0]}"'
+        f'{" accid=" + chr(34) + spell(m, 0)[1] + chr(34) if spell(m, 0)[1] else ""}'
+        f' oct="{spell(m, 0)[2]}"/>'
+        for i, m in enumerate(tuning_midi)
+    )
+
+    out = []
+    previous_chord = None
+
+    for number, m in enumerate(measures, start=1):
+        strings = m["strings"]
+        width = max(len(s) for s in strings) or MEASURE_WIDTH
+        raw = read_frets(strings, frets_mode)
+
+        # Map text columns to sixteenths.
+        events = {}
+        for col, notes in raw.items():
+            t = min(MEASURE_WIDTH - 1, round(col * MEASURE_WIDTH / width))
+            events.setdefault(t, [])
+            for s, f in notes:
+                if all(s != s2 for s2, _ in events[t]):
+                    events[t].append((s, f))
+
+        onsets = sorted(events)
+        notation, tab = [], []
+        shown = {}   # accidentals already shown in this measure: (letter, octave) -> acc
+
+        if not onsets:
+            notation.append((0, MEASURE_WIDTH, False, f'<mRest xml:id="{new_id()}"/>'))
+            tab.append(f'<mSpace xml:id="{new_id()}"/>')
+        elif onsets[0] > 0:
+            for start, value in split_duration(0, onsets[0]):
+                dur, dots = DURATIONS[value]
+                d = f' dots="{dots}"' if dots else ""
+                notation.append((start, value, False, f'<rest xml:id="{new_id()}" dur="{dur}"{d}/>'))
+                tab.append(f'<space xml:id="{new_id()}" dur="{dur}"{d}/>')
+
+        for k, t in enumerate(onsets):
+            end = onsets[k + 1] if k + 1 < len(onsets) else MEASURE_WIDTH
+            pieces = split_duration(t, end - t)
+            notes = sorted(events[t], key=lambda sf: -(tuning_midi[n_strings - 1 - sf[0]] + sf[1]))
+
+            for p, (start, value) in enumerate(pieces):
+                dur, dots = DURATIONS[value]
+                d = f' dots="{dots}"' if dots else ""
+                tie = ""
+                if len(pieces) > 1:
+                    tie = ' tie="i"' if p == 0 else ' tie="t"' if p == len(pieces) - 1 else ' tie="m"'
+
+                heads = []
+                for s, fret in notes:
+                    midi = tuning_midi[n_strings - 1 - s] + fret
+                    letter, acc, octave = spell(midi, sig)
+                    written_oct = octave   # sounding pitch; the octave-down treble clef handles display
+                    wanted = acc or "n"
+                    in_key = key_acc.get(letter, "n")
+                    current = shown.get((letter, written_oct), in_key)
+                    attr = ""
+                    if p == 0 and wanted != current:
+                        attr = f' accid="{acc or "n"}"'
+                        shown[(letter, written_oct)] = wanted
+                    elif acc:
+                        attr = f' accid.ges="{acc}"'
+                    heads.append(
+                        f'<note xml:id="{new_id()}" pname="{letter}" oct="{written_oct}"{attr}{tie}/>'
+                    )
+
+                if len(heads) == 1:
+                    notation.append((start, value, True, heads[0].replace("<note ", f'<note dur="{dur}"{d} ', 1)))
+                else:
+                    notation.append((start, value, True, f'<chord xml:id="{new_id()}" dur="{dur}"{d}>{"".join(heads)}</chord>'))
+
+                if p == 0:
+                    tab_heads = "".join(
+                        f'<note xml:id="{new_id()}" tab.course="{s + 1}" tab.fret="{fret}"/>'
+                        for s, fret in notes
+                    )
+                    tab.append(f'<tabGrp xml:id="{new_id()}" dur="{dur}"{d}>{tab_heads}</tabGrp>')
+                else:
+                    tab.append(f'<space xml:id="{new_id()}" dur="{dur}"{d}/>')
+
+        controls = []
+        for col, name in m["chords"]:
+            if name == previous_chord and col == 0 and not m["label"]:
+                continue
+            previous_chord = name
+            beat = 1 + min(MEASURE_WIDTH - 1, round(col * MEASURE_WIDTH / width)) / 4
+            controls.append(
+                f'<harm xml:id="{new_id()}" staff="1" tstamp="{beat:g}" place="above">{escape(name)}</harm>'
+            )
+        # Section label after the chord names, so verovio stacks it above them.
+        if m["label"]:
+            controls.append(
+                f'<reh xml:id="{new_id()}" staff="1" tstamp="1" place="above">'
+                f'<rend fontweight="bold" fontstyle="normal">{escape(m["label"])}</rend></reh>'
+            )
+
+        out.append(
+            f'<measure xml:id="{new_id("m")}" n="{number}">'
+            f'<staff n="1"><layer n="1">{beam(notation, new_id)}</layer></staff>'
+            f'<staff n="2"><layer n="1">{"".join(tab)}</layer></staff>'
+            f'{"".join(controls)}</measure>'
+        )
+        if number in line_breaks and number < len(measures):
+            out.append(f'<sb xml:id="{new_id()}"/>')
+
+    resp = ""
+    if artist:
+        resp += f'<composer>{escape(artist)}</composer>'
+    if credit:
+        # verovio's header ignores <arranger>, so the credit is a second line
+        # in the composer slot (top right, under the artist).
+        resp += f'<composer>{escape(credit)}</composer>'
+
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+<meiHead><fileDesc><titleStmt><title>{escape(title)}</title>
+{resp}</titleStmt><pubStmt/></fileDesc></meiHead>
+<music><body><mdiv><score>
+<scoreDef meter.count="4" meter.unit="4" keysig="{keysig}">
+<staffGrp symbol="bracket" bar.thru="true">
+<staffDef n="1" lines="5" clef.shape="G" clef.line="2" clef.dis="8" clef.dis.place="below"/>
+<staffDef n="2" lines="{n_strings}" notationtype="tab.guitar" clef.shape="TAB" clef.line="{n_strings - 1}">
+<meterSig count="4" unit="4" visible="false"/>
+<tuning>{courses}</tuning></staffDef>
+</staffGrp></scoreDef>
+<section>{"".join(out)}</section>
+</score></mdiv></body></music></mei>"""
+
+
+# ==========================
+# Engraving and PDF
+# ==========================
+
+CHROME_PATHS = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+]
+
+
+def find_browser():
+    for path in CHROME_PATHS:
+        if Path(path).exists():
+            return path
+    for name in ("chrome", "google-chrome", "chromium", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
+    raise SystemExit("Chrome or Edge is needed to print the PDF, and neither was found.")
+
+
+def fix_mojibake(text):
+    """The verovio Python package on Windows returns some UTF-8 text decoded as
+    cp1252, e.g. the dashes around page numbers arrive as "\u00e2\u20ac\u201c".
+    Re-decode each such run."""
+    def redo(match):
+        try:
+            return match.group().encode("cp1252").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            return match.group()
+    return re.sub("[\u00c2-\u00ef][\u0080-\u00bf\u0152-\u2122]{1,2}", redo, text)
+
+
+TAB_NUMBER_SCALE = 1.15  # fret-number size relative to verovio's default
+STAFF_LINES = re.compile(
+    r'(class="staff">\s*)((?:<path d="M-?\d+ -?\d+ L-?\d+ -?\d+" stroke-width="\d+" />\s*)+)')
+LINE_SEGMENT = re.compile(r'<path d="M(-?\d+) (-?\d+) L(-?\d+) -?\d+" stroke-width="(\d+)" />')
+
+
+def solid_staff_lines(match):
+    """Verovio cuts a gap in each tab line around every fret number. Rowden's tabs
+    run the lines straight through the numbers, so join the pieces of each line."""
+    lines = {}
+    for x1, y, x2, width in LINE_SEGMENT.findall(match.group(2)):
+        start, end, _ = lines.get(y, (int(x1), int(x2), width))
+        lines[y] = (min(start, int(x1)), max(end, int(x2)), width)
+    joined = "".join(f'<path d="M{a} {y} L{b} {y}" stroke-width="{w}" />\n'
+                     for y, (a, b, w) in lines.items())
+    return match.group(1) + joined
+
+
+def rowden_style(svg):
+    """Restyle verovio's SVG to look like Tony Rowden's tabs."""
+    svg = STAFF_LINES.sub(solid_staff_lines, svg)
+    # Fret numbers: bold Arial (on the tab staff a note is drawn as text, while a
+    # note on the notation staff is a glyph, so this only touches the tab).
+    # A little larger than verovio's default, moved down by half the extra digit
+    # height (Arial digits are ~0.72 em tall) so they stay centred on the line.
+    def fret_number(m):
+        x, y, size = m.group(2), int(m.group(3)), int(m.group(5))
+        bigger = round(size * TAB_NUMBER_SCALE)
+        y += round((bigger - size) * 0.72 / 2)
+        return (f'{m.group(1)}font-family="Arial, Helvetica, sans-serif" font-weight="bold" '
+                f'x="{x}" y="{y}"{m.group(4)}<tspan font-size="{bigger}px">')
+    svg = re.sub(r'(class="note">\s*<text )x="(-?\d+)" y="(-?\d+)"([^>]*>\s*)'
+                 r'<tspan font-size="(\d+)px">', fret_number, svg)
+    # Chord names in bold, like the section labels.
+    svg = re.sub(r'(class="harm">\s*<text )', r'\1font-weight="bold" ', svg)
+    return svg.replace('font-family="Times, serif"',
+                       'font-family="\'Times New Roman\', Times, serif"', 1)
+
+
+def engrave(mei):
+    """Lay the score out on A4 pages; return one SVG string per page."""
+    tk = verovio.toolkit()
+    tk.setOptions({
+        "pageWidth": PAGE_WIDTH,
+        "pageHeight": PAGE_HEIGHT,
+        "pageMarginTop": 90,
+        "pageMarginBottom": 90,
+        "pageMarginLeft": 110,
+        "pageMarginRight": 110,
+        "scale": SCALE,
+        "header": "auto",
+        "footer": "none",
+        # "smart" lays lines out like "auto" but also honours the <sb/> line
+        # breaks from --line-breaks, however short the line before them is.
+        "breaks": "smart",
+        "breaksSmartSb": 0,
+        "spacingSystem": 3,
+        "minLastJustification": 0,
+        "spacingStaff": 8,
+        "svgViewBox": True,
+        "adjustPageHeight": False,
+    })
+    if not tk.loadData(mei):
+        raise SystemExit("verovio could not read the generated score:\n" + tk.getLog())
+    pages = []
+    for n in range(1, tk.getPageCount() + 1):
+        svg = rowden_style(fix_mojibake(tk.renderToSVG(n)))
+        # Every page reuses one document id in its glyph ids; make them unique
+        # so pages placed in one HTML file don't pick up each other's parts.
+        doc_id = re.search(r'<svg[^>]*\bid="([^"]+)"', svg).group(1)
+        pages.append(svg.replace(doc_id, f"{doc_id}p{n}"))
+    return pages
+
+
+def render_pdf(mei, pdf_path):
+    """Engrave the score and print it to a PDF with headless Chrome/Edge."""
+    pages = engrave(mei)
+    html = (
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><style>"
+        "@page { size: A4; margin: 0 }"
+        "html, body { margin: 0 }"
+        ".page { width: 210mm; height: 297mm; page-break-after: always; overflow: hidden }"
+        ".page:last-child { page-break-after: auto }"
+        ".page svg { width: 100%; height: 100% }"
+        "</style></head><body>"
+        + "".join(f"<div class='page'>{svg}</div>" for svg in pages)
+        + "</body></html>"
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        html_file = Path(tmp) / "score.html"
+        # ASCII with character references, so no encoding guesswork.
+        html_file.write_bytes(html.encode("ascii", "xmlcharrefreplace"))
+        out = Path(tmp) / "score.pdf"
+        subprocess.run(
+            [
+                find_browser(), "--headless=new", "--disable-gpu",
+                f"--user-data-dir={Path(tmp) / 'profile'}",
+                "--no-pdf-header-footer", "--print-to-pdf-no-header",
+                f"--print-to-pdf={out}", html_file.as_uri(),
+            ],
+            check=True, capture_output=True, timeout=120,
+        )
+        if not out.exists():
+            raise SystemExit("The browser did not produce a PDF.")
+
+        # Re-save with title metadata and compression.
+        with pymupdf.open(out) as doc:
+            doc.set_metadata({"title": TITLE_FOR_METADATA[0], "creator": "text_tab_to_pdf.py"})
+            data = doc.tobytes(garbage=4, deflate=True)
+    try:
+        Path(pdf_path).write_bytes(data)
+    except PermissionError:
+        raise SystemExit(f"Can't write {pdf_path}: it is probably open in a PDF viewer. "
+                         "Close it and run again, or pick another name with -o.")
+
+    return len(pages)
+
+
+TITLE_FOR_METADATA = [""]
+
+
+# ==========================
+# Main
+# ==========================
+
+def title_from_filename(stem):
+    for sep in (" – ", " — ", " - "):
+        if sep in stem:
+            artist, title = stem.split(sep, 1)
+            return title.strip(), artist.strip()
+    return stem.replace("_", " ").strip(), ""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("input", type=Path, help="the text tab (.txt)")
+    ap.add_argument("-o", "--output", type=Path, help="PDF to write (default: next to the input)")
+    ap.add_argument("--title", help='song title (default: from "Artist - Title.txt")')
+    ap.add_argument("--artist", help="artist or composer shown at the top right")
+    ap.add_argument("--credit", default="arranged by Justin T Mulvey",
+                    help="credit line under the artist (default: %(default)s; \"\" for none)")
+    ap.add_argument("--tuning", default=STANDARD_TUNING, help='low to high, e.g. "D A D G B E"')
+    ap.add_argument("--key", help="major key for the key signature, e.g. G or Bb (default: guessed from the chords)")
+    ap.add_argument("--frets", choices=["auto", "join", "split"], default="auto",
+                    help='how to read two-digit runs like "10" (default: auto)')
+    ap.add_argument("--line-breaks", default="",
+                    help='start a new line after these bars, e.g. "2" or "2,6,10" '
+                         "(the rest are laid out automatically)")
+    ap.add_argument("--mei", action="store_true", help="also save the intermediate .mei score")
+    args = ap.parse_args()
+
+    text = args.input.read_text(encoding="utf-8-sig", errors="replace")
+    guessed_title, guessed_artist = title_from_filename(args.input.stem)
+    title = args.title or guessed_title
+    artist = args.artist if args.artist is not None else guessed_artist
+
+    tuning_names = args.tuning.replace(",", " ").split()
+    tuning_midi = []
+    for name in tuning_names:
+        pc = PITCH_CLASS[name.lower()]
+        tuning_midi.append(pc)
+    # Place each string just above the previous one, starting near low E.
+    placed = []
+    for i, pc in enumerate(tuning_midi):
+        target = [40, 45, 50, 55, 59, 64][i] if len(tuning_midi) == 6 else 40 + 5 * i
+        candidates = [pc + 12 * o for o in range(1, 8)]
+        placed.append(min(candidates, key=lambda m: abs(m - target)))
+    tuning_midi = placed
+
+    measures = parse_text(text, len(tuning_midi))
+    if not measures:
+        raise SystemExit("No tab staffs found (expected blocks of 6 lines like 'e|--0--|').")
+
+    sig = KEY_BY_NAME[args.key] if args.key else guess_key(measures)
+    try:
+        line_breaks = {int(n) for n in args.line_breaks.replace(",", " ").split()}
+    except ValueError:
+        raise SystemExit('--line-breaks takes bar numbers, e.g. "2,6"')
+    mei = build_mei(measures, title, artist, args.credit, tuning_midi, sig, args.frets,
+                    line_breaks)
+
+    out = args.output or args.input.with_suffix(".pdf")
+    if args.mei:
+        out.with_suffix(".mei").write_text(mei, encoding="utf-8")
+    TITLE_FOR_METADATA[0] = title
+    pages = render_pdf(mei, str(out))
+
+    key_name = next(k for k, v in KEY_BY_NAME.items() if v == sig)
+    print(f"{title}: {len(measures)} measures, key {key_name} major, {pages} page(s) -> {out}")
+
+
+if __name__ == "__main__":
+    main()
