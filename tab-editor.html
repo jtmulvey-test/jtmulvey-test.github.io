@@ -154,6 +154,7 @@
       <button class="btn" id="btnExtend" title="Add a 16-dash measure to this staff (Alt+E)">+ Measure</button>
       <span class="sep"></span>
       <button class="btn" id="btnInsCol" title="Insert a column at the cursor on all strings (Alt+I)">Insert column</button>
+      <button class="btn" id="btnInsSpace" title="Insert a blank column at the cursor on all strings: it takes no time, so it's room for ( ) around a tied note (Alt+S)">Insert space</button>
       <button class="btn" id="btnDelCol" title="Delete the column at the cursor on all strings (Alt+D)">Delete column</button>
       <button class="btn" id="btnBar" title="Put a bar line at the cursor on all strings (Alt+B)">Bar line |</button>
       <span class="sep"></span>
@@ -213,6 +214,12 @@ const STRINGS = TUNING.length;
 const MEASURE = 16;                     // dashes per measure: |----------------|
 const NEW_STAFF_MEASURES = 2;
 const GROUP = 4;                        // expanded view: | ---- ---- ---- ---- |
+// Expanded view pads with no-break spaces, which are never saved. A real space
+// in a staff line is a "blank column": it takes no time, so it is room for a
+// "(" or ")" around a tied note. Parentheses take no time either.
+const PAD = "\u00a0";
+const PAD_RE = /\u00a0/g;
+const UNTIMED = new Set([" ", "(", ")"]);
 
 // Expanded view only changes what the editor shows. Tabs are always stored,
 // backed up and downloaded compact; the conversions below sit in between.
@@ -445,7 +452,9 @@ const prefixLen = (line) => line.indexOf("|") + 1;
 // ---------- expanded view conversions ----------
 
 // Compact staff line -> expanded, plus map[i] = expanded column of compact column i.
-function expandLine(line) {
+// closers: columns holding a ")" on any string of the staff. Those stay with
+// the group before them, so the gap never lands between a note and its ")".
+function expandLine(line, closers = new Set()) {
   if (!STAFF.test(line)) return { text: line, map: null };
   const head = line.slice(0, prefixLen(line));
   const map = [];
@@ -454,13 +463,21 @@ function expandLine(line) {
   const parts = line.slice(head.length).split("|");
   parts.forEach((p, idx) => {
     if (p.length) {
-      out += " ";
+      out += PAD;
+      // Group by timed columns only. The gap between groups goes after any
+      // ")" columns and before other blank columns, so "5)" and "(5" stay together.
+      const total = [...p].filter(ch => !UNTIMED.has(ch)).length;
+      let beats = 0, gapDone = false;
       for (let j = 0; j < p.length; j++) {
-        if (j > 0 && j % GROUP === 0) out += " ";
+        const timed = !UNTIMED.has(p[j]);
+        if (beats > 0 && beats < total && beats % GROUP === 0 && !gapDone && !closers.has(ci)) {
+          out += PAD; gapDone = true;
+        }
         map[ci++] = out.length;
         out += p[j];
+        if (timed) { beats++; gapDone = false; }
       }
-      out += " ";
+      out += PAD;
     }
     if (idx < parts.length - 1) { map[ci++] = out.length; out += "|"; }
   });
@@ -471,16 +488,32 @@ function expandLine(line) {
 function collapseLine(line) {
   if (!STAFF.test(line)) return line;
   const pre = prefixLen(line);
-  return line.slice(0, pre) + line.slice(pre).replace(/ /g, "");
+  return line.slice(0, pre) + line.slice(pre).replace(PAD_RE, "");
 }
 
 function toCompactCol(line, col) {
   if (!STAFF.test(line)) return col;
   const pre = prefixLen(line);
-  return col <= pre ? col : pre + line.slice(pre, col).replace(/ /g, "").length;
+  return col <= pre ? col : pre + line.slice(pre, col).replace(PAD_RE, "").length;
 }
 
-const storeToView = (text) => expanded ? text.split("\n").map(l => expandLine(l).text).join("\n") : text;
+// Expand every line, giving each staff line the ")" columns of its whole staff
+// (a run of consecutive staff lines).
+function expandLines(lines) {
+  const res = [];
+  for (let i = 0; i < lines.length; ) {
+    let j = i;
+    while (j < lines.length && STAFF.test(lines[j])) j++;
+    if (j === i) { res.push(expandLine(lines[i])); i++; continue; }
+    const closers = new Set();
+    for (let k = i; k < j; k++) for (let c = 0; c < lines[k].length; c++) if (lines[k][c] === ")") closers.add(c);
+    for (let k = i; k < j; k++) res.push(expandLine(lines[k], closers));
+    i = j;
+  }
+  return res;
+}
+
+const storeToView = (text) => expanded ? expandLines(text.split("\n")).map(e => e.text).join("\n") : text;
 const viewToStore = (text) => text.split("\n").map(collapseLine).join("\n");
 
 function posViewToStore(text, pos) {
@@ -496,16 +529,17 @@ function posStoreToView(text, pos) {
   const lines = text.split("\n");
   const idx = text.slice(0, pos).split("\n").length - 1;
   let off = 0;
-  for (let i = 0; i < idx; i++) off += expandLine(lines[i]).text.length + 1;
+  const all = expandLines(lines);
+  for (let i = 0; i < idx; i++) off += all[i].text.length + 1;
   const col = pos - (text.lastIndexOf("\n", pos - 1) + 1);
-  const e = expandLine(lines[idx]);
+  const e = all[idx];
   return off + (e.map ? (e.map[col] ?? e.text.length) : col);
 }
 
 // Write compact staff lines back over staff s, putting the caret at compact
 // column col of line row (expanding first if the view is expanded).
 function applyStaff(s, out, row, col) {
-  const view = out.map(l => expanded ? expandLine(l) : { text: l, map: null });
+  const view = expanded ? expandLines(out) : out.map(l => ({ text: l, map: null }));
   let caret = s.start;
   for (let i = 0; i < row; i++) caret += view[i].text.length + 1;
   caret += view[row].map ? (view[row].map[col] ?? view[row].text.length) : col;
@@ -559,6 +593,14 @@ function insertColumn() {
   if (!s) return setStatus("Put the cursor on a staff first.");
   const col = columnOf(s);
   editStaff(l => l.length >= col ? l.slice(0, col) + "-" + l.slice(col) : l);
+}
+
+// A blank column: room for "(" / ")" that doesn't change the timing.
+function insertSpace() {
+  const s = staffAt(editor.selectionStart);
+  if (!s) return setStatus("Put the cursor on a staff first.");
+  const col = columnOf(s);
+  editStaff(l => l.length >= col ? l.slice(0, col) + " " + l.slice(col) : l);
 }
 
 function deleteColumn() {
@@ -701,7 +743,7 @@ editor.addEventListener("keydown", (e) => {
 
   if (e.altKey && !e.ctrlKey && !e.metaKey) {
     const k = e.key.toLowerCase();
-    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure };
+    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure, s: insertSpace };
     if (map[k]) { e.preventDefault(); map[k](); }
     return;
   }
@@ -714,7 +756,9 @@ editor.addEventListener("keydown", (e) => {
   if (!STAFF.test(line)) return;
   const col = s - start, pre = prefixLen(line);
   // In expanded view, hop over the display-only spaces between groups.
-  const skip = (p) => { if (expanded) while (p < end && text[p] === " ") p++; return p; };
+  const skip = (p) => { if (expanded) while (p < end && text[p] === PAD) p++; return p; };
+  // Erasing a blank column's contents leaves it blank, not a timed "-".
+  const blankOf = (ch) => UNTIMED.has(ch) ? " " : "-";
 
   if (e.key === "Enter") {
     // Never split a staff: open a free line below it. Only with the cursor
@@ -735,15 +779,15 @@ editor.addEventListener("keydown", (e) => {
     if (col <= pre) return;
     e.preventDefault();
     let p = s;
-    if (expanded) while (p - 1 >= start + pre && text[p - 1] === " ") p--;
+    if (expanded) while (p - 1 >= start + pre && text[p - 1] === PAD) p--;
     if (p - 1 < start + pre) { editor.setSelectionRange(p, p); return; }
-    replaceRange(p - 1, p, "-", p - 1);
+    replaceRange(p - 1, p, blankOf(text[p - 1]), p - 1);
   } else if (e.key === "Delete") {
     if (col < pre || s >= end) return;
     const p = skip(s);
     if (p >= end) return;
     e.preventDefault();
-    replaceRange(p, p + 1, "-", p);
+    replaceRange(p, p + 1, blankOf(text[p]), p);
   } else if (e.key.length === 1) {
     if (col < pre || s >= end) return;      // name area or end of line: normal typing
     const p = skip(s);
@@ -977,6 +1021,7 @@ $("btnSidebar").onclick = () => app.classList.toggle("hide-sidebar");
 $("btnStaff").onclick = addStaff;
 $("btnExtend").onclick = extendStaff;
 $("btnInsCol").onclick = insertColumn;
+$("btnInsSpace").onclick = insertSpace;
 $("btnDelCol").onclick = deleteColumn;
 $("btnBar").onclick = barLine;
 $("btnCopyM").onclick = copyMeasure;

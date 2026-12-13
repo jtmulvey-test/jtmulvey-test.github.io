@@ -38,6 +38,7 @@ Usage:
 Needs: pip install verovio pymupdf
 """
 import argparse
+import bisect
 import re
 import shutil
 import statistics
@@ -114,6 +115,17 @@ def parse_text(text, n_strings):
             width = max(len(b) for b in bodies)
             bodies = [b.ljust(width, "-") for b in bodies]
 
+            # Parentheses: "(5)" is a tie from the previous 5 on that string;
+            # "(1310)" (several notes, may cross bar lines) is a slur over them.
+            # Columns that are blank or only hold parentheses on every string
+            # take no time, so drop them; a dropped column's paren moves to the
+            # next kept column.
+            keep = [c for c in range(width) if any(b[c] not in " ()" for b in bodies)]
+            parens = sorted((bisect.bisect_left(keep, c), s, ch)
+                            for s, b in enumerate(bodies) for c, ch in enumerate(b) if ch in "()")
+            bodies = ["".join(b[c] for c in keep).replace("(", "-").replace(")", "-")
+                      for b in bodies]
+
             # Measure boundaries from the first string's bar lines.
             parts = bodies[0].split("|")
             starts, pos = [], 0
@@ -124,6 +136,7 @@ def parse_text(text, n_strings):
             chords = []
             for m in re.finditer(r"\S+", chord_line):
                 rel = m.start() - (first_bar + 1)
+                rel = bisect.bisect_left(keep, rel) if rel >= 0 else rel   # after dropped columns
                 chords.append((rel, m.group()))
 
             for k, part in enumerate(parts):
@@ -141,6 +154,8 @@ def parse_text(text, n_strings):
                 ]
                 measures.append({
                     "strings": strings,
+                    # a paren on the bar line itself belongs to the bar before it
+                    "parens": [(s, c - start, ch) for c, s, ch in parens if start <= c <= end],
                     "chords": m_chords,
                     "label": pending_label,
                 })
@@ -326,6 +341,32 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
 
     out = []
     previous_chord = None
+    last_head = {}   # string -> (note id, midi, bar) of the last note sounded on it
+    ties = {}        # bar -> <tie>/<slur> elements starting in it (MEI wants them there)
+    groups = {}      # string -> open "(...)" group: {"prev": last_head, "notes": [...]}
+
+    def handle_paren(s, ch):
+        if ch == "(":
+            groups[s] = {"prev": last_head.get(s), "notes": []}
+            return
+        group = groups.pop(s, None)
+        if not group or not group["notes"]:
+            return
+        notes = group["notes"]          # (first head id, tab note id, midi, bar)
+        if len(notes) == 1:             # "(5)": tie from the note before
+            head_id, tab_id, midi, _ = notes[0]
+            TIED_TAB_NOTES.add(tab_id)
+            prev = group["prev"]
+            if prev and prev[1] == midi:
+                ties.setdefault(prev[2], []).append(
+                    f'<tie xml:id="{new_id()}" startid="#{prev[0]}" endid="#{head_id}"/>')
+        else:                           # "(1310)": slur over the notes
+            (h1, t1, _, bar), (h2, t2, _, _) = notes[0], notes[-1]
+            tab_slur = new_id()
+            TAB_SLURS[tab_slur] = t1       # re-centred on its first note by rowden_style
+            ties.setdefault(bar, []).append(
+                f'<slur xml:id="{new_id()}" startid="#{h1}" endid="#{h2}" curvedir="above"/>'
+                f'<slur xml:id="{tab_slur}" startid="#{t1}" endid="#{t2}" curvedir="above"/>')
 
     for number, m in enumerate(measures, start=1):
         strings = m["strings"]
@@ -338,8 +379,16 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             t = min(MEASURE_WIDTH - 1, round(col * MEASURE_WIDTH / width))
             events.setdefault(t, [])
             for s, f in notes:
-                if all(s != s2 for s2, _ in events[t]):
-                    events[t].append((s, f))
+                if all(s != s2 for s2, *_ in events[t]):
+                    events[t].append((s, f, col))
+        controls = []
+        parens = list(m.get("parens", []))   # (string, column, "(" or ")"), in column order
+
+        def parens_up_to(s, col):
+            """Handle this string's parens at or before col (before its note at col)."""
+            for item in [x for x in parens if x[0] == s and x[1] <= col]:
+                parens.remove(item)
+                handle_paren(s, item[2])
 
         onsets = sorted(events)
         notation, tab = [], []
@@ -360,6 +409,11 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             pieces = split_duration(t, end - t)
             notes = sorted(events[t], key=lambda sf: -(tuning_midi[n_strings - 1 - sf[0]] + sf[1]))
 
+            tab_ids = {}
+            for s, fret, col in notes:
+                parens_up_to(s, col)
+                tab_ids[s] = new_id()
+
             for p, (start, value) in enumerate(pieces):
                 dur, dots = DURATIONS[value]
                 d = f' dots="{dots}"' if dots else ""
@@ -368,8 +422,13 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                     tie = ' tie="i"' if p == 0 else ' tie="t"' if p == len(pieces) - 1 else ' tie="m"'
 
                 heads = []
-                for s, fret in notes:
+                for s, fret, col in notes:
                     midi = tuning_midi[n_strings - 1 - s] + fret
+                    head_id = new_id()
+                    if p == 0 and s in groups:
+                        groups[s]["notes"].append((head_id, tab_ids[s], midi, number))
+                    if p == len(pieces) - 1:
+                        last_head[s] = (head_id, midi, number)
                     letter, acc, octave = spell(midi, sig)
                     written_oct = octave   # sounding pitch; the octave-down treble clef handles display
                     wanted = acc or "n"
@@ -382,7 +441,7 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                     elif acc:
                         attr = f' accid.ges="{acc}"'
                     heads.append(
-                        f'<note xml:id="{new_id()}" pname="{letter}" oct="{written_oct}"{attr}{tie}/>'
+                        f'<note xml:id="{head_id}" pname="{letter}" oct="{written_oct}"{attr}{tie}/>'
                     )
 
                 if len(heads) == 1:
@@ -391,15 +450,16 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                     notation.append((start, value, True, f'<chord xml:id="{new_id()}" dur="{dur}"{d}>{"".join(heads)}</chord>'))
 
                 if p == 0:
-                    tab_heads = "".join(
-                        f'<note xml:id="{new_id()}" tab.course="{s + 1}" tab.fret="{fret}"/>'
-                        for s, fret in notes
-                    )
+                    tab_heads = ""
+                    for s, fret, col in notes:
+                        tab_heads += f'<note xml:id="{tab_ids[s]}" tab.course="{s + 1}" tab.fret="{fret}"/>'
                     tab.append(f'<tabGrp xml:id="{new_id()}" dur="{dur}"{d}>{tab_heads}</tabGrp>')
                 else:
                     tab.append(f'<space xml:id="{new_id()}" dur="{dur}"{d}/>')
 
-        controls = []
+        for s, _, ch in parens:          # parens after this bar's last note
+            handle_paren(s, ch)
+
         for col, name in m["chords"]:
             if name == previous_chord and col == 0 and not m["label"]:
                 continue
@@ -419,10 +479,12 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             f'<measure xml:id="{new_id("m")}" n="{number}">'
             f'<staff n="1"><layer n="1">{beam(notation, new_id)}</layer></staff>'
             f'<staff n="2"><layer n="1">{"".join(tab)}</layer></staff>'
-            f'{"".join(controls)}</measure>'
+            f'{"".join(controls)}\0TIES{number}\0</measure>'
         )
         if number in line_breaks and number < len(measures):
             out.append(f'<sb xml:id="{new_id()}"/>')
+
+    body = re.sub(r"\0TIES(\d+)\0", lambda t: "".join(ties.get(int(t.group(1)), [])), "".join(out))
 
     resp = ""
     if artist:
@@ -444,7 +506,7 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
 <meterSig count="4" unit="4" visible="false"/>
 <tuning>{courses}</tuning></staffDef>
 </staffGrp></scoreDef>
-<section>{"".join(out)}</section>
+<section>{body}</section>
 </score></mdiv></body></music></mei>"""
 
 
@@ -507,6 +569,19 @@ def solid_staff_lines(match):
 def rowden_style(svg):
     """Restyle verovio's SVG to look like Tony Rowden's tabs."""
     svg = STAFF_LINES.sub(solid_staff_lines, svg)
+    # Verovio draws a tab slur about half a fret number to the right of its
+    # notes. Slide it back so it starts right over the centre of its first note.
+    for slur_id, note_id in TAB_SLURS.items():
+        note = re.search(rf'<g id="{note_id}" class="note">\s*<text [^>]*\bx="(-?\d+)"', svg)
+        slur = re.search(rf'<g id="{slur_id}" class="slur"[^>]*>\s*<path d="M(-?\d+),', svg)
+        if note and slur:
+            dx = int(note.group(1)) - int(slur.group(1))
+            svg = svg.replace(f'<g id="{slur_id}" class="slur"',
+                              f'<g id="{slur_id}" class="slur" transform="translate({dx}, 0)"', 1)
+    # Tied notes keep their parentheses on the tab: "(5)".
+    svg = re.sub(r'(<g id="([^"]+)" class="note">\s*<text [^>]*>\s*<tspan [^>]*>)(\d+)(</tspan>)',
+                 lambda m: m.group(1) + (f"({m.group(3)})" if m.group(2) in TIED_TAB_NOTES
+                                         else m.group(3)) + m.group(4), svg)
     # Fret numbers: bold Arial (on the tab staff a note is drawn as text, while a
     # note on the notation staff is a glyph, so this only touches the tab).
     # A little larger than verovio's default, moved down by half the extra digit
@@ -527,6 +602,7 @@ def rowden_style(svg):
 
 def engrave(mei):
     """Lay the score out on A4 pages; return one SVG string per page."""
+    verovio.enableLog(verovio.LOG_ERROR)   # skip harmless layout warnings
     tk = verovio.toolkit()
     tk.setOptions({
         "pageWidth": PAGE_WIDTH,
@@ -606,6 +682,8 @@ def render_pdf(mei, pdf_path):
 
 
 TITLE_FOR_METADATA = [""]
+TIED_TAB_NOTES = set()   # ids of tab notes written "(5)" in the text
+TAB_SLURS = {}           # tab slur id -> id of the tab note it starts on
 
 
 # ==========================

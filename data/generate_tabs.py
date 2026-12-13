@@ -54,6 +54,9 @@ json_path = Path(__file__).resolve().parent / "tabs.json"
 # Source folders shown only when the viewer's "Show all tabs" is on.
 extra_folders = {"additional_tabs"}
 
+# Source folders listed first in the viewer, in this order.
+first_folders = ["original_arrangements"]
+
 
 # ==========================
 # Settings
@@ -148,9 +151,10 @@ def main():
     def sort_key(p):
         rel = p.relative_to(source_folder)
         folder = rel.parts[0] if len(rel.parts) > 1 else ""
-        return (folder in extra_folders, rel.as_posix().lower())
+        first = first_folders.index(folder) if folder in first_folders else len(first_folders)
+        return (folder in extra_folders, first, rel.as_posix().lower())
 
-    # Main folders first, extra folders last.
+    # first_folders first, then the other main folders, extra folders last.
     pdfs = sorted(
         (
             p for p in source_folder.rglob("*")
