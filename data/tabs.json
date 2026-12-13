@@ -2,6 +2,17 @@
   "base": "https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5UL4/JM_Tabs/",
   "tabs": [
     {
+      "title": "Big Rock Candy Mountain",
+      "folder": "original_arrangements",
+      "path": "original_arrangements/big-rock-candy-mountain",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.70667
+        }
+      ]
+    },
+    {
       "title": "The White Stripes – We Are Going To Be Friends",
       "folder": "original_arrangements",
       "path": "original_arrangements/the-white-stripes-we-are-going-to-be-friends",

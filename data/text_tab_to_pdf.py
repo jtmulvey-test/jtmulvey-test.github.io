@@ -39,6 +39,7 @@ Needs: pip install verovio pymupdf
 """
 import argparse
 import bisect
+from collections import Counter
 import re
 import shutil
 import statistics
@@ -93,9 +94,12 @@ CHORD = re.compile(
 # Reading the text tab
 # ==========================
 
+METER = re.compile(r"^(\d+)/(\d+)$")   # a time signature written above a bar: "2/4"
+
+
 def is_chord_line(line):
     tokens = line.split()
-    return bool(tokens) and all(CHORD.match(t) for t in tokens)
+    return bool(tokens) and all(CHORD.match(t) or METER.match(t) for t in tokens)
 
 
 def parse_text(text, n_strings):
@@ -147,16 +151,19 @@ def parse_text(text, n_strings):
                 strings = [b[start:end] for b in bodies]
                 if not any(ch.isdigit() for s in strings for ch in s) and k == len(parts) - 1:
                     continue
-                m_chords = [
-                    (max(0, rel - start), name)
-                    for rel, name in chords
-                    if start - 1 <= rel < end
-                ]
+                m_chords = [(max(0, rel - start), name) for rel, name in chords
+                            if start - 1 <= rel < end and not METER.match(name)]
+                # A time signature belongs to the bar whose start it is nearest
+                # (it is often written a little before the bar line).
+                meters = [METER.match(name).groups() for rel, name in chords
+                          if METER.match(name)
+                          and min(range(len(starts)), key=lambda j: abs(starts[j] - rel)) == k]
                 measures.append({
                     "strings": strings,
                     # a paren on the bar line itself belongs to the bar before it
                     "parens": [(s, c - start, ch) for c, s, ch in parens if start <= c <= end],
                     "chords": m_chords,
+                    "meter": tuple(map(int, meters[0])) if meters else None,
                     "label": pending_label,
                 })
                 pending_label = None
@@ -187,8 +194,8 @@ def read_frets(strings, mode):
     for s, col, run in runs:
         split = False
         if len(run) > 1:
-            if mode == "split":
-                split = True
+            if mode == "split" or run.startswith("0"):
+                split = True                 # "00", "03": no fret starts with 0
             elif mode == "auto":
                 value = int(run)
                 far = bool(position) and abs(value - statistics.median(position)) > 5
@@ -317,6 +324,13 @@ def beam(items, new_id):
     return "".join(out)
 
 
+def meter_change(count, unit, new_id):
+    """A time-signature change, shown on the notation staff only."""
+    return (f'<scoreDef xml:id="{new_id()}" meter.count="{count}" meter.unit="{unit}">'
+            f'<staffGrp><staffDef n="1"/><staffDef n="2">'
+            f'<meterSig count="{count}" unit="{unit}" visible="false"/></staffDef></staffGrp></scoreDef>')
+
+
 class Ids:
     def __init__(self):
         self.n = 0
@@ -368,15 +382,42 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 f'<slur xml:id="{new_id()}" startid="#{h1}" endid="#{h2}" curvedir="above"/>'
                 f'<slur xml:id="{tab_slur}" startid="#{t1}" endid="#{t2}" curvedir="above"/>')
 
+    # Bar lengths. Most bars are 4/4 and share one text width; a bar written
+    # clearly narrower (e.g. 8 dashes among 16-dash bars) is a shorter bar,
+    # unless a time signature like "2/4" above it says exactly what it is.
+    widths = [max(len(s) for s in m["strings"]) for m in measures]
+    typical = Counter(w for w in widths if w).most_common(1)[0][0] if any(widths) else MEASURE_WIDTH
+
+    def bar_length(m, width):
+        if m.get("meter"):
+            count, unit = m["meter"]
+            return max(1, min(MEASURE_WIDTH, count * MEASURE_WIDTH // unit))
+        if width and width <= typical * 0.8:
+            return max(4, round(width * MEASURE_WIDTH / typical / 4) * 4)
+        return MEASURE_WIDTH
+
+    shown_meter = (4, 4)
+    shown_number = 0
+
     for number, m in enumerate(measures, start=1):
         strings = m["strings"]
         width = max(len(s) for s in strings) or MEASURE_WIDTH
+        bar_len = bar_length(m, width)
+        # A short first bar with no time signature is a pickup: bar 0, no new
+        # time signature. Any other short bar changes the time signature.
+        pickup = number == 1 and bar_len < MEASURE_WIDTH and not m.get("meter")
+        if not pickup:
+            shown_number += 1
+            meter = (bar_len // 4, 4) if bar_len % 4 == 0 else (bar_len, 16)
+            if meter != shown_meter:
+                out.append(meter_change(*meter, new_id))
+                shown_meter = meter
         raw = read_frets(strings, frets_mode)
 
         # Map text columns to sixteenths.
         events = {}
         for col, notes in raw.items():
-            t = min(MEASURE_WIDTH - 1, round(col * MEASURE_WIDTH / width))
+            t = min(bar_len - 1, round(col * bar_len / width))
             events.setdefault(t, [])
             for s, f in notes:
                 if all(s != s2 for s2, *_ in events[t]):
@@ -405,7 +446,7 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 tab.append(f'<space xml:id="{new_id()}" dur="{dur}"{d}/>')
 
         for k, t in enumerate(onsets):
-            end = onsets[k + 1] if k + 1 < len(onsets) else MEASURE_WIDTH
+            end = onsets[k + 1] if k + 1 < len(onsets) else bar_len
             pieces = split_duration(t, end - t)
             notes = sorted(events[t], key=lambda sf: -(tuning_midi[n_strings - 1 - sf[0]] + sf[1]))
 
@@ -464,7 +505,9 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             if name == previous_chord and col == 0 and not m["label"]:
                 continue
             previous_chord = name
-            beat = 1 + min(MEASURE_WIDTH - 1, round(col * MEASURE_WIDTH / width)) / 4
+            beat = 1 + min(bar_len - 1, round(col * bar_len / width)) / 4
+            if beat == 1:
+                beat = 0      # chord from the start of the bar: show it over the bar line
             controls.append(
                 f'<harm xml:id="{new_id()}" staff="1" tstamp="{beat:g}" place="above">{escape(name)}</harm>'
             )
@@ -476,12 +519,13 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             )
 
         out.append(
-            f'<measure xml:id="{new_id("m")}" n="{number}">'
+            f'<measure xml:id="{new_id("m")}" n="{0 if pickup else shown_number}"'
+            f'{" metcon=" + chr(34) + "false" + chr(34) if pickup else ""}>'
             f'<staff n="1"><layer n="1">{beam(notation, new_id)}</layer></staff>'
             f'<staff n="2"><layer n="1">{"".join(tab)}</layer></staff>'
             f'{"".join(controls)}\0TIES{number}\0</measure>'
         )
-        if number in line_breaks and number < len(measures):
+        if not pickup and shown_number in line_breaks and number < len(measures):
             out.append(f'<sb xml:id="{new_id()}"/>')
 
     body = re.sub(r"\0TIES(\d+)\0", lambda t: "".join(ties.get(int(t.group(1)), [])), "".join(out))
