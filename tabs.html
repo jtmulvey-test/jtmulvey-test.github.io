@@ -35,6 +35,13 @@
     background: var(--bg); color: var(--text); font-size: 15px; outline: none; }
   .search input:focus { border-color: var(--accent); }
 
+  .showall { display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+    border-bottom: 1px solid #000; color: var(--muted); font-size: 13px; cursor: pointer;
+    user-select: none; }
+  .showall:hover { color: var(--text); }
+  .showall input { accent-color: var(--accent); margin: 0; width: 15px; height: 15px; cursor: pointer; }
+  .showall small { margin-left: auto; font-size: 12px; }
+
   .list { flex: 1; overflow-y: auto; padding: 6px 0 20px; }
   .group h3 { margin: 14px 14px 4px; font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: var(--muted); font-weight: 600; }
@@ -94,6 +101,7 @@
       <a class="home" href="tab-editor.html">✎ Editor</a>
     </div>
     <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
+    <label class="showall"><input type="checkbox" id="showAll"> Show all tabs <small id="extraCount"></small></label>
     <div class="list" id="list"></div>
     <div class="help">
       <kbd>/</kbd> search &nbsp; <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> open<br>
@@ -137,6 +145,8 @@ let kbIndex = -1;       // keyboard highlight in the list
 let fitMode = "page";   // reset in open(); see there
 let zoom = 1;           // multiplier on top of the fit size; resets per tab
 let twoPage = true;
+// Tabs marked "extra" in tabs.json (the additional_tabs folder) are hidden until this is on.
+let showAll = localStorage.getItem("showAllTabs") === "1";
 
 const FOLDER_NAMES = {
   beatles: "Beatles",
@@ -146,6 +156,7 @@ const FOLDER_NAMES = {
   guitar_pro: "Guitar Pro",
   unsorted: "Unsorted",
   my_tabs: "My Tabs",
+  additional_tabs: "Additional Tabs",
   "": "Unsorted",
 };
 const folderLabel = (f) => FOLDER_NAMES[f] ?? f.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
@@ -163,10 +174,16 @@ async function load() {
     $("placeholder").textContent = "Couldn't load the tab list.";
     return;
   }
-  $("placeholder").innerHTML = "Pick a tab on the left, or press <kbd>/</kbd> to search.";
-  render();
+  // One wrapping span: the placeholder is a grid, so bare text and <kbd> would become separate cells.
+  $("placeholder").innerHTML = "<span>Pick a tab on the left, or press <kbd>/</kbd> to search.</span>";
   const fromHash = decodeURIComponent(location.hash.slice(1));
   const start = tabs.find(t => t.path === fromHash) || tabs.find(t => t.path === localStorage.getItem("lastTab"));
+  if (start?.extra) showAll = true;   // a link to an extra tab shows the full list
+  const extras = tabs.filter(t => t.extra).length;
+  $("extraCount").textContent = extras ? `+${extras}` : "";
+  $("showAll").closest("label").hidden = !extras;
+  $("showAll").checked = showAll;
+  render();
   if (start) open(start.path);
   else if (isNarrow()) app.classList.remove("hide-sidebar");
 }
@@ -175,6 +192,7 @@ async function load() {
 function render() {
   const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = tabs.filter(t => {
+    if (t.extra && !showAll) return false;
     const hay = (t.title + " " + folderLabel(t.folder)).toLowerCase();
     return words.every(w => hay.includes(w));
   });
@@ -187,7 +205,10 @@ function render() {
 
   list.innerHTML = "";
   if (!visible.length) {
-    list.innerHTML = `<div class="empty">No tabs match “${escapeHtml(q.value)}”.</div>`;
+    const hidden = showAll ? 0 : tabs.filter(t => t.extra && words.every(w =>
+      (t.title + " " + folderLabel(t.folder)).toLowerCase().includes(w))).length;
+    list.innerHTML = `<div class="empty">No tabs match “${escapeHtml(q.value)}”.` +
+      (hidden ? `<br>${hidden} more in all tabs: tick “Show all tabs” above.` : "") + `</div>`;
     return;
   }
   for (const [folder, items] of groups) {
@@ -324,6 +345,12 @@ function step(dir) {
   i = i === -1 ? 0 : (i + dir + order.length) % order.length;
   open(order[i].path);
 }
+
+$("showAll").addEventListener("change", (e) => {
+  showAll = e.target.checked;
+  localStorage.setItem("showAllTabs", showAll ? "1" : "0");
+  render();
+});
 
 const toggleSidebar = () => app.classList.toggle("hide-sidebar");
 // Fullscreen also hides the sidebar and top bar (the "focus" class). The class follows the

@@ -44,25 +44,6 @@
       ]
     },
     {
-      "title": "Being for the Benefit of Mr Kite",
-      "folder": "beatles",
-      "path": "beatles/being-for-the-benefit-of-mr-kite",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "Don't Let Me Down",
       "folder": "beatles",
       "path": "beatles/dont-let-me-down",
@@ -135,59 +116,6 @@
       ]
     },
     {
-      "title": "I've Just Seen a Face",
-      "folder": "beatles",
-      "path": "beatles/ive-just-seen-a-face",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "If I Fell",
-      "folder": "beatles",
-      "path": "beatles/if-i-fell",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Imagine",
-      "folder": "beatles",
-      "path": "beatles/imagine",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "In My Life v2",
       "folder": "beatles",
       "path": "beatles/in-my-life-v2",
@@ -206,25 +134,6 @@
         },
         {
           "file": "4.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Michelle (v2)",
-      "folder": "beatles",
-      "path": "beatles/michelle-v2",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
           "ratio": 0.706651
         }
       ]
@@ -249,63 +158,6 @@
       ]
     },
     {
-      "title": "Michelle",
-      "folder": "beatles",
-      "path": "beatles/michelle",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Nowhere Man",
-      "folder": "beatles",
-      "path": "beatles/nowhere-man",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Oh My Love",
-      "folder": "beatles",
-      "path": "beatles/oh-my-love",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "Oh! Darling",
       "folder": "beatles",
       "path": "beatles/oh-darling",
@@ -325,36 +177,9 @@
       ]
     },
     {
-      "title": "Revolution 1 (v2)",
+      "title": "Please Mr. Postman",
       "folder": "beatles",
-      "path": "beatles/revolution-1-v2",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "5.png",
-          "ratio": 0.707838
-        }
-      ]
-    },
-    {
-      "title": "Revolution 1",
-      "folder": "beatles",
-      "path": "beatles/revolution-1",
+      "path": "beatles/please-mr-postman",
       "pages": [
         {
           "file": "1.png",
@@ -362,10 +187,6 @@
         },
         {
           "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
           "ratio": 0.706651
         }
       ]
@@ -374,44 +195,6 @@
       "title": "Rocky Raccoon",
       "folder": "beatles",
       "path": "beatles/rocky-raccoon",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Savoy Truffle",
-      "folder": "beatles",
-      "path": "beatles/savoy-truffle",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Something",
-      "folder": "beatles",
-      "path": "beatles/something",
       "pages": [
         {
           "file": "1.png",
@@ -442,21 +225,6 @@
         },
         {
           "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "The Ballad of John and Yoko",
-      "folder": "beatles",
-      "path": "beatles/the-ballad-of-john-and-yoko",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
           "ratio": 0.706651
         }
       ]
@@ -523,52 +291,6 @@
       ]
     },
     {
-      "title": "While My Guitar Gently Weeps Am",
-      "folder": "beatles",
-      "path": "beatles/while-my-guitar-gently-weeps-am",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "While My Guitar Gently Weeps",
-      "folder": "beatles",
-      "path": "beatles/while-my-guitar-gently-weeps",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "Your Mother Should Know",
       "folder": "beatles",
       "path": "beatles/your-mother-should-know",
@@ -580,6 +302,40 @@
         {
           "file": "2.png",
           "ratio": 0.706651
+        }
+      ]
+    },
+    {
+      "title": "Bella Ciao",
+      "folder": "instrumental",
+      "path": "instrumental/bella-ciao",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.772727
+        }
+      ]
+    },
+    {
+      "title": "Bossa Nova",
+      "folder": "instrumental",
+      "path": "instrumental/bossa-nova",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
         }
       ]
     },
@@ -599,67 +355,6 @@
       ]
     },
     {
-      "title": "Delfino Plaza",
-      "folder": "instrumental",
-      "path": "instrumental/delfino-plaza",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Entertainer",
-      "folder": "instrumental",
-      "path": "instrumental/entertainer",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.772727
-        }
-      ]
-    },
-    {
-      "title": "Gwyn, Lord of Cinder",
-      "folder": "instrumental",
-      "path": "instrumental/gwyn-lord-of-cinder",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "5.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "Le Festin",
       "folder": "instrumental",
       "path": "instrumental/le-festin",
@@ -671,33 +366,6 @@
         {
           "file": "2.png",
           "ratio": 0.772727
-        }
-      ]
-    },
-    {
-      "title": "Newbie Melody",
-      "folder": "instrumental",
-      "path": "instrumental/newbie-melody",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.70707
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.70707
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.70707
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.70707
-        },
-        {
-          "file": "5.png",
-          "ratio": 0.70707
         }
       ]
     },
@@ -725,25 +393,13 @@
       ]
     },
     {
-      "title": "Angie",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/angie",
+      "title": "Samba Pa Ti",
+      "folder": "instrumental",
+      "path": "instrumental/samba-pa-ti",
       "pages": [
         {
           "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.706651
+          "ratio": 0.772727
         }
       ]
     },
@@ -767,71 +423,6 @@
         {
           "file": "4.png",
           "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Hey There Delilah",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/hey-there-delilah",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.70667
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.70667
-        }
-      ]
-    },
-    {
-      "title": "JAW - The Logical Song",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/jaw-the-logical-song",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Killer Queen [Guitar Classic Guitar]",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/killer-queen-guitar-classic-guitar",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "5.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "6.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "7.png",
-          "ratio": 0.772727
         }
       ]
     },
@@ -906,102 +497,6 @@
       ]
     },
     {
-      "title": "Telephone Line",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/telephone-line",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Where Is My Mind (Score and parts)",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/where-is-my-mind-score-and-parts",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "5.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "6.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "7.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "Where is my mind",
-      "folder": "rock_and_pop",
-      "path": "rock_and_pop/where-is-my-mind",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.707026
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.773694
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.773694
-        },
-        {
-          "file": "4.png",
-          "ratio": 0.773694
-        },
-        {
-          "file": "5.png",
-          "ratio": 0.773694
-        }
-      ]
-    },
-    {
-      "title": "Bluemoon Tab",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/bluemoon-tab",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "BUILD ME UP BUTTERCUP (The Foundations Torch))",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/build-me-up-buttercup-the-foundations-torch",
@@ -1017,78 +512,6 @@
       ]
     },
     {
-      "title": "Build Me Up Buttercup (v2)",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/build-me-up-buttercup-v2",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.707838
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.707838
-        }
-      ]
-    },
-    {
-      "title": "California Dreamin'",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/california-dreamin",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.772727
-        }
-      ]
-    },
-    {
-      "title": "Good Vibrations",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/good-vibrations",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 1.415126
-        },
-        {
-          "file": "2.png",
-          "ratio": 1.415126
-        },
-        {
-          "file": "3.png",
-          "ratio": 1.415126
-        }
-      ]
-    },
-    {
-      "title": "Have You Ever Seen the Rain",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/have-you-ever-seen-the-rain",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "House of the Rising Sun",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/house-of-the-rising-sun",
@@ -1100,21 +523,6 @@
         {
           "file": "2.png",
           "ratio": 0.772727
-        }
-      ]
-    },
-    {
-      "title": "I’m a Believer",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/im-a-believer",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
         }
       ]
     },
@@ -1180,25 +588,6 @@
       ]
     },
     {
-      "title": "Sunny Afternoon",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/sunny-afternoon",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
       "title": "Sway",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/sway",
@@ -1210,59 +599,6 @@
         {
           "file": "2.png",
           "ratio": 0.7729
-        }
-      ]
-    },
-    {
-      "title": "Raindrops Keep Fallin on My Head",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/tab-raindrops-keep-fallin-on-my-head",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.706651
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.706651
-        }
-      ]
-    },
-    {
-      "title": "What A Wonderful World (Score)",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/what-a-wonderful-world-score",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.772727
-        }
-      ]
-    },
-    {
-      "title": "What A Wonderful World (Score+Tabs)",
-      "folder": "standards_and_oldies",
-      "path": "standards_and_oldies/what-a-wonderful-world-score-tabs",
-      "pages": [
-        {
-          "file": "1.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "2.png",
-          "ratio": 0.772727
-        },
-        {
-          "file": "3.png",
-          "ratio": 0.772727
         }
       ]
     },
@@ -1282,9 +618,125 @@
       ]
     },
     {
+      "title": "Angie",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/angie",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Being for the Benefit of Mr Kite",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/being-for-the-benefit-of-mr-kite",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Bluemoon Tab",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/bluemoon-tab",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Build Me Up Buttercup (v2)",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/build-me-up-buttercup-v2",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.707838
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "California Dreamin'",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/california-dreamin",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.772727
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Delfino Plaza",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/delfino-plaza",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
       "title": "Download111",
-      "folder": "unsorted",
-      "path": "unsorted/download111",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/download111",
       "pages": [
         {
           "file": "1.png",
@@ -1310,18 +762,652 @@
           "file": "6.png",
           "ratio": 0.707076
         }
-      ]
+      ],
+      "extra": true
     },
     {
-      "title": "Untitled (Yt Rips)",
-      "folder": "unsorted",
-      "path": "unsorted/untitled-yt-rips",
+      "title": "Entertainer",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/entertainer",
       "pages": [
         {
           "file": "1.png",
           "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
         }
-      ]
+      ],
+      "extra": true
+    },
+    {
+      "title": "Good Vibrations",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/good-vibrations",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 1.415126
+        },
+        {
+          "file": "2.png",
+          "ratio": 1.415126
+        },
+        {
+          "file": "3.png",
+          "ratio": 1.415126
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Gwyn, Lord of Cinder",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/gwyn-lord-of-cinder",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "5.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Have You Ever Seen the Rain",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/have-you-ever-seen-the-rain",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Hey There Delilah",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/hey-there-delilah",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.70667
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.70667
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "I've Just Seen a Face",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/ive-just-seen-a-face",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "If I Fell",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/if-i-fell",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Imagine",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/imagine",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "I’m a Believer",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/im-a-believer",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "JAW - The Logical Song",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/jaw-the-logical-song",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Killer Queen [Guitar Classic Guitar]",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/killer-queen-guitar-classic-guitar",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "5.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "6.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "7.png",
+          "ratio": 0.772727
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Michelle (v2)",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/michelle-v2",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Michelle",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/michelle",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Newbie Melody",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/newbie-melody",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.70707
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.70707
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.70707
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.70707
+        },
+        {
+          "file": "5.png",
+          "ratio": 0.70707
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Nowhere Man",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/nowhere-man",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Oh My Love",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/oh-my-love",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Revolution 1 (v2)",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/revolution-1-v2",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "5.png",
+          "ratio": 0.707838
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Revolution 1",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/revolution-1",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Savoy Truffle",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/savoy-truffle",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Something",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/something",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Sunny Afternoon",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/sunny-afternoon",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Raindrops Keep Fallin on My Head",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/tab-raindrops-keep-fallin-on-my-head",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Telephone Line",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/telephone-line",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "The Ballad of John and Yoko",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/the-ballad-of-john-and-yoko",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "What A Wonderful World (Score)",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/what-a-wonderful-world-score",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "What A Wonderful World (Score+Tabs)",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/what-a-wonderful-world-score-tabs",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.772727
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.772727
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Where Is My Mind (Score and parts)",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/where-is-my-mind-score-and-parts",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.707838
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "5.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "6.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "7.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "Where is my mind",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/where-is-my-mind",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.707026
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.773694
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.773694
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.773694
+        },
+        {
+          "file": "5.png",
+          "ratio": 0.773694
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "While My Guitar Gently Weeps Am",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/while-my-guitar-gently-weeps-am",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
+    },
+    {
+      "title": "While My Guitar Gently Weeps",
+      "folder": "additional_tabs",
+      "path": "additional_tabs/while-my-guitar-gently-weeps",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "3.png",
+          "ratio": 0.706651
+        },
+        {
+          "file": "4.png",
+          "ratio": 0.706651
+        }
+      ],
+      "extra": true
     }
   ]
 }

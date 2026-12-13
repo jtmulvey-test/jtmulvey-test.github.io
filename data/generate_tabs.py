@@ -6,9 +6,13 @@ Source PDFs are only read, never modified. Output goes to a separate folder:
 
 and the song list is written to data/tabs.json next to this script.
 
-After running, upload the CONTENTS of the output folder ("tabs_images":
-beatles/, rock_and_pop/, ...) into pCloud: Public Folder / JM_Tabs, so the
-images are served from tabs_base_url.
+The output folder is named JM_Tabs and always mirrors the current PDFs:
+song folders whose PDF was moved or deleted are removed from it. To publish,
+replace pCloud: Public Folder / JM_Tabs with this folder, so the images are
+served from tabs_base_url.
+
+Folders listed in extra_folders (e.g. additional_tabs) are marked
+"extra": true in tabs.json; the viewer hides them until "Show all tabs" is on.
 
 Pages whose images already exist and are newer than their PDF are skipped,
 so re-running after adding a few tabs is quick.
@@ -36,7 +40,7 @@ source_folder = Path(
 
 output_folder = Path(
     r"C:\Users\Han Solo\OneDrive - UC Irvine\Documents"
-    r"\SPYDER\websites\music_website\tabs_images"
+    r"\SPYDER\websites\music_website\JM_Tabs"
 )
 
 tabs_base_url = (
@@ -46,6 +50,9 @@ tabs_base_url = (
 )
 
 json_path = Path(__file__).resolve().parent / "tabs.json"
+
+# Source folders shown only when the viewer's "Show all tabs" is on.
+extra_folders = {"additional_tabs"}
 
 
 # ==========================
@@ -138,11 +145,20 @@ def render_page(page, song_folder, number, pdf_mtime):
 # ==========================
 
 def main():
+    def sort_key(p):
+        rel = p.relative_to(source_folder)
+        folder = rel.parts[0] if len(rel.parts) > 1 else ""
+        return (folder in extra_folders, rel.as_posix().lower())
+
+    # Main folders first, extra folders last.
     pdfs = sorted(
-        p for p in source_folder.rglob("*")
-        if p.is_file()
-        and p.suffix.lower() == ".pdf"
-        and not p.name.startswith("~$")
+        (
+            p for p in source_folder.rglob("*")
+            if p.is_file()
+            and p.suffix.lower() == ".pdf"
+            and not p.name.startswith("~$")
+        ),
+        key=sort_key,
     )
 
     tabs = []
@@ -183,14 +199,41 @@ def main():
                 else:
                     skipped += 1
 
-        tabs.append({
+        entry = {
             "title": pretty(pdf.stem),
             "folder": folder,
             "path": f"{folder or 'unsorted'}/{unique}",
             "pages": pages,
-        })
+        }
+
+        if folder in extra_folders:
+            entry["extra"] = True
+
+        tabs.append(entry)
+
+        # Drop page images left over from a version with more pages.
+        keep = {p["file"] for p in pages}
+        for f in song_folder.iterdir():
+            if f.is_file() and f.name not in keep:
+                f.unlink()
 
         print(f"{len(pages):>3} page(s)  {rel.as_posix()}")
+
+    # Remove song folders (and emptied folders) whose PDF is gone, so the
+    # output folder can replace JM_Tabs on pCloud as-is.
+    current = {output_folder / t["path"] for t in tabs}
+    removed = 0
+    for top in output_folder.iterdir():
+        if not top.is_dir():
+            continue
+        for song in top.iterdir():
+            if song.is_dir() and song not in current:
+                for f in song.iterdir():
+                    f.unlink()
+                song.rmdir()
+                removed += 1
+        if not any(top.iterdir()):
+            top.rmdir()
 
     data = {"base": tabs_base_url, "tabs": tabs}
 
@@ -200,7 +243,7 @@ def main():
     )
 
     print()
-    print(f"{len(tabs)} tabs, {rendered} pages rendered, {skipped} already up to date")
+    print(f"{len(tabs)} tabs, {rendered} pages rendered, {skipped} already up to date, {removed} old song folders removed")
     print(f"Images: {output_folder}")
     print(f"Song list: {json_path}")
 
