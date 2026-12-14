@@ -925,7 +925,7 @@ def render_pdf(mei, pdf_path):
 
 TITLE_FOR_METADATA = [""]
 HEADER_LIFT = 300        # how far the header block is raised (SVG units)
-HEADER_NOTE = ["*Rhythms are rough approximations"]   # top left, set by --note
+HEADER_NOTE = ["*Rhythms are approximations"]   # top left, set by --note
 TIED_TAB_NOTES = set()   # ids of tab notes written "(5)" in the text
 TAB_SLURS = {}           # tab slur id -> id of the tab note it starts on
 BARLINE_HARMS = set()    # chord names centred on the bar line that starts their bar

@@ -42,7 +42,7 @@ notation + TAB styled like Tony Rowden's tabs (verovio for engraving, headless C
 
 ```
 python data/text_tab_to_pdf.py "Artist – Title.txt" [-o out.pdf] [--artist ...] [--title ...]
-    [--credit "arranged by Justin T Mulvey"] [--note "*Rhythms are rough approximations"]
+    [--credit "arranged by Justin T Mulvey"] [--note "*Rhythms are approximations"]
     [--tuning "D A D G B E"] [--key G] [--frets auto|join|split] [--line-breaks "2,6"] [--mei]
 ```
 

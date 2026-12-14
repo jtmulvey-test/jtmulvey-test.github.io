@@ -52,7 +52,39 @@
   .item.active { border-left-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   .empty { padding: 14px; color: var(--muted); }
 
-  .help { padding: 10px 14px; border-top: 1px solid #000; color: var(--muted); font-size: 12px; line-height: 1.9; }
+  /* Shortcuts: collapsed to a toggle at the bottom; the list opens upward above it. */
+  .help { border-top: 1px solid #000; color: var(--muted); font-size: 12px; }
+  .help-body { padding: 10px 14px 2px; line-height: 1.9; }
+  .help:not(.open) .help-body { display: none; }
+  .help-toggle { display: flex; width: 100%; background: none; border: 0; color: var(--muted);
+    padding: 8px 14px; font-size: 12px; cursor: pointer; text-align: left; }
+  .help-toggle:hover { color: var(--text); }
+  .help-toggle span { margin-left: auto; }
+
+  .metro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-top: 1px solid #000;
+    color: var(--muted); font-size: 13px; }
+  .metro input { width: 60px; padding: 4px 6px; border-radius: 5px; border: 1px solid #333;
+    background: var(--bg); color: var(--text); font-size: 14px; outline: none; }
+  .metro input:focus { border-color: var(--accent); }
+  .metro button { width: 44px; height: 28px; border-radius: 5px; border: 1px solid #343a41;
+    background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 13px; }
+  .metro button:hover { border-color: #4a525b; }
+  .metro button.on { color: var(--accent); border-color: var(--accent); }
+  .metro button.tap { margin: 0 auto; }   /* centered between "BPM" and play */
+  .metro button.tap.lit { background: var(--accent); border-color: var(--accent); color: #1a1a1a; }
+  .metro input { color-scheme: dark; }   /* dark spin arrows */
+  .metro input::-webkit-inner-spin-button { opacity: 1; }   /* always shown, not just on hover */
+  .metro .vol { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  /* Volume: a thin grey line with a small grey knob, meant to stay in the background. */
+  .metro .vol input { flex: 1; width: auto; min-width: 0; height: 12px; padding: 0; border: 0; margin: 0;
+    background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .metro .vol input::-webkit-slider-runnable-track { height: 2px; background: #3a3f45; border-radius: 1px; }
+  .metro .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; margin-top: -3.5px;
+    border-radius: 50%; background: #6b727a; border: 0; }
+  .metro .vol input:hover::-webkit-slider-thumb { background: var(--muted); }
+  .metro .vol input::-moz-range-track { height: 2px; background: #3a3f45; border-radius: 1px; }
+  .metro .vol input::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: #6b727a; border: 0; }
+  .metro .vol input:hover::-moz-range-thumb { background: var(--muted); }
   kbd { background: var(--panel-2); border: 1px solid #3a3f45; border-bottom-width: 2px;
     border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, monospace; color: var(--text); }
 
@@ -103,12 +135,21 @@
     <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
     <label class="showall"><input type="checkbox" id="showAll"> Show all tabs <small id="extraCount"></small></label>
     <div class="list" id="list"></div>
-    <div class="help">
-      <kbd>/</kbd> search &nbsp; <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> open<br>
-      <kbd>S</kbd> sidebar &nbsp; <kbd>F</kbd> fullscreen &nbsp; <kbd>W</kbd> fit width/page<br>
-      <kbd>D</kbd> two-page view &nbsp; <kbd>[</kbd><kbd>]</kbd> prev/next<br>
-      <kbd>Ctrl</kbd>+scroll or <kbd>+</kbd><kbd>-</kbd><kbd>0</kbd> zoom<br>
-      <kbd>Space</kbd><kbd>PgDn</kbd> scroll
+    <div class="metro">
+      <input id="bpm" type="number" min="30" max="300" step="1" value="100" title="Metronome tempo"> BPM
+      <button id="btnTap" class="tap" title="Tap the beat a few times to set the tempo">Tap</button>
+      <button id="btnMetro" title="Start / stop the metronome">▶</button>
+      <label class="vol" title="Metronome volume">Vol <input id="metroVol" type="range" min="0" max="1" step="0.01"></label>
+    </div>
+    <div class="help" id="help">
+      <div class="help-body">
+        <kbd>/</kbd> search &nbsp; <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> open<br>
+        <kbd>S</kbd> sidebar &nbsp; <kbd>F</kbd> fullscreen &nbsp; <kbd>W</kbd> fit width/page<br>
+        <kbd>D</kbd> two-page view &nbsp; <kbd>[</kbd><kbd>]</kbd> prev/next<br>
+        <kbd>Ctrl</kbd>+scroll or <kbd>+</kbd><kbd>-</kbd><kbd>0</kbd> zoom<br>
+        <kbd>Space</kbd><kbd>PgDn</kbd> scroll
+      </div>
+      <button class="help-toggle" id="helpToggle">Keyboard shortcuts <span>▴</span></button>
     </div>
   </aside>
 
@@ -426,7 +467,7 @@ q.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target === q || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target === q || e.target.closest(".metro") || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "/") {
     e.preventDefault();
@@ -448,6 +489,122 @@ document.addEventListener("keydown", (e) => {
     viewer.focus({ preventScroll: true });   // route scroll keys to the tab even after clicking a button
   }
 });
+
+// ---------- shortcuts panel (collapsed; opens upward) ----------
+{
+  const help = $("help"), arrow = $("helpToggle").querySelector("span");
+  const setHelp = (on) => {
+    help.classList.toggle("open", on);
+    arrow.textContent = on ? "▾" : "▴";
+    localStorage.setItem("shortcutsOpen", on ? "1" : "0");
+  };
+  setHelp(localStorage.getItem("shortcutsOpen") === "1");
+  $("helpToggle").onclick = () => setHelp(!help.classList.contains("open"));
+}
+
+// ---------- metronome ----------
+// Clicks are scheduled on the Web Audio clock a little ahead of time, so they stay steady.
+// Tapping sets the tempo silently; when the taps stop, the metronome starts in time with them.
+{
+  const bpmEl = $("bpm"), btn = $("btnMetro");
+  const valid = (v) => v >= 30 && v <= 300;
+  let tempo = +localStorage.getItem("metronomeBpm");
+  if (!valid(tempo)) tempo = 100;
+  bpmEl.value = tempo;
+  let ctx = null, master = null, timer = 0, last = 0, next = 0;
+  const volEl = $("metroVol");
+  let vol = parseFloat(localStorage.getItem("metronomeVolume"));
+  if (!(vol >= 0 && vol <= 1)) vol = 0.8;
+  volEl.value = vol;
+  const gainFor = (v) => v * v;   // squared so the slider feels even to the ear
+  volEl.addEventListener("input", () => {
+    vol = +volEl.value;
+    localStorage.setItem("metronomeVolume", vol);
+    if (master) master.gain.setTargetAtTime(gainFor(vol), ctx.currentTime, 0.01);
+  });
+  let pending = [];   // clicks scheduled ahead: { g, t }
+
+  function audio() {   // created on the first press: browsers only allow sound after a click
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain();
+      master.gain.value = gainFor(vol);
+      master.connect(ctx.destination);
+    }
+    ctx.resume();
+  }
+  function click(t) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 1500;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.8, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + 0.06);
+    return g;
+  }
+  let autoStart = 0;
+  function schedule() {
+    pending = pending.filter(p => p.t > ctx.currentTime);
+    while (next < ctx.currentTime + 0.1) {
+      pending.push({ g: click(next), t: next });
+      last = next; next += 60 / tempo;
+    }
+  }
+  function start(firstAt) {
+    next = firstAt;
+    schedule();
+    timer = setInterval(schedule, 25);
+    btn.textContent = "■"; btn.classList.add("on");
+  }
+  function stop() {
+    clearInterval(timer); timer = 0;
+    pending.forEach(p => p.g.disconnect());
+    pending = [];
+    btn.textContent = "▶"; btn.classList.remove("on");
+  }
+  btn.onclick = () => {
+    clearTimeout(autoStart);
+    if (timer) return stop();
+    audio();
+    start(ctx.currentTime + 0.05);
+  };
+  // A new tempo applies from the last click, so typing "120" doesn't stall on "1".
+  function setTempo(v) {
+    v = Math.round(v);
+    if (!valid(v)) return;
+    tempo = v;
+    localStorage.setItem("metronomeBpm", v);
+    if (timer) next = Math.max(last + 60 / tempo, ctx.currentTime + 0.02);
+  }
+  bpmEl.addEventListener("input", () => setTempo(+bpmEl.value));
+  bpmEl.addEventListener("change", () => { bpmEl.value = tempo; });
+  bpmEl.addEventListener("keydown", (e) => { if (e.key === "Enter") bpmEl.blur(); });
+
+  // Tap: tempo from the average of the last few taps; a pause over 2.5 s starts a new count.
+  // Once no tap comes for two beats, play starts on that second beat, in time with the taps.
+  let taps = [];
+  const tapBtn = $("btnTap");
+  tapBtn.addEventListener("pointerdown", () => {
+    audio();
+    tapBtn.classList.add("lit");
+    setTimeout(() => tapBtn.classList.remove("lit"), 120);
+    clearTimeout(autoStart);
+    if (timer) stop();
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
+    taps.push(now);
+    taps = taps.slice(-8);
+    if (taps.length < 2) return;
+    const avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
+    setTempo(Math.min(300, Math.max(30, 60000 / avg)));
+    bpmEl.value = tempo;
+    const due = now + 2 * 60000 / tempo;   // two beats after the last tap
+    autoStart = setTimeout(() => {
+      if (!timer) start(ctx.currentTime + Math.max(0.01, (due - performance.now()) / 1000));
+    }, due - now - 60);
+  });
+}
 
 if (isNarrow()) app.classList.add("hide-sidebar");
 load();
