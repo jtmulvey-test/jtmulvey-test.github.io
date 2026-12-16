@@ -54,13 +54,19 @@
   .doc small.pending { color: var(--accent); }
 
   /* Shortcuts: collapsed to a toggle at the bottom; the list opens upward above it. */
-  .help { border-top: 1px solid #000; color: var(--muted); font-size: 12px; }
-  .help-body { padding: 10px 14px 2px; line-height: 1.8; }
+  .help { border-top: 1px solid #000; color: var(--muted); font-size: 14px; }
+  .help kbd { font-size: 13px; }
+  /* One shortcut per row: keys on the left, what they do on the right. */
+  .help-body { padding: 10px 14px 4px; display: grid; grid-template-columns: auto 1fr;
+    gap: 5px 10px; align-items: baseline; line-height: 1.4; }
+  .help-body .k { white-space: nowrap; }
+  .help-body .full { grid-column: 1 / -1; }
   .help:not(.open) .help-body { display: none; }
   .help-toggle { display: flex; width: 100%; background: none; border: 0; color: var(--muted);
-    padding: 8px 14px; font-size: 12px; cursor: pointer; text-align: left; }
+    padding: 9px 14px; font-size: 14px; cursor: pointer; text-align: left; }
   .help-toggle:hover { color: var(--text); }
-  .help-toggle span { margin-left: auto; }
+  .help-toggle { align-items: center; }
+  .help-toggle span { margin-left: auto; font-size: 24px; line-height: 14px; }   /* big enough to see */
 
   .metro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-top: 1px solid #000;
     color: var(--muted); font-size: 13px; }
@@ -162,20 +168,26 @@
     </div>
     <div class="docs" id="docs"></div>
     <div class="metro">
-      <input id="bpm" type="number" min="30" max="300" step="1" value="100" title="Metronome tempo"> BPM
+      <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> BPM
       <button id="btnTap" class="tap" title="Tap the beat a few times to set the tempo">Tap</button>
       <button id="btnMetro" title="Start / stop the metronome">▶</button>
       <label class="vol" title="Metronome volume">Vol <input id="metroVol" type="range" min="0" max="1" step="0.01"></label>
     </div>
     <div class="help" id="help">
       <div class="help-body">
-        On staff lines, typing <b>overwrites</b>.<br>
-        <kbd>Space</kbd> skip &nbsp; <kbd>Bksp</kbd> clear<br>
-        <kbd>Enter</kbd> line below staff (before its first letter: above)<br>
-        <kbd>Alt</kbd>+<kbd>N</kbd> new staff &nbsp; <kbd>Alt</kbd>+<kbd>E</kbd> add measure<br>
-        <kbd>Alt</kbd>+<kbd>I</kbd> / <kbd>Alt</kbd>+<kbd>D</kbd> insert / delete column<br>
-        <kbd>Alt</kbd>+<kbd>C</kbd> / <kbd>V</kbd> / <kbd>X</kbd> copy / paste / delete measure<br>
-        <kbd>Alt</kbd>+<kbd>B</kbd> bar line &nbsp; <kbd>Ctrl</kbd>+<kbd>S</kbd> back up
+        <span class="full">On staff lines, typing <b>overwrites</b>.</span>
+        <span class="k"><kbd>Space</kbd></span><span>skip</span>
+        <span class="k"><kbd>Bksp</kbd></span><span>clear</span>
+        <span class="k"><kbd>Enter</kbd></span><span>line below staff (before its first letter: above)</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>N</kbd></span><span>new staff</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>E</kbd></span><span>add measure</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>I</kbd></span><span>insert column</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>D</kbd></span><span>delete column</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>C</kbd></span><span>copy measure</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>V</kbd></span><span>paste measure</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>X</kbd></span><span>delete measure</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>B</kbd></span><span>bar line</span>
+        <span class="k"><kbd>Ctrl</kbd>+<kbd>S</kbd></span><span>back up</span>
       </div>
       <button class="help-toggle" id="helpToggle">Keyboard shortcuts <span>▴</span></button>
     </div>
@@ -1219,7 +1231,22 @@ setInterval(renderList, 60000);   // keep "x min ago" fresh
   }
   bpmEl.addEventListener("input", () => setTempo(+bpmEl.value));
   bpmEl.addEventListener("change", () => { bpmEl.value = tempo; });
-  bpmEl.addEventListener("keydown", (e) => { if (e.key === "Enter") bpmEl.blur(); });
+  // Up/Down arrows move to the next/previous multiple of 5 (e.g. 72 -> 75 -> 80).
+  bpmEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") return bpmEl.blur();
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const v = e.key === "ArrowUp" ? Math.floor(tempo / 5) * 5 + 5 : Math.ceil(tempo / 5) * 5 - 5;
+    setTempo(Math.min(300, Math.max(30, v)));
+    bpmEl.value = tempo;
+  });
+  // The mouse wheel (with the box selected, as before) still moves 1 BPM at a time.
+  bpmEl.addEventListener("wheel", (e) => {
+    if (document.activeElement !== bpmEl || !e.deltaY) return;
+    e.preventDefault();
+    setTempo(Math.min(300, Math.max(30, tempo + (e.deltaY < 0 ? 1 : -1))));
+    bpmEl.value = tempo;
+  }, { passive: false });
 
   // Tap: tempo from the average of the last few taps; a pause over 2.5 s starts a new count.
   // Once no tap comes for two beats, play starts on that second beat, in time with the taps.

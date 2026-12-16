@@ -51,16 +51,28 @@
     border-left: 3px solid transparent; }
   .item:hover, .item.kb { background: var(--panel-2); }
   .item.active { border-left-color: var(--accent); background: var(--panel-2); color: var(--accent); }
+  .item { display: flex; align-items: baseline; gap: 6px; }
+  /* Favorite star: faint until hovered, gold when set. */
+  .item .star { margin-left: auto; padding: 0 2px; color: var(--muted); opacity: .25; font-size: 14px; line-height: 1; }
+  .item:hover .star { opacity: .7; }
+  .item .star:hover { opacity: 1; color: var(--text); }
+  .item .star.on { opacity: 1; color: #e8b923; }
   .empty { padding: 14px; color: var(--muted); }
 
   /* Shortcuts: collapsed to a toggle at the bottom; the list opens upward above it. */
-  .help { border-top: 1px solid #000; color: var(--muted); font-size: 12px; }
-  .help-body { padding: 10px 14px 2px; line-height: 1.9; }
+  .help { border-top: 1px solid #000; color: var(--muted); font-size: 14px; }
+  .help kbd { font-size: 13px; }
+  /* One shortcut per row: keys on the left, what they do on the right. */
+  .help-body { padding: 10px 14px 4px; display: grid; grid-template-columns: auto 1fr;
+    gap: 5px 10px; align-items: baseline; line-height: 1.4; }
+  .help-body .k { white-space: nowrap; }
+  .help-body .full { grid-column: 1 / -1; }
   .help:not(.open) .help-body { display: none; }
   .help-toggle { display: flex; width: 100%; background: none; border: 0; color: var(--muted);
-    padding: 8px 14px; font-size: 12px; cursor: pointer; text-align: left; }
+    padding: 9px 14px; font-size: 14px; cursor: pointer; text-align: left; }
   .help-toggle:hover { color: var(--text); }
-  .help-toggle span { margin-left: auto; }
+  .help-toggle { align-items: center; }
+  .help-toggle span { margin-left: auto; font-size: 24px; line-height: 14px; }   /* big enough to see */
 
   .metro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-top: 1px solid #000;
     color: var(--muted); font-size: 13px; }
@@ -103,6 +115,7 @@
   .bar .zoom { color: var(--muted); font-size: 12px; min-width: 42px; text-align: center; }
 
   .app.focus .bar { display: none; }
+  #btnSidebar { display: none; }   /* desktop uses the S key; phones need the button */
 
   .viewer { flex: 1; position: relative; overflow: auto; background: #2a2d31; outline: none; }
   .pages { padding: 8px 8px 0; width: max-content; min-width: 100%; }
@@ -123,6 +136,7 @@
     :root { --sidebar-w: 85vw; }
     aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 5; }
     .bar .zoom, #btnTwo, .help { display: none; }
+    #btnSidebar { display: inline-block; }
   }
 </style>
 </head>
@@ -137,18 +151,22 @@
     <label class="showall"><input type="checkbox" id="showAll"> Show all tabs <small id="extraCount"></small></label>
     <div class="list" id="list"></div>
     <div class="metro">
-      <input id="bpm" type="number" min="30" max="300" step="1" value="100" title="Metronome tempo"> BPM
+      <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> BPM
       <button id="btnTap" class="tap" title="Tap the beat a few times to set the tempo">Tap</button>
       <button id="btnMetro" title="Start / stop the metronome">▶</button>
       <label class="vol" title="Metronome volume">Vol <input id="metroVol" type="range" min="0" max="1" step="0.01"></label>
     </div>
     <div class="help" id="help">
       <div class="help-body">
-        <kbd>/</kbd> search &nbsp; <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> open<br>
-        <kbd>S</kbd> sidebar &nbsp; <kbd>F</kbd> fullscreen &nbsp; <kbd>W</kbd> fit width/page<br>
-        <kbd>D</kbd> two-page view &nbsp; <kbd>[</kbd><kbd>]</kbd> prev/next<br>
-        <kbd>Ctrl</kbd>+scroll or <kbd>+</kbd><kbd>-</kbd><kbd>0</kbd> zoom<br>
-        <kbd>Space</kbd><kbd>PgDn</kbd> scroll
+        <span class="k"><kbd>/</kbd></span><span>search</span>
+        <span class="k"><kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd></span><span>pick a search result</span>
+        <span class="k"><kbd>S</kbd></span><span>sidebar</span>
+        <span class="k"><kbd>F</kbd></span><span>fullscreen</span>
+        <span class="k"><kbd>W</kbd></span><span>fit width / page</span>
+        <span class="k"><kbd>D</kbd></span><span>two-page view</span>
+        <span class="k"><kbd>[</kbd><kbd>]</kbd></span><span>previous / next tab</span>
+        <span class="k"><kbd>+</kbd><kbd>-</kbd><kbd>0</kbd></span><span>zoom (or Ctrl+scroll)</span>
+        <span class="k"><kbd>Space</kbd><kbd>PgDn</kbd></span><span>scroll</span>
       </div>
       <button class="help-toggle" id="helpToggle">Keyboard shortcuts <span>▴</span></button>
     </div>
@@ -157,8 +175,6 @@
   <main>
     <div class="bar">
       <button id="btnSidebar" title="Toggle sidebar (S)">☰</button>
-      <button id="btnPrev" title="Previous tab ([)">‹</button>
-      <button id="btnNext" title="Next tab (])">›</button>
       <div class="title" id="title">No tab open</div>
       <button id="btnZoomOut" title="Zoom out (-)">−</button>
       <span class="zoom" id="zoomLabel">100%</span>
@@ -189,6 +205,14 @@ let zoom = 1;           // multiplier on top of the fit size; resets per tab
 let twoPage = true;
 // Tabs marked "extra" in tabs.json (the additional_tabs folder) are hidden until this is on.
 let showAll = localStorage.getItem("showAllTabs") === "1";
+// Favorite tab paths, kept only in this browser. Listed first, under "Favorites".
+let favs;
+try { favs = new Set(JSON.parse(localStorage.getItem("favoriteTabs") || "[]")); } catch { favs = new Set(); }
+function toggleFav(path) {
+  favs.has(path) ? favs.delete(path) : favs.add(path);
+  localStorage.setItem("favoriteTabs", JSON.stringify([...favs]));
+  render();
+}
 
 const FOLDER_NAMES = {
   original_arrangements: "Original Arrangements",
@@ -235,17 +259,21 @@ async function load() {
 function render() {
   const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = tabs.filter(t => {
-    if (t.extra && !showAll) return false;
+    if (t.extra && !showAll && !favs.has(t.path)) return false;   // a favorite always shows
     const hay = (t.title + " " + folderLabel(t.folder)).toLowerCase();
     return words.every(w => hay.includes(w));
   });
-  const groups = new Map();
+  const FAV = "\u0000fav";   // group key that can't clash with a folder name
+  const groups = new Map([[FAV, []]]);
   for (const t of hits) {
-    if (!groups.has(t.folder)) groups.set(t.folder, []);
-    groups.get(t.folder).push(t);
+    const key = favs.has(t.path) ? FAV : t.folder;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
   }
+  if (!groups.get(FAV).length) groups.delete(FAV);
   visible = [...groups.values()].flat();
 
+  const scroll = list.scrollTop;
   list.innerHTML = "";
   if (!visible.length) {
     const hidden = showAll ? 0 : tabs.filter(t => t.extra && words.every(w =>
@@ -257,17 +285,25 @@ function render() {
   for (const [folder, items] of groups) {
     const g = document.createElement("div");
     g.className = "group";
-    g.innerHTML = `<h3>${escapeHtml(folderLabel(folder))}</h3>`;
+    g.innerHTML = `<h3>${folder === FAV ? "★ Favorites" : escapeHtml(folderLabel(folder))}</h3>`;
     for (const t of items) {
       const b = document.createElement("button");
       b.className = "item";
       b.textContent = t.title;
       b.dataset.path = t.path;
       b.onclick = () => open(t.path);
+      const star = document.createElement("span");
+      const on = favs.has(t.path);
+      star.className = "star" + (on ? " on" : "");
+      star.textContent = on ? "★" : "☆";
+      star.title = on ? "Remove from favorites" : "Add to favorites";
+      star.onclick = (e) => { e.stopPropagation(); toggleFav(t.path); };
+      b.appendChild(star);
       g.appendChild(b);
     }
     list.appendChild(g);
   }
+  list.scrollTop = scroll;
   kbIndex = words.length ? 0 : -1;
   paint();
 }
@@ -442,8 +478,6 @@ new ResizeObserver(() => {
 
 // ---------- events ----------
 $("btnSidebar").onclick = toggleSidebar;
-$("btnPrev").onclick = () => step(-1);
-$("btnNext").onclick = () => step(1);
 $("btnFit").onclick = toggleFit;
 $("btnTwo").onclick = toggleTwo;
 $("btnZoomIn").onclick = () => setZoom(zoom * 1.15);
@@ -580,7 +614,22 @@ document.addEventListener("keydown", (e) => {
   }
   bpmEl.addEventListener("input", () => setTempo(+bpmEl.value));
   bpmEl.addEventListener("change", () => { bpmEl.value = tempo; });
-  bpmEl.addEventListener("keydown", (e) => { if (e.key === "Enter") bpmEl.blur(); });
+  // Up/Down arrows move to the next/previous multiple of 5 (e.g. 72 -> 75 -> 80).
+  bpmEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") return bpmEl.blur();
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const v = e.key === "ArrowUp" ? Math.floor(tempo / 5) * 5 + 5 : Math.ceil(tempo / 5) * 5 - 5;
+    setTempo(Math.min(300, Math.max(30, v)));
+    bpmEl.value = tempo;
+  });
+  // The mouse wheel (with the box selected, as before) still moves 1 BPM at a time.
+  bpmEl.addEventListener("wheel", (e) => {
+    if (document.activeElement !== bpmEl || !e.deltaY) return;
+    e.preventDefault();
+    setTempo(Math.min(300, Math.max(30, tempo + (e.deltaY < 0 ? 1 : -1))));
+    bpmEl.value = tempo;
+  }, { passive: false });
 
   // Tap: tempo from the average of the last few taps; a pause over 2.5 s starts a new count.
   // Once no tap comes for two beats, play starts on that second beat, in time with the taps.
