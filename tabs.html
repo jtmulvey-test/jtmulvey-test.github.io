@@ -163,7 +163,13 @@
   .app.focus .bar { display: none; }
   #btnSidebar { display: none; }   /* desktop uses the S key; phones need the button */
 
-  .viewer { flex: 1; position: relative; overflow: auto; background: #2a2d31; outline: none; }
+  .viewer { flex: 1; position: relative; overflow: auto; background: #2a2d31; outline: none;
+    scrollbar-color: #454b53 transparent; color-scheme: dark; }   /* dark scrollbars, a step lighter than the backdrop */
+  @supports not (scrollbar-color: auto) {
+    .viewer::-webkit-scrollbar { width: 12px; height: 12px; }
+    .viewer::-webkit-scrollbar-track, .viewer::-webkit-scrollbar-corner { background: transparent; }
+    .viewer::-webkit-scrollbar-thumb { background: #454b53; border-radius: 6px; }
+  }
   .pages { padding: 8px 8px 0; width: max-content; min-width: 100%; }
   .pages .row { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
   .pages img { display: block; flex: none; background: #fff;
