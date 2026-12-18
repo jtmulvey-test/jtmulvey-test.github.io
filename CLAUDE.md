@@ -27,7 +27,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
 
 Folders (next to this repo, in `SPYDER\websites\music_website`):
 - `tabs\<section>\*.pdf`: source PDFs. Put new PDFs here, never in `JM_Tabs`.
-- `JM_Tabs\`: generated page images. This is what gets uploaded to pCloud.
+- `JM_Tabs\`: generated page images, plus a copy of each PDF (`<slug>.pdf`, opened by the viewer's PDF button).
+  This is what gets uploaded to pCloud.
 
 Steps for a new or changed PDF:
 1. Run `data/generate_tabs.py`. It renders only changed PDFs, prunes removed ones, and writes `data/tabs.json`.

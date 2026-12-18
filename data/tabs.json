@@ -5,6 +5,7 @@
       "title": "Big Rock Candy Mountain",
       "folder": "original_arrangements",
       "path": "original_arrangements/big-rock-candy-mountain",
+      "pdf": "big-rock-candy-mountain.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -16,6 +17,7 @@
       "title": "The White Stripes – We Are Going To Be Friends",
       "folder": "original_arrangements",
       "path": "original_arrangements/the-white-stripes-we-are-going-to-be-friends",
+      "pdf": "the-white-stripes-we-are-going-to-be-friends.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -27,6 +29,7 @@
       "title": "A Day in the Life",
       "folder": "beatles",
       "path": "beatles/a-day-in-the-life",
+      "pdf": "a-day-in-the-life.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -54,6 +57,7 @@
       "title": "And I Love Her",
       "folder": "beatles",
       "path": "beatles/and-i-love-her",
+      "pdf": "and-i-love-her.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -69,6 +73,7 @@
       "title": "Don't Let Me Down",
       "folder": "beatles",
       "path": "beatles/dont-let-me-down",
+      "pdf": "dont-let-me-down.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -88,6 +93,7 @@
       "title": "Get Back",
       "folder": "beatles",
       "path": "beatles/get-back",
+      "pdf": "get-back.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -107,6 +113,7 @@
       "title": "Girl",
       "folder": "beatles",
       "path": "beatles/girl",
+      "pdf": "girl.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -122,6 +129,7 @@
       "title": "Here Comes the Sun",
       "folder": "beatles",
       "path": "beatles/here-comes-the-sun",
+      "pdf": "here-comes-the-sun.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -141,6 +149,7 @@
       "title": "In My Life v2",
       "folder": "beatles",
       "path": "beatles/in-my-life-v2",
+      "pdf": "in-my-life-v2.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -164,6 +173,7 @@
       "title": "Michelle (v3)",
       "folder": "beatles",
       "path": "beatles/michelle-v3",
+      "pdf": "michelle-v3.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -183,6 +193,7 @@
       "title": "Oh! Darling",
       "folder": "beatles",
       "path": "beatles/oh-darling",
+      "pdf": "oh-darling.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -202,6 +213,7 @@
       "title": "Please Mr. Postman",
       "folder": "beatles",
       "path": "beatles/please-mr-postman",
+      "pdf": "please-mr-postman.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -217,6 +229,7 @@
       "title": "Rocky Raccoon",
       "folder": "beatles",
       "path": "beatles/rocky-raccoon",
+      "pdf": "rocky-raccoon.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -236,6 +249,7 @@
       "title": "Sun King",
       "folder": "beatles",
       "path": "beatles/sun-king",
+      "pdf": "sun-king.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -255,6 +269,7 @@
       "title": "Till There Was You",
       "folder": "beatles",
       "path": "beatles/till-there-was-you",
+      "pdf": "till-there-was-you.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -274,6 +289,7 @@
       "title": "When I'm Sixty-Four",
       "folder": "beatles",
       "path": "beatles/when-im-sixty-four",
+      "pdf": "when-im-sixty-four.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -293,6 +309,7 @@
       "title": "While My Guitar Gently Weeps Am (v2)",
       "folder": "beatles",
       "path": "beatles/while-my-guitar-gently-weeps-am-v2",
+      "pdf": "while-my-guitar-gently-weeps-am-v2.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -316,6 +333,7 @@
       "title": "Your Mother Should Know",
       "folder": "beatles",
       "path": "beatles/your-mother-should-know",
+      "pdf": "your-mother-should-know.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -331,6 +349,7 @@
       "title": "Bella Ciao",
       "folder": "instrumental",
       "path": "instrumental/bella-ciao",
+      "pdf": "bella-ciao.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -350,6 +369,7 @@
       "title": "Bossa Nova",
       "folder": "instrumental",
       "path": "instrumental/bossa-nova",
+      "pdf": "bossa-nova.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -365,6 +385,7 @@
       "title": "Canon In C",
       "folder": "instrumental",
       "path": "instrumental/canon-in-c",
+      "pdf": "canon-in-c.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -380,6 +401,7 @@
       "title": "Le Festin",
       "folder": "instrumental",
       "path": "instrumental/le-festin",
+      "pdf": "le-festin.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -395,6 +417,7 @@
       "title": "Romance de Amor (Sky Guitar #80) L2 (TAB)",
       "folder": "instrumental",
       "path": "instrumental/romance-de-amor-sky-guitar-80-l2-tab",
+      "pdf": "romance-de-amor-sky-guitar-80-l2-tab.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -418,6 +441,7 @@
       "title": "Samba Pa Ti",
       "folder": "instrumental",
       "path": "instrumental/samba-pa-ti",
+      "pdf": "samba-pa-ti.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -429,6 +453,7 @@
       "title": "Heart-Shaped Box",
       "folder": "rock_and_pop",
       "path": "rock_and_pop/heart-shaped-box",
+      "pdf": "heart-shaped-box.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -452,6 +477,7 @@
       "title": "Piano Man",
       "folder": "rock_and_pop",
       "path": "rock_and_pop/piano-man",
+      "pdf": "piano-man.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -467,6 +493,7 @@
       "title": "Simple Man (Fingerstyle)",
       "folder": "rock_and_pop",
       "path": "rock_and_pop/simple-man-fingerstyle",
+      "pdf": "simple-man-fingerstyle.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -522,6 +549,7 @@
       "title": "BUILD ME UP BUTTERCUP (The Foundations Torch))",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/build-me-up-buttercup-the-foundations-torch",
+      "pdf": "build-me-up-buttercup-the-foundations-torch.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -537,6 +565,7 @@
       "title": "House of the Rising Sun",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/house-of-the-rising-sun",
+      "pdf": "house-of-the-rising-sun.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -552,6 +581,7 @@
       "title": "Lola",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/lola",
+      "pdf": "lola.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -579,6 +609,7 @@
       "title": "Somewhere Over The Rainbow",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/somewhere-over-the-rainbow",
+      "pdf": "somewhere-over-the-rainbow.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -594,6 +625,7 @@
       "title": "Sunny Afternoon (v2)",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/sunny-afternoon-v2",
+      "pdf": "sunny-afternoon-v2.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -613,6 +645,7 @@
       "title": "Sway",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/sway",
+      "pdf": "sway.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -628,6 +661,7 @@
       "title": "What A Wonderful World (Tabs)",
       "folder": "standards_and_oldies",
       "path": "standards_and_oldies/what-a-wonderful-world-tabs",
+      "pdf": "what-a-wonderful-world-tabs.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -643,6 +677,7 @@
       "title": "Angie",
       "folder": "additional_tabs",
       "path": "additional_tabs/angie",
+      "pdf": "angie.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -667,6 +702,7 @@
       "title": "Being for the Benefit of Mr Kite",
       "folder": "additional_tabs",
       "path": "additional_tabs/being-for-the-benefit-of-mr-kite",
+      "pdf": "being-for-the-benefit-of-mr-kite.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -687,6 +723,7 @@
       "title": "Bluemoon Tab",
       "folder": "additional_tabs",
       "path": "additional_tabs/bluemoon-tab",
+      "pdf": "bluemoon-tab.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -703,6 +740,7 @@
       "title": "Build Me Up Buttercup (v2)",
       "folder": "additional_tabs",
       "path": "additional_tabs/build-me-up-buttercup-v2",
+      "pdf": "build-me-up-buttercup-v2.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -719,6 +757,7 @@
       "title": "California Dreamin'",
       "folder": "additional_tabs",
       "path": "additional_tabs/california-dreamin",
+      "pdf": "california-dreamin.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -739,6 +778,7 @@
       "title": "Delfino Plaza",
       "folder": "additional_tabs",
       "path": "additional_tabs/delfino-plaza",
+      "pdf": "delfino-plaza.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -759,6 +799,7 @@
       "title": "Download111",
       "folder": "additional_tabs",
       "path": "additional_tabs/download111",
+      "pdf": "download111.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -791,6 +832,7 @@
       "title": "Entertainer",
       "folder": "additional_tabs",
       "path": "additional_tabs/entertainer",
+      "pdf": "entertainer.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -807,6 +849,7 @@
       "title": "Good Vibrations",
       "folder": "additional_tabs",
       "path": "additional_tabs/good-vibrations",
+      "pdf": "good-vibrations.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -827,6 +870,7 @@
       "title": "Gwyn, Lord of Cinder",
       "folder": "additional_tabs",
       "path": "additional_tabs/gwyn-lord-of-cinder",
+      "pdf": "gwyn-lord-of-cinder.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -855,6 +899,7 @@
       "title": "Have You Ever Seen the Rain",
       "folder": "additional_tabs",
       "path": "additional_tabs/have-you-ever-seen-the-rain",
+      "pdf": "have-you-ever-seen-the-rain.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -875,6 +920,7 @@
       "title": "Hey There Delilah",
       "folder": "additional_tabs",
       "path": "additional_tabs/hey-there-delilah",
+      "pdf": "hey-there-delilah.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -891,6 +937,7 @@
       "title": "I've Just Seen a Face",
       "folder": "additional_tabs",
       "path": "additional_tabs/ive-just-seen-a-face",
+      "pdf": "ive-just-seen-a-face.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -911,6 +958,7 @@
       "title": "If I Fell",
       "folder": "additional_tabs",
       "path": "additional_tabs/if-i-fell",
+      "pdf": "if-i-fell.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -927,6 +975,7 @@
       "title": "Imagine",
       "folder": "additional_tabs",
       "path": "additional_tabs/imagine",
+      "pdf": "imagine.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -947,6 +996,7 @@
       "title": "I’m a Believer",
       "folder": "additional_tabs",
       "path": "additional_tabs/im-a-believer",
+      "pdf": "im-a-believer.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -963,6 +1013,7 @@
       "title": "JAW - The Logical Song",
       "folder": "additional_tabs",
       "path": "additional_tabs/jaw-the-logical-song",
+      "pdf": "jaw-the-logical-song.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -979,6 +1030,7 @@
       "title": "Killer Queen [Guitar Classic Guitar]",
       "folder": "additional_tabs",
       "path": "additional_tabs/killer-queen-guitar-classic-guitar",
+      "pdf": "killer-queen-guitar-classic-guitar.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1015,6 +1067,7 @@
       "title": "Michelle (v2)",
       "folder": "additional_tabs",
       "path": "additional_tabs/michelle-v2",
+      "pdf": "michelle-v2.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1035,6 +1088,7 @@
       "title": "Michelle",
       "folder": "additional_tabs",
       "path": "additional_tabs/michelle",
+      "pdf": "michelle.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1055,6 +1109,7 @@
       "title": "Newbie Melody",
       "folder": "additional_tabs",
       "path": "additional_tabs/newbie-melody",
+      "pdf": "newbie-melody.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1083,6 +1138,7 @@
       "title": "Nowhere Man",
       "folder": "additional_tabs",
       "path": "additional_tabs/nowhere-man",
+      "pdf": "nowhere-man.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1107,6 +1163,7 @@
       "title": "Oh My Love",
       "folder": "additional_tabs",
       "path": "additional_tabs/oh-my-love",
+      "pdf": "oh-my-love.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1123,6 +1180,7 @@
       "title": "Revolution 1 (v2)",
       "folder": "additional_tabs",
       "path": "additional_tabs/revolution-1-v2",
+      "pdf": "revolution-1-v2.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1151,6 +1209,7 @@
       "title": "Revolution 1",
       "folder": "additional_tabs",
       "path": "additional_tabs/revolution-1",
+      "pdf": "revolution-1.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1171,6 +1230,7 @@
       "title": "Savoy Truffle",
       "folder": "additional_tabs",
       "path": "additional_tabs/savoy-truffle",
+      "pdf": "savoy-truffle.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1191,6 +1251,7 @@
       "title": "Something",
       "folder": "additional_tabs",
       "path": "additional_tabs/something",
+      "pdf": "something.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1211,6 +1272,7 @@
       "title": "Sunny Afternoon",
       "folder": "additional_tabs",
       "path": "additional_tabs/sunny-afternoon",
+      "pdf": "sunny-afternoon.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1231,6 +1293,7 @@
       "title": "Raindrops Keep Fallin on My Head",
       "folder": "additional_tabs",
       "path": "additional_tabs/tab-raindrops-keep-fallin-on-my-head",
+      "pdf": "tab-raindrops-keep-fallin-on-my-head.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1251,6 +1314,7 @@
       "title": "Telephone Line",
       "folder": "additional_tabs",
       "path": "additional_tabs/telephone-line",
+      "pdf": "telephone-line.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1271,6 +1335,7 @@
       "title": "The Ballad of John and Yoko",
       "folder": "additional_tabs",
       "path": "additional_tabs/the-ballad-of-john-and-yoko",
+      "pdf": "the-ballad-of-john-and-yoko.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1287,6 +1352,7 @@
       "title": "What A Wonderful World (Score)",
       "folder": "additional_tabs",
       "path": "additional_tabs/what-a-wonderful-world-score",
+      "pdf": "what-a-wonderful-world-score.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1303,6 +1369,7 @@
       "title": "What A Wonderful World (Score+Tabs)",
       "folder": "additional_tabs",
       "path": "additional_tabs/what-a-wonderful-world-score-tabs",
+      "pdf": "what-a-wonderful-world-score-tabs.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1323,6 +1390,7 @@
       "title": "Where Is My Mind (Score and parts)",
       "folder": "additional_tabs",
       "path": "additional_tabs/where-is-my-mind-score-and-parts",
+      "pdf": "where-is-my-mind-score-and-parts.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1359,6 +1427,7 @@
       "title": "Where is my mind",
       "folder": "additional_tabs",
       "path": "additional_tabs/where-is-my-mind",
+      "pdf": "where-is-my-mind.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1387,6 +1456,7 @@
       "title": "While My Guitar Gently Weeps Am",
       "folder": "additional_tabs",
       "path": "additional_tabs/while-my-guitar-gently-weeps-am",
+      "pdf": "while-my-guitar-gently-weeps-am.pdf",
       "pages": [
         {
           "file": "1.png",
@@ -1411,6 +1481,7 @@
       "title": "While My Guitar Gently Weeps",
       "folder": "additional_tabs",
       "path": "additional_tabs/while-my-guitar-gently-weeps",
+      "pdf": "while-my-guitar-gently-weeps.pdf",
       "pages": [
         {
           "file": "1.png",

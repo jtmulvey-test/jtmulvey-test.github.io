@@ -159,6 +159,11 @@
     padding: 0 8px; border-radius: 5px; cursor: pointer; font-size: 13px; }
   .bar button:hover { background: var(--panel-2); }
   .bar button.on { color: var(--accent); }
+  /* PDF: opens the tab's PDF in a new tab, where the browser's viewer can save or print it. */
+  .bar .pdf-link { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 5px;
+    color: var(--text); font-size: 13px; text-decoration: none; }
+  .bar .pdf-link:hover { background: var(--panel-2); }
+  .pdf-link[hidden], .fab[hidden] { display: none !important; }
   .bar .zoom { color: var(--muted); font-size: 12px; min-width: 42px; text-align: center; }
 
   .app.focus .bar { display: none; }
@@ -264,6 +269,7 @@
       padding: 0; border: 0; border-radius: 50%; font-size: 20px; color: var(--text); cursor: pointer;
       background: rgba(29, 32, 36, .82); box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
       -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    #fabPdf { left: auto; right: calc(10px + env(safe-area-inset-right)); text-decoration: none; font-size: 21px; }
     .bar { height: 48px; padding: 0 4px; }
     .bar .zoom, #btnZoomIn, #btnZoomOut, #btnFit, #btnTwo, #btnFull { display: none; }
     .bar button { height: 44px; min-width: 44px; }
@@ -334,6 +340,7 @@
   </aside>
   <div class="scrim" id="scrim"></div>
   <button class="fab" id="fabMenu" title="Tab list" aria-label="Open the tab list">☰</button>
+  <a class="fab" id="fabPdf" target="_blank" rel="noopener" title="Open the PDF to save or print it" aria-label="PDF" hidden>⤓</a>
 
   <main>
     <div class="bar">
@@ -344,6 +351,7 @@
       <button id="btnZoomIn" title="Zoom in (+)">+</button>
       <button id="btnFit" title="Fit width / fit page (W)">Fit width</button>
       <button id="btnTwo" title="Two-page view (D)">2 pages</button>
+      <a class="pdf-link" id="btnPdf" target="_blank" rel="noopener" title="Open the PDF to save or print it" hidden>⤓ PDF</a>
       <button id="btnFull" title="Fullscreen (F)">⛶ Fullscreen</button>
       <button id="barMetro" title="Start / stop the metronome">▶ 100</button>
     </div>
@@ -509,6 +517,10 @@ function open(path) {
   history.replaceState(null, "", "#" + encodeURIComponent(path));
   $("title").innerHTML = `${escapeHtml(t.title)}<small>${escapeHtml(folderLabel(t.folder))}</small>`;
   document.title = t.title + " · Tabs";
+  for (const a of [$("btnPdf"), $("fabPdf")]) {
+    a.hidden = !t.pdf;
+    if (t.pdf) { a.href = base + t.path + "/" + encodeURIComponent(t.pdf); a.download = t.pdf; }
+  }
   paint();
   if (isNarrow()) app.classList.add("hide-sidebar");
 
@@ -798,6 +810,7 @@ $("showMetro").addEventListener("change", (e) => setMetroShown(e.target.checked)
   const volEl = $("metroVol");
   let vol = parseFloat(localStorage.getItem("metronomeVolume"));
   if (!(vol >= 0 && vol <= 1)) vol = 0.8;
+  if (isNarrow()) vol = 1;   // phones always start at full volume; the phone's own buttons do the rest
   volEl.value = vol;
   const gainFor = (v) => v * v;   // squared so the slider feels even to the ear
   volEl.addEventListener("input", () => {

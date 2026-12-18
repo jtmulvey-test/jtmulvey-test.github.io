@@ -14,6 +14,10 @@ served from tabs_base_url.
 Folders listed in extra_folders (e.g. additional_tabs) are marked
 "extra": true in tabs.json; the viewer hides them until "Show all tabs" is on.
 
+Each song folder also gets <song-slug>.pdf, built from its page images (one
+image per page, at the original page size), which the viewer's PDF button
+opens for downloading or printing.
+
 Pages whose images already exist and are newer than their PDF are skipped,
 so re-running after adding a few tabs is quick.
 
@@ -190,6 +194,7 @@ def main():
         pages = []
 
         # Opened from bytes so the source file is only ever read.
+        sizes = []
         with pymupdf.open(stream=pdf.read_bytes(), filetype="pdf") as doc:
             for i, page in enumerate(doc, start=1):
                 name, ratio, did_render = render_page(
@@ -197,16 +202,28 @@ def main():
                 )
 
                 pages.append({"file": name, "ratio": ratio})
+                sizes.append((page.rect.width, page.rect.height))
 
                 if did_render:
                     rendered += 1
                 else:
                     skipped += 1
 
+        # A PDF of the page images for the viewer's download / print button.
+        pdf_copy = song_folder / f"{unique}.pdf"
+        if not is_up_to_date(pdf_copy, pdf_mtime):
+            with pymupdf.open() as out:
+                for p, (w, h) in zip(pages, sizes):
+                    new = out.new_page(width=w, height=h)
+                    new.insert_image(new.rect, filename=str(song_folder / p["file"]))
+                out.set_metadata({"title": pretty(pdf.stem)})
+                out.save(str(pdf_copy), garbage=3, deflate=True)
+
         entry = {
             "title": pretty(pdf.stem),
             "folder": folder,
             "path": f"{folder or 'unsorted'}/{unique}",
+            "pdf": pdf_copy.name,
             "pages": pages,
         }
 
@@ -216,7 +233,7 @@ def main():
         tabs.append(entry)
 
         # Drop page images left over from a version with more pages.
-        keep = {p["file"] for p in pages}
+        keep = {p["file"] for p in pages} | {pdf_copy.name}
         for f in song_folder.iterdir():
             if f.is_file() and f.name not in keep:
                 f.unlink()
