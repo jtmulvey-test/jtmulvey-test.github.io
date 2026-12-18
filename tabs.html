@@ -50,12 +50,17 @@
 
   /* "Show all tabs" and "Dark pages": two toggle chips side by side. The checkbox is hidden but
      still does the work; a chip that's on turns light grey with a check mark. */
-  .chips { display: flex; gap: 6px; padding: 2px 12px 8px; }
+  .chips { display: flex; gap: 5px; padding: 2px 12px 8px; }
   .chip { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px;
-    height: 36px; padding: 0 9px; border-radius: 999px; border: 1px solid #454b53; color: var(--text);
+    height: 36px; padding: 0 8px; border-radius: 999px; border: 1px solid #454b53; color: var(--text);
     font-size: 13px; white-space: nowrap; cursor: pointer; user-select: none;
     transition: background-color .15s, border-color .15s, color .15s; }
   .chip:hover { background: var(--hover); }
+  .chip .ico { display: none; flex: none; }
+  /* Download: always just the icon, a round chip at the end of the row; faded until a tab is open. */
+  .chip.pdf { flex: none; width: 40px; padding: 0; text-decoration: none; }
+  .chip.pdf .ico { display: block; }
+  .chip.pdf[aria-disabled="true"] { opacity: .35; pointer-events: none; }
   .chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
   .chip small { font-size: 11.5px; color: var(--muted); }
   .chip:has(input:checked) { background: #d9dcdf; border-color: #d9dcdf; color: #1a1a1a; }
@@ -159,11 +164,6 @@
     padding: 0 8px; border-radius: 5px; cursor: pointer; font-size: 13px; }
   .bar button:hover { background: var(--panel-2); }
   .bar button.on { color: var(--accent); }
-  /* PDF: opens the tab's PDF in a new tab, where the browser's viewer can save or print it. */
-  .bar .pdf-link { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 5px;
-    color: var(--text); font-size: 13px; text-decoration: none; }
-  .bar .pdf-link:hover { background: var(--panel-2); }
-  .pdf-link[hidden], .fab[hidden] { display: none !important; }
   .bar .zoom { color: var(--muted); font-size: 12px; min-width: 42px; text-align: center; }
 
   .app.focus .bar { display: none; }
@@ -241,6 +241,12 @@
     .collapse:hover, .collapse:active { background: var(--hover); }
     .search input { height: 48px; font-size: 16px; }
     .chip { height: 44px; font-size: 14px; }
+    /* Dark pages and Metronome become icons; on is shown by the light fill alone. */
+    .chip.ic { flex: none; width: 56px; padding: 0; }
+    .chip.ic .lbl { display: none; }
+    .chip.ic .ico { display: block; width: 22px; height: 22px; }
+    .chip.ic:has(input:checked)::before { content: none; }
+    .chip.pdf { width: 56px; }
     .item { min-height: 43px; font-size: 16px; }
     .item .star { width: 40px; height: 40px; font-size: 22px; opacity: .45; }
     .metro input { font-size: 16px; }
@@ -269,7 +275,6 @@
       padding: 0; border: 0; border-radius: 50%; font-size: 20px; color: var(--text); cursor: pointer;
       background: rgba(29, 32, 36, .82); box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
       -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-    #fabPdf { left: auto; right: calc(10px + env(safe-area-inset-right)); text-decoration: none; font-size: 21px; }
     .bar { height: 48px; padding: 0 4px; }
     .bar .zoom, #btnZoomIn, #btnZoomOut, #btnFit, #btnTwo, #btnFull { display: none; }
     .bar button { height: 44px; min-width: 44px; }
@@ -308,8 +313,9 @@
     <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
     <div class="chips">
       <label class="chip" title="Also list the additional tabs"><input type="checkbox" id="showAll"> All tabs <small id="extraCount"></small></label>
-      <label class="chip" title="Invert the tab's colours (I)"><input type="checkbox" id="darkPages"> Dark pages</label>
-      <label class="chip" title="Show the metronome"><input type="checkbox" id="showMetro"> Metronome</label>
+      <label class="chip ic" title="Dark pages: invert the tab's colours (I)" aria-label="Dark pages"><input type="checkbox" id="darkPages"><span class="lbl">Dark pages</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></label>
+      <label class="chip ic" title="Show the metronome" aria-label="Metronome"><input type="checkbox" id="showMetro"><span class="lbl">Metronome</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5l3.5 18H6z"/><path d="M7.2 15h9.6"/><path d="M12 15l5-9"/></svg></label>
+      <a class="chip ic pdf" id="chipPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg class="ico always" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
     </div>
     <div class="divider"></div>
     <div class="list" id="list"></div>
@@ -340,7 +346,6 @@
   </aside>
   <div class="scrim" id="scrim"></div>
   <button class="fab" id="fabMenu" title="Tab list" aria-label="Open the tab list">☰</button>
-  <a class="fab" id="fabPdf" target="_blank" rel="noopener" title="Open the PDF to save or print it" aria-label="PDF" hidden>⤓</a>
 
   <main>
     <div class="bar">
@@ -351,7 +356,6 @@
       <button id="btnZoomIn" title="Zoom in (+)">+</button>
       <button id="btnFit" title="Fit width / fit page (W)">Fit width</button>
       <button id="btnTwo" title="Two-page view (D)">2 pages</button>
-      <a class="pdf-link" id="btnPdf" target="_blank" rel="noopener" title="Open the PDF to save or print it" hidden>⤓ PDF</a>
       <button id="btnFull" title="Fullscreen (F)">⛶ Fullscreen</button>
       <button id="barMetro" title="Start / stop the metronome">▶ 100</button>
     </div>
@@ -517,9 +521,11 @@ function open(path) {
   history.replaceState(null, "", "#" + encodeURIComponent(path));
   $("title").innerHTML = `${escapeHtml(t.title)}<small>${escapeHtml(folderLabel(t.folder))}</small>`;
   document.title = t.title + " · Tabs";
-  for (const a of [$("btnPdf"), $("fabPdf")]) {
-    a.hidden = !t.pdf;
-    if (t.pdf) { a.href = base + t.path + "/" + encodeURIComponent(t.pdf); a.download = t.pdf; }
+  // Download chip: opens the tab's PDF (page images, on pCloud) to save or print.
+  {
+    const a = $("chipPdf");
+    a.setAttribute("aria-disabled", t.pdf ? "false" : "true");
+    if (t.pdf) a.href = base + t.path + "/" + encodeURIComponent(t.pdf); else a.removeAttribute("href");
   }
   paint();
   if (isNarrow()) app.classList.add("hide-sidebar");
