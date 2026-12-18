@@ -131,6 +131,7 @@
     left: 3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
   #btnMetro.on::before { width: 13px; height: 13px; left: 0; clip-path: none; border-radius: 2px; }
   #btnMetro.on { background: var(--accent-tone); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .bpm-step, .metro .brk { display: none; }   /* phones only */
   .metro input { color-scheme: dark; }   /* dark spin arrows */
   .metro input::-webkit-inner-spin-button { opacity: 1; }   /* always shown, not just on hover */
   .metro .vol { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 2px; }
@@ -240,6 +241,21 @@
     .metro input { font-size: 16px; }
     .metro button.tap { height: 44px; padding: 0 22px; }
     #btnMetro { width: 48px; height: 48px; }
+    /* Metronome on phones: big −5 / +5 buttons either side of the tempo, play on the right;
+       Tap and the volume on a second row. */
+    .metro { gap: 8px; }
+    .metro .bpm-step { display: block; order: 1; flex: 1 1 0; min-width: 44px; max-width: 64px; height: 52px; padding: 0; border-radius: 16px;
+      font-size: 20px; font-weight: 600; touch-action: manipulation; }
+    .metro .bpm-step:active { background: #4f565f; }
+    .metro #bpm { order: 2; flex: none; width: 66px; height: 52px; padding: 0 4px; text-align: center; font-size: 20px;
+      -moz-appearance: textfield; }
+    .metro #bpm::-webkit-inner-spin-button { display: none; }
+    .metro #bpmUp { order: 3; }
+    .metro .bpm-label { display: none; }
+    .metro #btnMetro { order: 4; margin-left: auto; width: 52px; height: 52px; }
+    .metro .brk { display: block; order: 5; flex-basis: 100%; height: 0; }
+    .metro button.tap { order: 6; margin: 0; }
+    .metro .vol { order: 7; flex: 1 1 0; margin: 0; }
 
     /* No title bar on phones: the tab gets the whole screen, with a floating ☰ to open the list. */
     .bar { display: none; }
@@ -292,7 +308,10 @@
     <div class="divider"></div>
     <div class="list" id="list"></div>
     <div class="metro">
-      <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> BPM
+      <button id="bpmDown" class="bpm-step" title="5 BPM slower" aria-label="5 BPM slower">−5</button>
+      <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> <span class="bpm-label">BPM</span>
+      <button id="bpmUp" class="bpm-step" title="5 BPM faster" aria-label="5 BPM faster">+5</button>
+      <span class="brk"></span>
       <button id="btnTap" class="tap" title="Tap the beat a few times to set the tempo">Tap</button>
       <button id="btnMetro" title="Start / stop the metronome">▶</button>
       <label class="vol" title="Metronome volume">Vol <input id="metroVol" type="range" min="0" max="1" step="0.01"></label>
@@ -842,6 +861,13 @@ $("showMetro").addEventListener("change", (e) => setMetroShown(e.target.checked)
     if (timer) next = Math.max(last + 60 / tempo, ctx.currentTime + 0.02);
   }
   bpmEl.addEventListener("input", () => setTempo(+bpmEl.value));
+  // Phone buttons: next/previous multiple of 5, like the arrow keys.
+  const step5 = (up) => {
+    setTempo(Math.min(300, Math.max(30, up ? Math.floor(tempo / 5) * 5 + 5 : Math.ceil(tempo / 5) * 5 - 5)));
+    bpmEl.value = tempo;
+  };
+  $("bpmUp").onclick = () => step5(true);
+  $("bpmDown").onclick = () => step5(false);
   bpmEl.addEventListener("change", () => { bpmEl.value = tempo; });
   // Up/Down arrows move to the next/previous multiple of 5 (e.g. 72 -> 75 -> 80).
   bpmEl.addEventListener("keydown", (e) => {
