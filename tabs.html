@@ -229,6 +229,9 @@
   .metro button.tap { order: 6; margin: 0; min-width: 62px; height: 37px; padding: 0 18px; }   /* same height as the top row */
   .metro .vol { order: 7; flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; }   /* same size as Tap, so the words line up */
   .metro .vol input { width: 0; }   /* let the slider shrink so it stays beside Tap */
+  /* − and + drawn as icons: the font's minus sign sits high, so text −/+ never look centred. */
+  svg.pm { display: block; width: .62em; height: .62em; margin: auto; overflow: visible;
+    fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
   kbd { background: var(--panel-2); border: 1px solid #3a3f45; border-bottom-width: 2px;
     border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, monospace; color: var(--text); }
 
@@ -424,18 +427,18 @@
         </div>
         <div class="tn-edit-row">
           <span class="tn-edit-label" id="tnEditLabel"></span>
-          <button id="tnDown" title="A semitone lower" aria-label="A semitone lower">−</button>
+          <button id="tnDown" title="A semitone lower" aria-label="A semitone lower"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
           <span class="tn-edit-note" id="tnEditNote"></span>
-          <button id="tnUp" title="A semitone higher" aria-label="A semitone higher">+</button>
+          <button id="tnUp" title="A semitone higher" aria-label="A semitone higher"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button>
           <button id="tnReset" class="tn-text" title="Back to standard tuning for this string">Reset</button>
         </div>
       </div>
       <div class="tn-msg" id="tnMsg"></div>
     </div>
     <div class="metro">
-      <button id="bpmDown" class="bpm-step" title="5 BPM slower" aria-label="5 BPM slower">−</button>
+      <button id="bpmDown" class="bpm-step" title="5 BPM slower" aria-label="5 BPM slower"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
       <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> <span class="bpm-label">BPM</span>
-      <button id="bpmUp" class="bpm-step" title="5 BPM faster" aria-label="5 BPM faster">+</button>
+      <button id="bpmUp" class="bpm-step" title="5 BPM faster" aria-label="5 BPM faster"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button>
       <span class="brk"></span>
       <button id="btnTap" class="tap" title="Tap the beat a few times to set the tempo">Tap</button>
       <button id="btnMetro" title="Start / stop the metronome">▶</button>
@@ -465,9 +468,9 @@
     <div class="bar">
       <button id="btnSidebar" title="Toggle sidebar (S)">☰</button>
       <div class="title" id="title">No tab open</div>
-      <button id="btnZoomOut" title="Zoom out (-)">−</button>
+      <button id="btnZoomOut" title="Zoom out (-)"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
       <span class="zoom" id="zoomLabel">100%</span>
-      <button id="btnZoomIn" title="Zoom in (+)">+</button>
+      <button id="btnZoomIn" title="Zoom in (+)"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button>
       <button id="btnFit" title="Fit width / fit page (W)">Fit width</button>
       <button id="btnTwo" title="Two-page view (D)">2 pages</button>
       <button id="btnFull" title="Fullscreen (F)">⛶ Fullscreen</button>
