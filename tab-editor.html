@@ -118,10 +118,14 @@
   /* Loop range: shown while Loop is on. */
   .pl-head { display: flex; align-items: center; }
   .pl-head .card-title { flex: none; }
-  .pl-transport { justify-content: center; gap: 12px; }
+  /* ⏮ ▶ ⏭ line up with − [BPM] + below: 62px pills either side of a 58px play box. */
+  .pl-transport { justify-content: flex-start; gap: 8px; }
+  .pl-transport .pl-btn { width: 62px; height: 37px; border-radius: 999px; }
+  .pl-transport .pl-btn:active { background: #4f565f; }
+  .pl-transport #btnPlay { width: 58px; height: 37px; border-radius: 12px; }
   /* What to play: Whole tab / Bars, a two-way switch styled like the chips. */
   .pl-seg { display: flex; padding: 2px; border-radius: 999px; border: 1px solid #454b53; }
-  .pl-seg label { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 28px;
+  .pl-seg label { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px;
     border-radius: 999px; color: var(--text); font-size: 12.5px; cursor: pointer; user-select: none;
     transition: background-color .15s, color .15s; }
   .pl-seg label:hover { background: var(--hover); }
@@ -160,7 +164,7 @@
   .pl-pos { margin-left: auto; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   /* Loop / Count-in / Click: toggle chips like the tab viewer's; on = light fill. */
   .pl-chip { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center;
-    height: 30px; border-radius: 999px; border: 1px solid #454b53; color: var(--text); font-size: 12.5px;
+    height: 32px; border-radius: 999px; border: 1px solid #454b53; color: var(--text); font-size: 12.5px;
     white-space: nowrap; cursor: pointer; user-select: none; transition: background-color .15s, border-color .15s; }
   .pl-chip:hover { background: var(--hover); }
   .pl-chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
@@ -170,8 +174,9 @@
   /* The player's own tempo, laid out like the metronome's: − [BPM] + on one row, Tap and the
      volume on the next. Drag the number sideways to dial it. */
   .pl-tempo { gap: 8px; }
-  .pl-bpm-step { flex: 1 1 0; min-width: 36px; max-width: 64px; height: 37px; padding: 0; border: 0; border-radius: 14px;
-    background: #3a3f46; color: var(--text); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer;
+  /* − / +: the same pill as Tap (and the same width, 62px). */
+  .pl-bpm-step { flex: none; width: 62px; height: 37px; padding: 0; border: 0; border-radius: 999px;
+    background: #3a3f46; color: var(--text); font: inherit; font-size: 18px; font-weight: 500; cursor: pointer;
     touch-action: manipulation; transition: background-color .12s; }
   .pl-bpm-step:hover { background: #454b53; }
   .pl-bpm-step:active { background: #4f565f; }
@@ -181,13 +186,14 @@
     color-scheme: dark; cursor: ew-resize; touch-action: pan-y; -moz-appearance: textfield; }
   #plBpm::-webkit-inner-spin-button, #plBpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   #plBpm:focus, #plBpm.dialing { border-color: var(--accent); }
-  #plTap { flex: none; height: 37px; padding: 0 18px; border: 0; border-radius: 999px; background: #3a3f46;
+  #plTap { flex: none; min-width: 62px; height: 37px; padding: 0 18px; border: 0; border-radius: 999px; background: #3a3f46;
     color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   #plTap:hover { background: #454b53; }
   #plTap.lit { background: var(--accent); color: #1a1a1a; }
   .pl-vol { flex: 1; min-width: 0; font-size: 14px; }   /* same size as Tap, as in the metronome */
-  #playSound { flex: 1 1 0; min-width: 0; }
-  #playSound { flex: none; height: 30px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: #3a3f46;
+  /* Sound and Swing: exactly half the row each (a 50% basis, so the menu's padding doesn't tip it). */
+  .pl-row:has(#playSound) > * { flex: 1 1 50%; width: 0; min-width: 0; }
+  #playSound { height: 32px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: #3a3f46;
     color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; outline: none; color-scheme: dark; }
   #playSound:hover { background: #454b53; }
   .pl-slider input { flex: 1; width: auto; min-width: 0; height: 16px; padding: 0; border: 0; margin: 0;
@@ -358,7 +364,6 @@
         <button class="pl-btn" id="plPrev" title="Previous measure"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.5v13a.8.8 0 0 1-1.2.7L8.6 12.7a.8.8 0 0 1 0-1.4l9.2-6.5a.8.8 0 0 1 1.2.7z"/></svg></button>
         <button id="btnPlay" title="Play (Alt+P)">Play</button>
         <button class="pl-btn" id="plNext" title="Next measure"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.5v13a.8.8 0 0 0 1.2.7l9.2-6.5a.8.8 0 0 0 0-1.4L6.2 4.8A.8.8 0 0 0 5 5.5z"/></svg></button>
-        <button class="pl-btn" id="plStop" title="Stop (play then starts again from the cursor)"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       </div>
       <div class="pl-seg" role="radiogroup" aria-label="What to play">
         <label title="Play from the bar at the cursor to the end"><input type="radio" name="plMode" value="all" id="plModeAll">Whole tab</label>
@@ -2447,7 +2452,6 @@ function pbDraw() {
     if (pbOut) pbOut.gain.setTargetAtTime(pbVolGain(), pbCtx.currentTime, 0.02);
   });
   $("btnPlay").onclick = () => playTab();
-  $("plStop").onclick = stopTab;
   $("plPrev").onclick = () => pbStepMeasure(-1);
   $("plNext").onclick = () => pbStepMeasure(1);
   window.addEventListener("resize", () => { if (pb) pb.step = -1; });
