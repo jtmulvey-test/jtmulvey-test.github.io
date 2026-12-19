@@ -197,9 +197,15 @@
   .pl-vol { flex: 1; min-width: 0; font-size: 14px; }   /* same size as Tap, as in the metronome */
   /* Sound and Swing: exactly half the row each (a 50% basis, so the menu's padding doesn't tip it). */
   .pl-row:has(#playSound) > * { flex: 1 1 50%; width: 0; min-width: 0; }
-  #playSound { height: 32px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: #3a3f46;
-    color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; outline: none; color-scheme: dark; }
-  #playSound:hover { background: #454b53; }
+  /* The browser's own arrow sits jammed against the pill's rounded end; draw one instead, inset
+     like the text on the left. */
+  #playSound { height: 32px; padding: 0 34px 0 14px; border: 0; border-radius: 999px; outline: none; cursor: pointer;
+    color: var(--text); font: inherit; font-size: 12.5px; color-scheme: dark;
+    -webkit-appearance: none; appearance: none;
+    background: #3a3f46 no-repeat right 14px center / 10px 6px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23e6e6e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); }
+  #playSound:hover { background-color: #454b53; }
+  #playSound option { background: var(--panel); }
   .pl-slider input { flex: 1; width: auto; min-width: 0; height: 16px; padding: 0; border: 0; margin: 0;
     background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .pl-slider input::-webkit-slider-runnable-track { height: 4px; background: #454b53; border-radius: 2px; }
