@@ -148,8 +148,8 @@
     font-variant-numeric: tabular-nums; }
   /* The looped bars, boxed in the tab. */
   #loopMarks { position: absolute; overflow: hidden; pointer-events: none; z-index: 1; display: none; }
-  #loopMarks div { position: absolute; border-radius: 4px; background: rgba(224, 168, 74, .07);
-    box-shadow: inset 0 0 0 1px rgba(224, 168, 74, .55); }
+  /* The "|" either side of the bars that will play: an amber band behind each. */
+  #loopMarks div { position: absolute; border-radius: 3px; background: rgba(224, 168, 74, .38); }
   .pl-rule { height: 0; margin: 5.2px 4px; border-top: 1px solid var(--rule); }   /* a border, so it survives low zoom */   /* above tempo and sound */
   .pl-btn { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
     border-radius: 50%; background: #3a3f46; color: var(--text); cursor: pointer; transition: background-color .12s; }
@@ -375,7 +375,7 @@
       </div>
       <div class="pl-seg" role="radiogroup" aria-label="What to play">
         <label title="Play from the bar at the cursor to the end"><input type="radio" name="plMode" value="all" id="plModeAll">Whole tab</label>
-        <label title="Play only the bars set below (boxed in the tab)"><input type="radio" name="plMode" value="bars" id="plModeBars">Bars</label>
+        <label title="Play only the bars set below (their bar lines are marked in the tab)"><input type="radio" name="plMode" value="bars" id="plModeBars">Select bars</label>
       </div>
       <div class="pl-row pl-range">
         <span class="pl-step"><button id="plFromDown" aria-label="Start one bar earlier" title="Start one bar earlier"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button><b id="plFrom">1</b><button id="plFromUp" aria-label="Start one bar later" title="Start one bar later"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button></span>
@@ -1863,7 +1863,8 @@ function pbParse(text) {
   for (const m of raw) {
     const w = m.width || MEASURE, len = barLen(m.width);
     const t = (c) => at + c * len / w;
-    measures.push({ at, line: m.line, n: m.n, first: m.cols[0] ?? 0, last: m.cols[m.cols.length - 1] ?? 0 });
+    measures.push({ at, line: m.line, n: m.n, first: m.cols[0] ?? 0, last: m.cols[m.cols.length - 1] ?? 0,
+      barL: m.barL, barR: m.barR });
     m.cols.forEach((col, c) => steps.push({ at: t(c), line: m.line, col }));
     const frets = pbFrets(m.strs);
     const onsets = Object.keys(frets).map(Number).sort((a, b) => a - b);
@@ -1942,6 +1943,9 @@ function pbStaff(rows, line, raw) {
     raw.push({
       line, n, tuning, strs, width: Math.max(...strs.map(x => x.length)),
       cols: keep.slice(s, s + len).map(c => pre[0] + c),   // compact columns on the top line
+      // The "|" before and after this measure (compact columns on the top line; null if none).
+      barL: idx === 0 ? pre[0] - 1 : pre[0] + keep[s - 1],
+      barR: s + len < keep.length && kept[0][s + len] === "|" ? pre[0] + keep[s + len] : null,
       // a paren on the bar line belongs to the bar before it
       parens: parens.filter(p => p.k >= s && p.k <= s + len).map(p => ({ row: p.row, c: p.k - s, ch: p.ch })),
     });
@@ -2312,15 +2316,17 @@ function pbDrawMarks() {
   if (!song.measures.length) return;
   const [k1, k2] = pbLoopBars(song);
   const vcol = (line, c) => pbMarks.view ? pbMarks.view[line].map?.[c] ?? c : c;
-  for (let k = k1; k <= k2; k++) {
-    const ms = song.measures[k];
-    const x1 = m.padL + (vcol(ms.line, ms.first) - 0.5) * m.charW - editor.scrollLeft;
-    const x2 = m.padL + (vcol(ms.line, ms.last) + 1.5) * m.charW - editor.scrollLeft;
+  // Mark the bar line before the first bar and the one after the last (on their staffs).
+  const mark = (ms, col) => {
+    const x = m.padL + vcol(ms.line, col) * m.charW - editor.scrollLeft;
     const y = m.padT + ms.line * m.lineH - editor.scrollTop;
     const d = document.createElement("div");
-    Object.assign(d.style, { left: x1 + "px", top: y - 2 + "px", width: x2 - x1 + "px", height: ms.n * m.lineH + 4 + "px" });
+    Object.assign(d.style, { left: x + "px", top: y - 2 + "px", width: m.charW + "px", height: ms.n * m.lineH + 4 + "px" });
     box.appendChild(d);
-  }
+  };
+  const a = song.measures[k1], b = song.measures[k2];
+  mark(a, a.barL);
+  mark(b, b.barR ?? b.last + 1);
 }
 
 function pbHidePlayhead() { $("playhead").style.display = "none"; }
