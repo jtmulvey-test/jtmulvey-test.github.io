@@ -1110,6 +1110,7 @@ let setTunerShown;
     markPlaying();
   }
 
+  const LISTENING = "Autodetecting, play any string...";
   function idle(text) {
     card.classList.add("dim"); card.classList.remove("good");
     noteEl.innerHTML = "–<sub></sub>"; centsEl.textContent = ""; hzEl.textContent = "";
@@ -1244,7 +1245,7 @@ let setTunerShown;
     const f = detect(buf, ctx.sampleRate);
     const now = performance.now();
     if (!f) {
-      if (now - lastHeard > 1200 && shownMidi !== null) idle("");
+      if (now - lastHeard > 1200 && shownMidi !== null) idle(LISTENING);
       else if (now - lastHeard > 250) card.classList.add("dim");
       return;
     }
@@ -1260,7 +1261,7 @@ let setTunerShown;
     const hz = 440 * Math.pow(2, (med - 69) / 12);
     const good = Math.abs(shownCents) < 5;
     card.classList.remove("dim"); card.classList.toggle("good", good);
-    msg.textContent = "";
+    msg.textContent = LISTENING;
     noteEl.innerHTML = `${nameFor(midi)}<sub>${Math.floor(midi / 12) - 1}</sub>`;
     const c = Math.round(shownCents);
     centsEl.textContent = (c > 0 ? "+" : c < 0 ? "−" : "±") + Math.abs(c) + "¢";
@@ -1301,7 +1302,7 @@ let setTunerShown;
     const mute = ctx.createGain(); mute.gain.value = 0;              // keeps Safari pulling audio through
     src.connect(analyser); analyser.connect(mute).connect(ctx.destination);
     lastHeard = 0;
-    idle("Play a string…");
+    idle(LISTENING);
     timer = setInterval(tick, 50);
     micBtn.classList.add("on");
   }
