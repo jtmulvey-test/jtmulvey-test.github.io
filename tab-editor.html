@@ -428,6 +428,7 @@ function backupNames() {
 }
 
 function needsBackup(d, names = backupNames()) {
+  if (d.example) return false;   // the example tab never goes to the Gist
   return d.text.trim() !== "" && (d.text !== d.backedUpText || d.backupName !== names.get(d.id));
 }
 
@@ -520,7 +521,8 @@ function paintStatus() {
     left.textContent = lastSaving;
   } else {
     const pending = needsBackup(current);
-    const cloud = !hasSettings() ? `<span class="pending">Backup not set up (⚙)</span>`
+    const cloud = current.example ? `<span class="pending">Example tab · not backed up to your Gist</span>`
+      : !hasSettings() ? `<span class="pending">Backup not set up (⚙)</span>`
       : pending ? `<span class="pending">● Not backed up</span>`
       : current.backedUpText ? `<span class="ok">✓ Backed up</span>` : "";
     left.innerHTML = `Saved in this browser${cloud ? " · " + cloud : ""}`;
@@ -1008,6 +1010,12 @@ async function backup() {
   flushEdit();
   if (!hasSettings()) { openSettings("Add your Gist ID and token to turn on backups."); return; }
   if (busy) return;
+  // The example tab is left out of backups; say so if it has been edited.
+  const exampleText = $("exampleTab").textContent.replace(/^\n/, "") + "\n";
+  if (docs.some(d => d.example && d.text !== exampleText)) {
+    alert("The example tab doesn't back up to your Gist, so your edits to it stay only in this browser.\n\n" +
+      "To keep them, copy them into a new tab (+ New tab). Your other tabs will still be backed up.");
+  }
   const names = backupNames();
   const changed = docs.filter(d => needsBackup(d, names));
   if (!changed.length) { setStatus("Everything is already backed up.", "ok"); return; }
@@ -1407,11 +1415,21 @@ setInterval(renderList, 60000);   // keep "x min ago" fresh
 // Example tab: every browser gets Justin's arrangement once, so a first visit opens on a real
 // tab instead of a blank staff. It's an ordinary document after that (edit or delete it freely).
 // Someone who already has tabs gets it at the bottom of their list.
-if (!localStorage.getItem(KEYS.example)) {
-  const firstVisit = docs.length === 0;
-  newDoc("The White Stripes – We Are Going To Be Friends", $("exampleTab").textContent.replace(/^\n/, "") + "\n");
-  if (!firstVisit) { docs.push(docs.shift()); saveDocs(); }
-  localStorage.setItem(KEYS.example, "1");
+// It's marked example: true, which keeps it out of Gist backups.
+{
+  const EXAMPLE_TITLE = "The White Stripes – We Are Going To Be Friends - example";
+  const exampleText = $("exampleTab").textContent.replace(/^\n/, "") + "\n";
+  if (!localStorage.getItem(KEYS.example)) {
+    const firstVisit = docs.length === 0;
+    newDoc(EXAMPLE_TITLE, exampleText).example = true;
+    if (!firstVisit) docs.push(docs.shift());
+    saveDocs();
+    localStorage.setItem(KEYS.example, "1");
+  } else {
+    // Browsers that got the first version (no mark, old title) and haven't changed it.
+    const old = docs.find(d => !d.example && d.title === "The White Stripes – We Are Going To Be Friends" && d.text === exampleText);
+    if (old) { old.example = true; old.title = EXAMPLE_TITLE; saveDocs(); }
+  }
 }
 
 if (isNarrow()) app.classList.add("hide-sidebar");
