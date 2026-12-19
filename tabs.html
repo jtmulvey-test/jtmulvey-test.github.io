@@ -226,7 +226,7 @@
      for fingers, and inputs use 16px text so iPhones don't zoom in when they're tapped.
      Keep the query in step with MOBILE in the script. */
   @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-    :root { --sidebar-w: min(72vw, 306px); }   /* 15% narrower than before, so more of the tab shows */
+    :root { --sidebar-w: min(76vw, 321px); }
     aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 5; box-shadow: 4px 0 16px rgba(0,0,0,.4); }
     .app.hide-sidebar aside { box-shadow: none; }
     .scrim { display: block; position: fixed; inset: 0; z-index: 4; background: rgba(0,0,0,.5);
