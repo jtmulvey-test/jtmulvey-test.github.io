@@ -76,7 +76,7 @@
   .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* Light rules inset from the edges (Google Scholar style): under "Show all tabs" and between sections. */
-  .divider { flex: none; height: 1px; margin: 4px 24px 0; background: var(--rule); }
+  .divider { flex: none; height: 0; margin: 4px 24px 0; border-top: 1px solid var(--rule); }   /* a border, so it survives low zoom */
   .list { flex: 1; overflow-y: auto; padding: 0 10px 16px;
     scrollbar-color: var(--surface) transparent; color-scheme: dark; }   /* thumb = metronome card grey */
   /* Older/WebKit browsers that ignore scrollbar-color draw it from these instead. */
@@ -90,8 +90,8 @@
   .group h3 { margin: 14px 14px 6px; font-size: 14.5px; font-weight: 700; letter-spacing: .01em;
     color: var(--text); text-align: center; }
   .group + .group { margin-top: 10px; padding-top: 4px; position: relative; }
-  .group + .group::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px;
-    background: var(--rule); }
+  .group + .group::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 0;
+    border-top: 1px solid var(--rule); }
   .item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; text-align: left;
     border: 0; border-radius: 999px; background: none; color: var(--text); padding: 4px 6px 4px 16px;
     font-size: 14px; cursor: pointer; transition: background-color .12s; }

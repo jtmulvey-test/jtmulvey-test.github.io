@@ -22,6 +22,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Folder labels: `FOLDER_NAMES` in `tabs.html`.
 - `tab-editor.html`: text tab editor, saved in the browser's localStorage (per site address) and backed up to a Gist.
   Display-only toggles: Expanded view, Tie lines. A space in a staff line is a zero-time blank column.
+  Player card in the sidebar (Alt+P play/pause; loop selection, count-in, click, its own BPM): reads the tab like the PDF converter; nylon samples from
+  gleitz.github.io/midi-js-soundfonts (3 soundfonts), synth fallback. Bass strings ring to the bar end.
 
 ## Tab workflow
 

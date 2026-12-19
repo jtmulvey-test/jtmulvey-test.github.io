@@ -24,7 +24,11 @@
     --accent: #e0a84a;
     --ok: #7bc47f;
     --err: #ff6b6b;
-    --sidebar-w: 260px;
+    --sidebar-w: 360px;
+    --accent-tone: rgba(224, 168, 74, .08);
+    --surface: #2a2e34;                       /* rounded containers in the sidebar */
+    --hover: rgba(255, 255, 255, .06);
+    --rule: rgba(255, 255, 255, .25);         /* divider lines in the sidebar */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -33,66 +37,221 @@
 
   .app { display: flex; height: 100vh; height: 100dvh; }
 
-  /* ---------- sidebar ---------- */
+  /* ---------- sidebar ----------
+     Styled like the tab viewer's: rounded, Material-style pills, a tonal highlight for the open
+     tab, the metronome in a rounded card, spacing instead of rules. */
   aside { width: var(--sidebar-w); flex: none; background: var(--panel); display: flex;
-    flex-direction: column; border-right: 1px solid #000; transition: margin-left .15s ease; }
+    flex-direction: column; border-right: 1px solid #000; transition: margin-left .15s ease;
+    font-family: "Google Sans", Roboto, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  aside button, aside input { font-family: inherit; }
   .app.hide-sidebar aside { margin-left: calc(-1 * var(--sidebar-w)); }
   #btnSidebar { display: none; }   /* only phones need it: there the sidebar covers the page */
-  .links { padding: 10px 14px 0; display: flex; justify-content: space-between; }
-  .links a { color: var(--muted); text-decoration: none; font-size: 13px; }
-  .links a:hover { color: var(--text); }
-  .side-actions { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid #000; }
-  .side-actions button { flex: 1; }
+  .links { padding: 10px 10px 0; display: flex; justify-content: space-between; }
+  .links a { display: block; padding: 6px 12px; border-radius: 999px; color: var(--muted);
+    text-decoration: none; font-size: 13px; }
+  .links a:hover { color: var(--text); background: var(--hover); }
+  .side-actions { display: flex; gap: 8px; padding: 10px 12px 8px; }
+  .side-actions .btn { flex: 1; height: 40px; border-radius: 999px; border: 0; background: var(--surface);
+    font-size: 14px; font-weight: 500; transition: background-color .12s, filter .12s; }
+  .side-actions .btn:hover { background: #30353b; }
+  .side-actions .btn.primary { background: var(--accent); color: #1a1a1a; }
+  .side-actions .btn.primary:hover { filter: brightness(1.08); }
+  .side-divider { flex: none; height: 0; margin: 4px 24px 6px; border-top: 1px solid var(--rule); }
 
-  .docs { flex: 1; overflow-y: auto; padding: 6px 0 20px;
-    scrollbar-color: #3a3f45 transparent; color-scheme: dark; }
-  .doc { display: block; width: 100%; text-align: left; border: 0; background: none;
-    color: var(--text); padding: 8px 14px 8px 18px; cursor: pointer;
-    border-left: 3px solid transparent; }
-  .doc:hover { background: var(--panel-2); }
-  .doc.active { border-left-color: var(--accent); background: var(--panel-2); color: var(--accent); }
-  .doc small { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; }
+  .docs { flex: 1; overflow-y: auto; padding: 0 10px 16px;
+    scrollbar-color: var(--surface) transparent; color-scheme: dark; }
+  @supports not (scrollbar-color: auto) {
+    .docs::-webkit-scrollbar { width: 10px; }
+    .docs::-webkit-scrollbar-track { background: transparent; }
+    .docs::-webkit-scrollbar-thumb { background: var(--surface); border-radius: 5px; }
+  }
+  .doc { display: block; width: 100%; text-align: left; border: 0; border-radius: 18px; background: none;
+    color: var(--text); padding: 7px 16px; font-size: 14px; cursor: pointer; transition: background-color .12s; }
+  .doc + .doc { margin-top: 1px; }
+  .doc:hover { background: var(--hover); }
+  .doc.active { background: rgba(255, 255, 255, .09); color: var(--accent); font-weight: 500; }   /* neutral grey; the amber name marks it */
+  .doc small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; margin-top: 1px; }
   .doc small.pending { color: var(--accent); }
+  /* When Restore kept cloud versions that differ from this browser's tabs, the list splits into
+     "Local version" and "Cloud version", headed like the artist headings in the tab viewer,
+     with a faint rule above the second. */
+  .docs h3 { margin: 14px 14px 6px; font-size: 14.5px; font-weight: 700; letter-spacing: .01em;
+    color: var(--text); text-align: center; }
+  .docs .doc + h3 { position: relative; margin-top: 14px; padding-top: 14px; }
+  .docs .doc + h3::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 0;
+    border-top: 1px solid var(--rule); }
 
   /* Shortcuts: collapsed to a toggle at the bottom; the list opens upward above it. */
-  .help { border-top: 1px solid #000; color: var(--muted); font-size: 14px; }
+  .help { margin: 0 10px 8px; color: var(--muted); font-size: 14px; }
   .help kbd { font-size: 13px; }
   /* One shortcut per row: keys on the left, what they do on the right. */
-  .help-body { padding: 10px 14px 4px; display: grid; grid-template-columns: auto 1fr;
-    gap: 5px 10px; align-items: baseline; line-height: 1.4; }
+  .help-body { margin-bottom: 4px; padding: 12px 14px; border-radius: 16px; background: var(--surface);
+    display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: baseline; line-height: 1.4; }
   .help-body .k { white-space: nowrap; }
   .help-body .full { grid-column: 1 / -1; }
   .help:not(.open) .help-body { display: none; }
-  .help-toggle { display: flex; width: 100%; background: none; border: 0; color: var(--muted);
-    padding: 9px 14px; font-size: 14px; cursor: pointer; text-align: left; }
-  .help-toggle:hover { color: var(--text); }
-  .help-toggle { align-items: center; }
+  .help-toggle { display: flex; align-items: center; width: 100%; background: none; border: 0; border-radius: 999px;
+    color: var(--muted); padding: 9px 12px 9px 14px; font-size: 14px; cursor: pointer; text-align: left; }
+  .help-toggle:hover { color: var(--text); background: var(--hover); }
   .help-toggle span { margin-left: auto; font-size: 24px; line-height: 14px; }   /* big enough to see */
 
-  .metro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-top: 1px solid #000;
-    color: var(--muted); font-size: 13px; }
-  .metro input { width: 60px; padding: 4px 6px; border-radius: 5px; border: 1px solid #333;
-    background: var(--bg); color: var(--text); font-size: 14px; outline: none; }
+  /* Player: a rounded card like the metronome's, above it. */
+  .player { display: flex; flex-direction: column; gap: 8px; margin: 8px 10px 0; padding: 12px 14px 10px;
+    border-radius: 20px; background: var(--surface); color: var(--muted); font-size: 13px; }
+  .pl-row { display: flex; align-items: center; gap: 6px; }
+  /* Card titles (editor only): small, above each card's controls. */
+  .card-title { flex-basis: 100%; order: 0; display: flex; align-items: center; gap: 6px; margin: -4px 0 0 -2px;
+    padding: 3px 6px; border: 0; border-radius: 999px; background: none; color: var(--text); font: inherit;
+    font-size: 13px; font-weight: 600; letter-spacing: .01em; text-align: left; cursor: pointer; }
+  .card-title:hover { background: var(--hover); }
+  /* Collapsible cards: click the title. The chevron points down when open, right when shut. */
+  .card-title .chev { width: 7px; height: 7px; margin-top: -3px; border: solid var(--muted); border-width: 0 2px 2px 0;
+    transform: rotate(45deg); transition: transform .15s; }
+  .collapsed .card-title .chev { margin-top: 0; transform: rotate(-45deg); }
+  .metro.collapsed > :not(.card-title), .player.collapsed > :not(.pl-head) { display: none !important; }
+  .metro.collapsed { padding-bottom: 8px; }
+  /* The metronome styles every button as a grey pill; not its title. */
+  .metro button.card-title { height: auto; padding: 3px 6px; border-radius: 999px; background: none; color: var(--text);
+    font-size: 13px; font-weight: 600; }
+  .metro button.card-title:hover { background: var(--hover); }
+  .player.collapsed { padding-bottom: 8px; }
+  /* Loop range: shown while Loop is on. */
+  .pl-head { display: flex; align-items: center; }
+  .pl-head .card-title { flex: none; }
+  .pl-transport { justify-content: center; gap: 12px; }
+  /* What to play: Whole tab / Bars, a two-way switch styled like the chips. */
+  .pl-seg { display: flex; padding: 2px; border-radius: 999px; border: 1px solid #454b53; }
+  .pl-seg label { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 28px;
+    border-radius: 999px; color: var(--text); font-size: 12.5px; cursor: pointer; user-select: none;
+    transition: background-color .15s, color .15s; }
+  .pl-seg label:hover { background: var(--hover); }
+  .pl-seg input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+  .pl-seg label:has(input:checked) { background: #d9dcdf; color: #1a1a1a; }
+  .pl-seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* The bar range: only with Bars chosen. */
+  .player:not(:has(#plModeBars:checked)) .pl-range { display: none; }
+  .pl-range { justify-content: space-between; font-size: 12.5px; }
+  .pl-here { width: 30px; height: 30px; }
+  .pl-step { display: flex; align-items: center; height: 30px; border-radius: 999px; background: var(--bg); }
+  .pl-step button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none;
+    color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; }
+  .pl-step button:hover { background: var(--hover); }
+  .pl-step b { min-width: 24px; text-align: center; color: var(--accent); font-size: 14px; font-weight: 600;
+    font-variant-numeric: tabular-nums; }
+  /* The looped bars, boxed in the tab. */
+  #loopMarks { position: absolute; overflow: hidden; pointer-events: none; z-index: 1; display: none; }
+  #loopMarks div { position: absolute; border-radius: 4px; background: rgba(224, 168, 74, .07);
+    box-shadow: inset 0 0 0 1px rgba(224, 168, 74, .55); }
+  .pl-rule { height: 0; margin: 2px 4px; border-top: 1px solid var(--rule); }   /* a border, so it survives low zoom */   /* above tempo and sound */
+  .pl-btn { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
+    border-radius: 50%; background: #3a3f46; color: var(--text); cursor: pointer; transition: background-color .12s; }
+  .pl-btn:hover { background: #454b53; }
+  /* Play / pause: drawn in CSS, like the metronome's play button. */
+  #btnPlay { flex: none; position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--accent); color: #1a1a1a; font-size: 0; cursor: pointer; transition: filter .12s; }
+  #btnPlay:hover { filter: brightness(1.1); }
+  #btnPlay::before { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 16px;
+    left: 3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  #btnPlay.on { background: var(--accent-tone); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  #btnPlay.on::before { left: 0; width: 14px; height: 15px; clip-path: none;
+    background: linear-gradient(90deg, currentColor 0 36%, transparent 36% 64%, currentColor 64%); }
+  #btnPlay.loading::before { animation: pl-pulse .8s ease-in-out infinite alternate; }
+  @keyframes pl-pulse { to { opacity: .3; } }
+  .pl-pos { margin-left: auto; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Loop / Count-in / Click: toggle chips like the tab viewer's; on = light fill. */
+  .pl-chip { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center;
+    height: 30px; border-radius: 999px; border: 1px solid #454b53; color: var(--text); font-size: 12.5px;
+    white-space: nowrap; cursor: pointer; user-select: none; transition: background-color .15s, border-color .15s; }
+  .pl-chip:hover { background: var(--hover); }
+  .pl-chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+  .pl-chip:has(input:checked) { background: #d9dcdf; border-color: #d9dcdf; color: #1a1a1a; }
+  .pl-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pl-slider { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  /* The player's own tempo, laid out like the metronome's: − [BPM] + on one row, Tap and the
+     volume on the next. Drag the number sideways to dial it. */
+  .pl-tempo { gap: 8px; }
+  .pl-bpm-step { flex: 1 1 0; min-width: 36px; max-width: 64px; height: 37px; padding: 0; border: 0; border-radius: 14px;
+    background: #3a3f46; color: var(--text); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer;
+    touch-action: manipulation; transition: background-color .12s; }
+  .pl-bpm-step:hover { background: #454b53; }
+  .pl-bpm-step:active { background: #4f565f; }
+  .pl-bpm-label { margin-left: auto; font-size: 13px; }
+  #plBpm { flex: none; width: 58px; height: 37px; padding: 0 4px; border-radius: 12px; border: 1px solid transparent;
+    background: var(--bg); color: var(--text); font: inherit; font-size: 18px; text-align: center; outline: none;
+    color-scheme: dark; cursor: ew-resize; touch-action: pan-y; -moz-appearance: textfield; }
+  #plBpm::-webkit-inner-spin-button, #plBpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #plBpm:focus, #plBpm.dialing { border-color: var(--accent); }
+  #plTap { flex: none; height: 37px; padding: 0 18px; border: 0; border-radius: 999px; background: #3a3f46;
+    color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  #plTap:hover { background: #454b53; }
+  #plTap.lit { background: var(--accent); color: #1a1a1a; }
+  .pl-vol { flex: 1; min-width: 0; font-size: 14px; }   /* same size as Tap, as in the metronome */
+  #playSound { flex: 1 1 0; min-width: 0; }
+  #playSound { flex: none; height: 30px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: #3a3f46;
+    color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; outline: none; color-scheme: dark; }
+  #playSound:hover { background: #454b53; }
+  .pl-slider input { flex: 1; width: auto; min-width: 0; height: 16px; padding: 0; border: 0; margin: 0;
+    background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .pl-slider input::-webkit-slider-runnable-track { height: 4px; background: #454b53; border-radius: 2px; }
+  .pl-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px;
+    border-radius: 50%; background: #8b929a; border: 0; }
+  .pl-slider input:hover::-webkit-slider-thumb { background: var(--text); }
+  .pl-slider input::-moz-range-track { height: 4px; background: #454b53; border-radius: 2px; }
+  .pl-slider input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #8b929a; border: 0; }
+  .pl-slider input:hover::-moz-range-thumb { background: var(--text); }
+
+  /* Metronome: a rounded card. */
+  .metro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 10px 6px; padding: 12px 14px 10px;
+    border-radius: 20px; background: var(--surface); color: var(--muted); font-size: 13px; }
+  .metro input { width: 68px; height: 36px; padding: 0 6px 0 12px; border-radius: 12px; border: 1px solid transparent;
+    background: var(--bg); color: var(--text); font: inherit; font-size: 15px; outline: none; }
   .metro input:focus { border-color: var(--accent); }
-  .metro button { width: 44px; height: 28px; border-radius: 5px; border: 1px solid #343a41;
-    background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 13px; }
-  .metro button:hover { border-color: #4a525b; }
-  .metro button.on { color: var(--accent); border-color: var(--accent); }
-  .metro button.tap { margin: 0 auto; }   /* centered between "BPM" and play */
-  .metro button.tap.lit { background: var(--accent); border-color: var(--accent); color: #1a1a1a; }
+  .metro button { height: 36px; border-radius: 999px; border: 0; background: #3a3f46; color: var(--text);
+    cursor: pointer; font-size: 14px; font-weight: 500; transition: background-color .12s, filter .12s; }
+  .metro button:hover { background: #454b53; }
+  .metro button.tap { margin: 0 auto; padding: 0 18px; }   /* centered between "BPM" and play */
+  .metro button.tap.lit { background: var(--accent); color: #1a1a1a; }
+  #btnMetro { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--accent); color: #1a1a1a; }
+  #btnMetro:hover { filter: brightness(1.1); }
+  /* Play / stop drawn in CSS rather than the ▶ ■ characters, whose shapes sit off-center in
+     most fonts. The triangle is nudged right so it looks centered (its bulk is on the left). */
+  #btnMetro { font-size: 0; position: relative; }
+  #btnMetro::before { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 16px;
+    left: 3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  #btnMetro.on::before { width: 13px; height: 13px; left: 0; clip-path: none; border-radius: 2px; }
+  #btnMetro.on { background: var(--accent-tone); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
   .metro input { color-scheme: dark; }   /* dark spin arrows */
   .metro input::-webkit-inner-spin-button { opacity: 1; }   /* always shown, not just on hover */
-  .metro .vol { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 12px; }
-  /* Volume: a thin grey line with a small grey knob, meant to stay in the background. */
-  .metro .vol input { flex: 1; width: auto; min-width: 0; height: 12px; padding: 0; border: 0; margin: 0;
+  .metro .vol { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 2px; }
+  /* Volume: a thin rounded grey track with a small grey knob, meant to stay in the background. */
+  .metro .vol input { flex: 1; width: auto; min-width: 0; height: 16px; padding: 0; border: 0; margin: 0;
     background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
-  .metro .vol input::-webkit-slider-runnable-track { height: 2px; background: #3a3f45; border-radius: 1px; }
-  .metro .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; margin-top: -3.5px;
-    border-radius: 50%; background: #6b727a; border: 0; }
-  .metro .vol input:hover::-webkit-slider-thumb { background: var(--muted); }
-  .metro .vol input::-moz-range-track { height: 2px; background: #3a3f45; border-radius: 1px; }
-  .metro .vol input::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: #6b727a; border: 0; }
-  .metro .vol input:hover::-moz-range-thumb { background: var(--muted); }
+  .metro .vol input::-webkit-slider-runnable-track { height: 4px; background: #454b53; border-radius: 2px; }
+  .metro .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px;
+    border-radius: 50%; background: #8b929a; border: 0; }
+  .metro .vol input:hover::-webkit-slider-thumb { background: var(--text); }
+  .metro .vol input::-moz-range-track { height: 4px; background: #454b53; border-radius: 2px; }
+  .metro .vol input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #8b929a; border: 0; }
+  .metro .vol input:hover::-moz-range-thumb { background: var(--text); }
+  /* Layout (desktop and phones alike): big −5 / +5 buttons either side of the tempo, play on
+     the right; Tap and the volume on a second row. */
+  .metro { gap: 5px 8px; }
+  .metro .bpm-step { display: block; order: 1; flex: 1 1 0; min-width: 36px; max-width: 64px; height: 37px; padding: 0;
+    border-radius: 14px; font-size: 18px; font-weight: 600; touch-action: manipulation; }
+  .metro .bpm-step:active { background: #4f565f; }
+  .metro #bpm { order: 2; flex: none; width: 58px; height: 37px; padding: 0 4px; text-align: center; font-size: 18px;
+    -moz-appearance: textfield; }
+  .metro #bpm::-webkit-inner-spin-button { display: none; }
+  .metro #bpm { cursor: ew-resize; touch-action: pan-y; user-select: none; }   /* drag sideways to dial */
+  .metro #bpm:focus { cursor: text; }
+  .metro #bpm.dialing { border-color: var(--accent); }
+  .metro #bpmUp { order: 3; }
+  .metro .bpm-label { display: none; }
+  .metro #btnMetro { order: 4; margin-left: auto; width: 37px; height: 37px; }
+  .metro .brk { display: block; order: 5; flex-basis: 100%; height: 0; }
+  .metro button.tap { order: 6; margin: 0; height: 37px; padding: 0 18px; }   /* same height as the top row */
+  .metro .vol { order: 7; flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; }   /* same size as Tap, so the words line up */
+  .metro .vol input { width: 0; }   /* let the slider shrink so it stays beside Tap */
   kbd { background: var(--panel-2); border: 1px solid #3a3f45; border-bottom-width: 2px;
     border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, monospace; color: var(--text); }
 
@@ -135,7 +294,9 @@
      --fs is the text size, --z the page zoom: zoom scales the text, margins and page width
      together, and past the window's width the page is cropped (it fills the area). */
   .editor-wrap { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 48px 16px 16px;
-    background: #101113; }
+    background: #101113; position: relative; }
+  #playhead { position: absolute; display: none; z-index: 1; pointer-events: none; border-radius: 2px;
+    background: rgba(224, 168, 74, .28); box-shadow: 0 0 0 1px rgba(224, 168, 74, .6); }
   #editor { --fs: 15px; --z: 1; --pad-y: 28px; --pad-x: 32px;
     flex: none; width: min(100%, calc(900px * var(--z))); resize: none; border: 0; outline: none; border-radius: 2px;
     background: var(--panel); color: #f2f2f2; box-shadow: 0 1px 8px rgba(0, 0, 0, .6);
@@ -166,7 +327,7 @@
   #settingsMsg { min-height: 18px; margin-top: 10px; font-size: 13px; }
 
   @media (max-width: 700px) {
-    :root { --sidebar-w: 80vw; }
+    :root { --sidebar-w: min(76vw, 321px); }
     aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 5; }
     .help { display: none; }
     .editor-wrap { padding: 8px; }
@@ -186,9 +347,60 @@
       <button class="btn primary" id="btnNew">+ New tab</button>
       <button class="btn" id="btnRestore" title="Bring in tabs from your Gist backup">Restore</button>
     </div>
+    <div class="side-divider"></div>
     <div class="docs" id="docs"></div>
+    <div class="player" id="player">
+      <div class="pl-head">
+        <button class="card-title" id="plHead" aria-expanded="true">Player<span class="chev" aria-hidden="true"></span></button>
+        <span class="pl-pos" id="plPos"></span>
+      </div>
+      <div class="pl-row pl-transport">
+        <button class="pl-btn" id="plPrev" title="Previous measure"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.5v13a.8.8 0 0 1-1.2.7L8.6 12.7a.8.8 0 0 1 0-1.4l9.2-6.5a.8.8 0 0 1 1.2.7z"/></svg></button>
+        <button id="btnPlay" title="Play (Alt+P)">Play</button>
+        <button class="pl-btn" id="plNext" title="Next measure"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.5v13a.8.8 0 0 0 1.2.7l9.2-6.5a.8.8 0 0 0 0-1.4L6.2 4.8A.8.8 0 0 0 5 5.5z"/></svg></button>
+        <button class="pl-btn" id="plStop" title="Stop (play then starts again from the cursor)"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+      </div>
+      <div class="pl-seg" role="radiogroup" aria-label="What to play">
+        <label title="Play from the bar at the cursor to the end"><input type="radio" name="plMode" value="all" id="plModeAll">Whole tab</label>
+        <label title="Play only the bars set below (boxed in the tab)"><input type="radio" name="plMode" value="bars" id="plModeBars">Bars</label>
+      </div>
+      <div class="pl-row pl-range">
+        <span class="pl-step"><button id="plFromDown" aria-label="Start one bar earlier" title="Start one bar earlier">−</button><b id="plFrom">1</b><button id="plFromUp" aria-label="Start one bar later" title="Start one bar later">+</button></span>
+        <span>to</span>
+        <span class="pl-step"><button id="plToDown" aria-label="End one bar earlier" title="End one bar earlier">−</button><b id="plTo">1</b><button id="plToUp" aria-label="End one bar later" title="End one bar later">+</button></span>
+        <button class="pl-btn pl-here" id="plHere" title="Set the bars from the cursor (or the bars you've selected)" aria-label="Set the bars from the cursor"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+      </div>
+      <div class="pl-row">
+        <label class="pl-chip" title="Repeat: the whole tab, or the bars when Bars is chosen"><input type="checkbox" id="plLoop">Loop</label>
+        <label class="pl-chip" title="Click one bar before the music starts"><input type="checkbox" id="plCount">Count-in</label>
+        <label class="pl-chip" title="Play a metronome click along with the tab"><input type="checkbox" id="plClick">Click</label>
+      </div>
+      <div class="pl-rule"></div>
+      <div class="pl-row pl-tempo">
+        <button class="pl-bpm-step" id="plBpmDown" title="5 BPM slower" aria-label="5 BPM slower">−</button>
+        <input id="plBpm" type="number" min="30" max="300" step="1" title="Playback tempo. Drag sideways to dial it; ↑/↓ change it by 1">
+        <button class="pl-bpm-step" id="plBpmUp" title="5 BPM faster" aria-label="5 BPM faster">+</button>
+        <span class="pl-bpm-label">BPM</span>
+      </div>
+      <div class="pl-row">
+        <button id="plTap" title="Tap the beat a few times to set the playback tempo">Tap</button>
+        <label class="pl-slider pl-vol" title="Playback volume">Vol <input type="range" id="plVol" min="0" max="1" step="0.01"></label>
+      </div>
+      <div class="pl-row">
+        <select id="playSound" title="Guitar sound">
+          <option value="FluidR3_GM">Classical 1</option>
+          <option value="MusyngKite">Classical 2</option>
+          <option value="FatBoy">Classical 3</option>
+        </select>
+        <label class="pl-chip" title="Swing: play pairs of eighth notes long-short (a triplet feel)"><input type="checkbox" id="plSwing">Swing</label>
+      </div>
+    </div>
     <div class="metro">
-      <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> BPM
+      <button class="card-title" id="metroHead" aria-expanded="true">Metronome<span class="chev" aria-hidden="true"></span></button>
+      <button id="bpmDown" class="bpm-step" title="5 BPM slower" aria-label="5 BPM slower">−</button>
+      <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> <span class="bpm-label">BPM</span>
+      <button id="bpmUp" class="bpm-step" title="5 BPM faster" aria-label="5 BPM faster">+</button>
+      <span class="brk"></span>
       <button id="btnTap" class="tap" title="Tap the beat a few times to set the tempo">Tap</button>
       <button id="btnMetro" title="Start / stop the metronome">▶</button>
       <label class="vol" title="Metronome volume">Vol <input id="metroVol" type="range" min="0" max="1" step="0.01"></label>
@@ -207,6 +419,7 @@
         <span class="k"><kbd>Alt</kbd>+<kbd>V</kbd></span><span>paste measure</span>
         <span class="k"><kbd>Alt</kbd>+<kbd>X</kbd></span><span>delete measure</span>
         <span class="k"><kbd>Alt</kbd>+<kbd>B</kbd></span><span>bar line</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>P</kbd></span><span>play / pause</span>
         <span class="k"><kbd>Ctrl</kbd>+<kbd>S</kbd></span><span>back up</span>
       </div>
       <button class="help-toggle" id="helpToggle">Keyboard shortcuts <span>▴</span></button>
@@ -251,6 +464,8 @@
     </div>
 
     <div class="editor-wrap">
+      <div id="loopMarks"></div>
+      <div id="playhead"></div>
       <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
     </div>
 
@@ -339,6 +554,7 @@ const KEYS = {
   gistId: "tabEditor.gistId",
   token: "tabEditor.token",
   example: "tabEditor.exampleAdded",
+  sound: "tabEditor.playSound",
 };
 
 const STAFF = /^[A-Ga-g][#b]? *\|/;      // a staff line: e|---, E |---, Bb|---, ...
@@ -412,11 +628,14 @@ function newDoc(title = "", text = null) {
 }
 
 const displayTitle = (d) => d.title.trim() || "Untitled";
+// A cloud version kept by Restore (doc.cloudOf = the id of this browser's version), while both exist.
+const localOf = (d) => d.cloudOf ? docs.find(x => x.id === d.cloudOf) || null : null;
+const cloudCopiesOf = (d) => docs.filter(x => x.cloudOf === d.id);
 
 // Backup file name for each doc: its title, made safe and unique across all tabs.
 function backupNames() {
   const names = new Map(), used = new Set();
-  const byAge = [...docs].sort((a, b) => a.created - b.created);
+  const byAge = docs.filter(d => !localOf(d)).sort((a, b) => a.created - b.created);
   for (const d of byAge) {
     const base = displayTitle(d).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Untitled";
     let name = `${base}.txt`, n = 2;
@@ -429,6 +648,7 @@ function backupNames() {
 
 function needsBackup(d, names = backupNames()) {
   if (d.example) return false;   // the example tab never goes to the Gist
+  if (localOf(d)) return false;  // a cloud version waits until one of the two is deleted
   return d.text.trim() !== "" && (d.text !== d.backedUpText || d.backupName !== names.get(d.id));
 }
 
@@ -440,19 +660,30 @@ function renderList() {
   const list = $("docs");
   const names = backupNames();
   list.innerHTML = "";
-  const sorted = [...docs].sort((a, b) => b.updated - a.updated);
-  for (const d of sorted) {
+  const item = (d, label) => {
     const b = document.createElement("button");
     b.className = "doc" + (d === current ? " active" : "");
-    b.textContent = displayTitle(d);
+    b.textContent = label;
     const small = document.createElement("small");
     const pending = needsBackup(d, names);
     small.textContent = (pending ? "● not backed up · " : "") + timeAgo(d.updated);
     if (pending) small.className = "pending";
     b.appendChild(small);
     b.onclick = () => { openDoc(d); if (isNarrow()) app.classList.add("hide-sidebar"); };
-    list.appendChild(b);
-  }
+    return b;
+  };
+  const sorted = [...docs].sort((a, b) => b.updated - a.updated);
+  const cloud = sorted.filter(d => localOf(d));
+  const heading = (text) => {
+    const h = document.createElement("h3");
+    h.textContent = text;
+    list.appendChild(h);
+  };
+  if (cloud.length) heading("Local version");
+  for (const d of sorted) if (!localOf(d)) list.appendChild(item(d, displayTitle(d)));
+  if (!cloud.length) return;
+  heading("Cloud version");
+  for (const d of cloud) list.appendChild(item(d, displayTitle(d)));
 }
 
 function openDoc(d) {
@@ -522,6 +753,8 @@ function paintStatus() {
   } else {
     const pending = needsBackup(current);
     const cloud = current.example ? `<span class="pending">Example tab · not backed up to your Gist</span>`
+      : localOf(current) ? `<span class="pending">Cloud version · delete the version you don't want; the other is then backed up as usual</span>`
+      : cloudCopiesOf(current).length ? `<span class="pending">Local version · your Gist has a different cloud version</span>`
       : !hasSettings() ? `<span class="pending">Backup not set up (⚙)</span>`
       : pending ? `<span class="pending">● Not backed up</span>`
       : current.backedUpText ? `<span class="ok">✓ Backed up</span>` : "";
@@ -531,6 +764,7 @@ function paintStatus() {
   const ls = text.lastIndexOf("\n", pos - 1) + 1;
   const line = text.slice(0, pos).split("\n").length;
   right.textContent = `Line ${line}, Col ${pos - ls + 1}`;
+  if (pbReady && !pb) pbLabel();
 }
 
 // ==========================
@@ -594,7 +828,9 @@ const prefixLen = (line) => line.indexOf("|") + 1;
 // Compact staff line -> expanded, plus map[i] = expanded column of compact column i.
 // closers: columns holding a ")" on any string of the staff. Those stay with
 // the group before them, so the gap never lands between a note and its ")".
-function expandLine(line, closers = new Set()) {
+// untimed: columns that take no time on the whole staff (blank or only ( ) on
+// every string); a "(" over dashes on the other strings does take time.
+function expandLine(line, closers = new Set(), untimed = null) {
   if (!STAFF.test(line)) return { text: line, map: null };
   const head = line.slice(0, prefixLen(line));
   const map = [];
@@ -606,16 +842,30 @@ function expandLine(line, closers = new Set()) {
       out += PAD;
       // Group by timed columns only. The gap between groups goes after any
       // ")" columns and before other blank columns, so "5)" and "(5" stay together.
-      const total = [...p].filter(ch => !UNTIMED.has(ch)).length;
+      const base = ci;
+      const isTimed = (j) => untimed ? !untimed.has(base + j) : !UNTIMED.has(p[j]);
+      let total = 0;
+      for (let j = 0; j < p.length; j++) if (isTimed(j)) total++;
+      // Where the gaps go (a gap "before j").
+      const gaps = new Set();
       let beats = 0, gapDone = false;
       for (let j = 0; j < p.length; j++) {
-        const timed = !UNTIMED.has(p[j]);
-        if (beats > 0 && beats < total && beats % GROUP === 0 && !gapDone && !closers.has(ci)) {
-          out += PAD; gapDone = true;
+        const timed = isTimed(j);
+        if (beats > 0 && beats < total && beats % GROUP === 0 && !gapDone && !closers.has(base + j)) {
+          gaps.add(j); gapDone = true;
         }
+        if (timed) { beats++; gapDone = false; }
+      }
+      // A "(" ending a group sits in the gap on its string ("1-1 (1310"), and a ")" starting
+      // one does too ("5) ---"). Only this line moves; the text and timing don't change.
+      for (const j of [...gaps]) {
+        if (j > 1 && p[j - 1] === "(" && isTimed(j - 1) && !gaps.has(j - 1)) { gaps.delete(j); gaps.add(j - 1); }
+        else if (p[j] === ")" && isTimed(j) && j + 1 < p.length && !gaps.has(j + 1)) { gaps.delete(j); gaps.add(j + 1); }
+      }
+      for (let j = 0; j < p.length; j++) {
+        if (gaps.has(j)) out += PAD;
         map[ci++] = out.length;
         out += p[j];
-        if (timed) { beats++; gapDone = false; }
       }
       out += PAD;
     }
@@ -638,20 +888,79 @@ function toCompactCol(line, col) {
   return col <= pre ? col : pre + line.slice(pre, col).replace(PAD_RE, "").length;
 }
 
-// Expand every line, giving each staff line the ")" columns of its whole staff
-// (a run of consecutive staff lines).
+// Expand every line, giving each staff line the ")" columns and the untimed
+// columns of its whole staff (a run of consecutive staff lines). The text line
+// right above a staff (chord names) moves its words with the staff's columns.
 function expandLines(lines) {
   const res = [];
   for (let i = 0; i < lines.length; ) {
     let j = i;
     while (j < lines.length && STAFF.test(lines[j])) j++;
     if (j === i) { res.push(expandLine(lines[i])); i++; continue; }
-    const closers = new Set();
-    for (let k = i; k < j; k++) for (let c = 0; c < lines[k].length; c++) if (lines[k][c] === ")") closers.add(c);
-    for (let k = i; k < j; k++) res.push(expandLine(lines[k], closers));
+    const closers = new Set(), untimed = new Set();
+    const width = Math.max(...lines.slice(i, j).map(l => l.length));
+    for (let c = 0; c < width; c++) {
+      let blank = true, any = false;
+      for (let k = i; k < j; k++) {
+        const ch = lines[k][c];
+        if (ch === ")") closers.add(c);
+        if (ch === undefined) continue;
+        any = true;
+        if (!UNTIMED.has(ch)) blank = false;
+      }
+      if (blank && any) untimed.add(c);
+    }
+    for (let k = i; k < j; k++) res.push(expandLine(lines[k], closers, untimed));
+    if (isChordAbove(lines, i - 1)) res[i - 1] = expandChordLine(lines[i - 1], res[i].map);
     i = j;
   }
   return res;
+}
+
+// A text line right above a staff: chord names (or a label) that line up with its columns.
+const isChordAbove = (lines, i) =>
+  i >= 0 && i + 1 < lines.length && !STAFF.test(lines[i]) && lines[i].trim() !== "" && STAFF.test(lines[i + 1]);
+
+// Compact column c of a staff line -> its column in the expanded line (map from expandLine).
+function mapCol(map, c) {
+  const last = map.length - 1;
+  return c <= last ? map[c] : map[last] + (c - last);
+}
+
+// Expanded staff line + view column -> compact column (past the line's end, counting on).
+function colToCompact(line, v) {
+  return v <= line.length ? toCompactCol(line, v) : toCompactCol(line, line.length) + (v - line.length);
+}
+
+// Chord line (compact) -> expanded: each word starts over the same staff column as before.
+function expandChordLine(line, staffMap) {
+  let out = "", prevEnd = 0, m;
+  const map = [], re = /\S+/g;
+  while ((m = re.exec(line))) {
+    let at = mapCol(staffMap, m.index);
+    if (out.length && at <= out.length) at = out.length + 1;
+    for (let c = prevEnd; c < m.index; c++) map[c] = Math.min(out.length + (c - prevEnd), at);
+    out = out.padEnd(at);
+    for (let k = 0; k < m[0].length; k++) map[m.index + k] = out.length + k;
+    out += m[0];
+    prevEnd = m.index + m[0].length;
+  }
+  for (let c = prevEnd; c <= line.length; c++) map[c] = out.length + (c - prevEnd);
+  out += " ".repeat(line.length - prevEnd);   // trailing spaces kept, so saving changes nothing
+  return { text: out, map };
+}
+
+// Chord line as shown above an expanded staff -> compact.
+function collapseChordLine(line, staffLine) {
+  let out = "", prevEnd = 0, m;
+  const re = /\S+/g;
+  while ((m = re.exec(line))) {
+    let at = colToCompact(staffLine, m.index);
+    if (out.length && at <= out.length) at = out.length + 1;
+    out = out.padEnd(at) + m[0];
+    prevEnd = m.index + m[0].length;
+  }
+  return out + " ".repeat(line.length - prevEnd);
 }
 
 // Tie lines off: show a staff line's "(" and ")" as blanks (same length, so
@@ -666,14 +975,24 @@ function storeToView(text) {
   const lines = text.split("\n");
   return (expanded ? expandLines(lines).map(e => e.text) : lines).map(hideTies).join("\n");
 }
-const viewToStore = (text) => text.split("\n").map(collapseLine).join("\n");
+const viewLinesToStore = (lines) =>
+  lines.map((l, i) => expanded && isChordAbove(lines, i) ? collapseChordLine(l, lines[i + 1]) : collapseLine(l));
+const viewToStore = (text) => viewLinesToStore(text.split("\n")).join("\n");
 
 function posViewToStore(text, pos) {
-  const lines = text.split("\n");
+  const lines = text.split("\n"), store = viewLinesToStore(lines);
   const idx = text.slice(0, pos).split("\n").length - 1;
   let off = 0;
-  for (let i = 0; i < idx; i++) off += collapseLine(lines[i]).length + 1;
-  return off + toCompactCol(lines[idx], pos - (text.lastIndexOf("\n", pos - 1) + 1));
+  for (let i = 0; i < idx; i++) off += store[i].length + 1;
+  const col = pos - (text.lastIndexOf("\n", pos - 1) + 1);
+  if (expanded && isChordAbove(lines, idx)) {
+    // The inverse of the chord line's own column map, so the caret lands where it was.
+    const map = expandLines(store)[idx].map;
+    let c = 0;
+    while (c < store[idx].length && map[c] < col) c++;
+    return off + c;
+  }
+  return off + toCompactCol(lines[idx], col);
 }
 
 function posStoreToView(text, pos) {
@@ -911,7 +1230,7 @@ editor.addEventListener("keydown", (e) => {
 
   if (e.altKey && !e.ctrlKey && !e.metaKey) {
     const k = e.key.toLowerCase();
-    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure, s: insertSpace };
+    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure, s: insertSpace, p: () => playTab() };
     if (map[k]) { e.preventDefault(); map[k](); }
     return;
   }
@@ -1063,8 +1382,11 @@ async function restore() {
       const local = docs.find(d => d.backupName === name);
       if (local && local.text === content) continue;
       if (local) {
-        // Keep both: the local tab has changes the backup doesn't.
-        newDoc(`${title} (from backup)`, content);
+        // Keep both: the local tab has changes the backup doesn't. The cloud version is listed
+        // under the tab's title next to the local one (or updated, if it's already there).
+        const kept = cloudCopiesOf(local)[0];
+        if (kept) { if (kept.text === content) continue; kept.text = content; kept.updated = Date.now(); }
+        else newDoc(displayTitle(local), content).cloudOf = local.id;
         copies++;
       } else {
         const d = newDoc(title, content);
@@ -1077,7 +1399,7 @@ async function restore() {
     renderList();
     if (!added && !copies) setStatus("Nothing new in your backup: this browser already has it all.", "ok");
     else setStatus(`Restored ${added} tab${added === 1 ? "" : "s"}` +
-      (copies ? `, plus ${copies} backup cop${copies === 1 ? "y" : "ies"} of tabs that differ here` : "") + " ✓", "ok");
+      (copies ? `, plus ${copies} cloud version${copies === 1 ? "" : "s"} of tabs that differ here` : "") + " ✓", "ok");
   } catch (err) {
     setStatus(err.message, "err");
   } finally {
@@ -1160,7 +1482,18 @@ function download() {
 function deleteCurrent() {
   if (!current) return;
   const backedUp = current.backupName ? " Its last backup stays in your Gist." : "";
-  if (!confirm(`Delete "${displayTitle(current)}" from this browser?${backedUp}`)) return;
+  const copy = cloudCopiesOf(current)[0];
+  const msg = localOf(current) ? `Delete the cloud version of "${displayTitle(current)}"? The local version stays.`
+    : copy ? `Delete the local version of "${displayTitle(current)}"? The cloud version takes its place, and the next backup saves it to your Gist.`
+    : `Delete "${displayTitle(current)}" from this browser?${backedUp}`;
+  if (!confirm(msg)) return;
+  // The local version goes: the cloud version takes over its place in the backup.
+  if (copy) {
+    delete copy.cloudOf;
+    copy.backupName = current.backupName;
+    copy.backedUpText = current.backedUpText;
+    for (const c of cloudCopiesOf(current)) c.cloudOf = copy.id;
+  }
   docs = docs.filter(d => d !== current);
   saveDocs();
   current = null;
@@ -1257,7 +1590,7 @@ $("btnTies").classList.toggle("on", showTies);
 }
 
 // Toolbar buttons shouldn't steal the cursor from the editor.
-document.querySelectorAll(".tools button, #helpToggle, #btnMetro, #btnTap").forEach(b =>
+document.querySelectorAll(".tools button, #helpToggle, #btnMetro, #btnTap, .bpm-step, .card-title, .player button, .pl-chip, .pl-seg label").forEach(b =>
   b.addEventListener("mousedown", e => e.preventDefault()));
 
 document.addEventListener("keydown", (e) => {
@@ -1365,6 +1698,43 @@ setInterval(renderList, 60000);   // keep "x min ago" fresh
     if (timer) next = Math.max(last + 60 / tempo, ctx.currentTime + 0.02);
   }
   bpmEl.addEventListener("input", () => setTempo(+bpmEl.value));
+  // Drag the number left / right to dial the tempo down / up by 1 per few pixels. A tap
+  // without dragging still selects the box for typing.
+  {
+    const PX = 6;                     // pixels per BPM
+    let drag = null;
+    bpmEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();             // don't focus yet (on phones that would open the keyboard)
+      drag = { id: e.pointerId, x: e.clientX, from: tempo, moved: false };
+      bpmEl.setPointerCapture(e.pointerId);
+    });
+    bpmEl.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 4) return;
+      drag.moved = true;
+      bpmEl.classList.add("dialing");
+      setTempo(Math.min(300, Math.max(30, drag.from + Math.round(dx / PX))));
+      bpmEl.value = tempo;
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const tapped = !drag.moved && e.type === "pointerup";
+      drag = null;
+      bpmEl.classList.remove("dialing");
+      if (tapped) { bpmEl.focus(); bpmEl.select(); }
+    };
+    bpmEl.addEventListener("pointerup", end);
+    bpmEl.addEventListener("pointercancel", end);
+  }
+  // − / + buttons: next/previous multiple of 5, like the arrow keys.
+  const step5 = (up) => {
+    setTempo(Math.min(300, Math.max(30, up ? Math.floor(tempo / 5) * 5 + 5 : Math.ceil(tempo / 5) * 5 - 5)));
+    bpmEl.value = tempo;
+  };
+  $("bpmUp").onclick = () => step5(true);
+  $("bpmDown").onclick = () => step5(false);
   bpmEl.addEventListener("change", () => { bpmEl.value = tempo; });
   // Up/Down arrows move to the next/previous multiple of 5 (e.g. 72 -> 75 -> 80).
   bpmEl.addEventListener("keydown", (e) => {
@@ -1409,6 +1779,725 @@ setInterval(renderList, 60000);   // keep "x min ago" fresh
 }
 
 // ==========================
+// Playback
+// ==========================
+// The tab is read the way data/text_tab_to_pdf.py reads it: one dash = a sixteenth (a measure
+// written clearly narrower than the others is a short bar), blank and ( ) columns take no time,
+// "(5)" is a tie from the previous 5 on that string, "(1310)" a slur. Two-digit runs like "10"
+// are one fret or two, depending on where the hand is in that measure.
+// A note on the bottom 3 strings rings to the end of its measure unless another bass note comes;
+// a note on the top 3 rings until the next note. Tempo is the metronome's BPM.
+// Sounds: nylon-string guitar samples (General MIDI soundfonts hosted by gleitz on GitHub
+// Pages); if they can't be fetched, a plucked-string synth stands in.
+const PB_FONTS = { FluidR3_GM: "Classical 1", MusyngKite: "Classical 2", FatBoy: "Classical 3" };
+const PB_STD = [40, 45, 50, 55, 59, 64];   // E A D G B e, lowest first
+const PB_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const PB_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const PB_LOOKAHEAD = 0.15;   // seconds of notes scheduled ahead
+let pb = null;               // the playback in progress
+let pbCtx = null, pbOut = null;
+const pbBuffers = new Map(); // "font:midi" -> Promise<AudioBuffer>
+
+// Open-string pitch of a staff line from its name ("e|", "D |", "Bb|"), in the octave nearest
+// to standard tuning for that string.
+function pbStringMidi(line, row, n) {
+  const std = PB_STD[n - 1 - row] ?? 35;
+  const m = /^([A-Ga-g])([#b]?)/.exec(line);
+  if (!m) return std;
+  const pc = PB_PC[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+  let d = (((pc - std) % 12) + 12) % 12;
+  if (d > 6) d -= 12;
+  return std + d;
+}
+
+// { column: [{ row, fret }] } for one measure; row 0 = the top line.
+function pbFrets(strs) {
+  const runs = [];
+  strs.forEach((s, row) => { for (const m of s.matchAll(/\d+/g)) runs.push({ row, col: m.index, run: m[0] }); });
+  const hand = runs.filter(x => x.run.length === 1 && x.run !== "0").map(x => +x.run).sort((a, b) => a - b);
+  const median = hand.length ? (hand[(hand.length - 1) >> 1] + hand[hand.length >> 1]) / 2 : null;
+  const out = {};
+  const add = (col, row, fret) => (out[col] ||= []).push({ row, fret });
+  for (const { row, col, run } of runs) {
+    const v = +run;
+    const split = run.length > 1 && (run[0] === "0" || v > 24 || (median !== null && Math.abs(v - median) > 5));
+    if (split) [...run].forEach((ch, k) => add(col + k, row, +ch));
+    else add(col, row, v);
+  }
+  return out;
+}
+
+// Text (compact) -> { events, steps, measures, total }. Times are in sixteenths.
+function pbParse(text) {
+  const lines = text.split("\n");
+  const raw = [];
+  for (let i = 0; i < lines.length; ) {
+    if (!STAFF.test(lines[i])) { i++; continue; }
+    let j = i;
+    while (j < lines.length && STAFF.test(lines[j])) j++;
+    for (let a = i; a < j; a += STRINGS) pbStaff(lines.slice(a, Math.min(a + STRINGS, j)), a, raw);
+    i = j;
+  }
+  // A measure written clearly narrower than the usual width is a short bar.
+  const count = {};
+  for (const m of raw) if (m.width) count[m.width] = (count[m.width] || 0) + 1;
+  const typical = +Object.keys(count).sort((a, b) => count[b] - count[a])[0] || MEASURE;
+  const barLen = (w) => w && w <= typical * 0.8 ? Math.max(4, Math.round(w * MEASURE / typical / 4) * 4) : MEASURE;
+
+  const events = [], steps = [], measures = [];
+  const seq = [];   // per-row ordered notes and parens, for ties and slurs
+  let at = 0;
+  for (const m of raw) {
+    const w = m.width || MEASURE, len = barLen(m.width);
+    const t = (c) => at + c * len / w;
+    measures.push({ at, line: m.line, n: m.n, first: m.cols[0] ?? 0, last: m.cols[m.cols.length - 1] ?? 0 });
+    m.cols.forEach((col, c) => steps.push({ at: t(c), line: m.line, col }));
+    const frets = pbFrets(m.strs);
+    const onsets = Object.keys(frets).map(Number).sort((a, b) => a - b);
+    const items = [];
+    for (const c of onsets) {
+      const bass = (row) => row >= m.n - 3;
+      for (const { row, fret } of frets[c]) {
+        const next = onsets.find(o => o > c && (!bass(row) || frets[o].some(x => bass(x.row))));
+        const ev = { at: t(c), end: next === undefined ? at + len : t(next), midi: m.tuning[row] + fret,
+          row, vel: bass(row) ? 0.9 : 0.75 };
+        events.push(ev);
+        items.push({ c, kind: 1, row, ev });
+      }
+    }
+    for (const p of m.parens) items.push({ c: p.c, kind: 0, row: p.row, ch: p.ch });
+    items.sort((a, b) => a.c - b.c || a.kind - b.kind);   // parens before the note in their column
+    seq.push(...items);
+    at += len;
+  }
+
+  // "(5)": tie from the previous 5 on that string (no new attack; the earlier note rings on).
+  // "(1310)": slur, the notes after the first are played softer.
+  const last = {}, groups = {};
+  for (const it of seq) {
+    if (it.kind === 1) {
+      if (groups[it.row]) groups[it.row].notes.push(it.ev);
+      last[it.row] = it.ev;
+    } else if (it.ch === "(") {
+      groups[it.row] = { prev: last[it.row], notes: [] };
+    } else {
+      const g = groups[it.row];
+      delete groups[it.row];
+      if (!g || !g.notes.length) continue;
+      if (g.notes.length === 1) {
+        const ev = g.notes[0];
+        if (g.prev && g.prev.midi === ev.midi) {
+          g.prev.end = Math.max(g.prev.end, ev.end);
+          ev.skip = true;
+          last[it.row] = g.prev;
+        }
+      } else g.notes.slice(1).forEach(ev => { ev.vel *= 0.7; });
+    }
+  }
+  const played = events.filter(e => !e.skip).sort((a, b) => a.at - b.at);
+  return { events: played, steps, measures, total: at };
+}
+
+// One staff (up to 6 lines starting at line `line`): push its measures onto raw.
+function pbStaff(rows, line, raw) {
+  const n = rows.length;
+  const pre = rows.map(prefixLen);
+  const tuning = rows.map((l, r) => pbStringMidi(l, r, n));
+  let bodies = rows.map((l, r) => l.slice(pre[r]).replace(/\s+$/, ""));
+  const width = Math.max(...bodies.map(b => b.length));
+  bodies = bodies.map(b => b.padEnd(width, "-"));
+  // Columns that are blank or only hold ( ) on every string take no time.
+  const keep = [];
+  for (let c = 0; c < width; c++) if (bodies.some(b => !UNTIMED.has(b[c]))) keep.push(c);
+  const parens = [];
+  bodies.forEach((b, row) => {
+    for (let c = 0; c < width; c++) {
+      if (b[c] !== "(" && b[c] !== ")") continue;
+      let k = 0;
+      while (k < keep.length && keep[k] < c) k++;   // a dropped column's paren goes to the next kept one
+      parens.push({ row, k, ch: b[c] });
+    }
+  });
+  const kept = bodies.map(b => keep.map(c => b[c]).join("").replace(/[()]/g, "-"));
+  const parts = kept[0].split("|");
+  let start = 0;
+  parts.forEach((part, idx) => {
+    const s = start, len = part.length;
+    start += len + 1;
+    const strs = kept.map(k => k.slice(s, s + len));
+    if (idx === parts.length - 1 && !strs.some(x => /\d/.test(x))) return;   // nothing after the last "|"
+    raw.push({
+      line, n, tuning, strs, width: Math.max(...strs.map(x => x.length)),
+      cols: keep.slice(s, s + len).map(c => pre[0] + c),   // compact columns on the top line
+      // a paren on the bar line belongs to the bar before it
+      parens: parens.filter(p => p.k >= s && p.k <= s + len).map(p => ({ row: p.row, c: p.k - s, ch: p.ch })),
+    });
+  });
+}
+
+// ---------- sound ----------
+function pbAudio() {
+  if (!pbCtx) {
+    pbCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const soft = pbCtx.createBiquadFilter();   // takes the edge off: a soft, warm nylon tone
+    soft.type = "lowpass";
+    soft.frequency.value = 4200;
+    soft.Q.value = 0.5;
+    pbOut = pbCtx.createGain();
+    pbOut.gain.value = pbVolGain();
+    pbOut.connect(soft).connect(pbCtx.destination);
+  }
+  pbCtx.resume();
+}
+
+function pbSample(font, midi) {
+  const key = font + ":" + midi;
+  if (!pbBuffers.has(key)) {
+    const name = PB_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+    const url = `https://gleitz.github.io/midi-js-soundfonts/${font}/acoustic_guitar_nylon-mp3/${name}.mp3`;
+    const p = fetch(url)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, fail) => pbCtx.decodeAudioData(b, ok, fail)))
+      .catch(() => { pbBuffers.delete(key); return pbPluck(midi); });
+    pbBuffers.set(key, p);
+  }
+  return pbBuffers.get(key);
+}
+
+// Fallback: a Karplus-Strong plucked string, softened.
+function pbPluck(midi) {
+  const sr = pbCtx.sampleRate, f = 440 * 2 ** ((midi - 69) / 12);
+  const len = Math.floor(sr * 3), N = Math.max(2, Math.round(sr / f));
+  const buf = pbCtx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  const ring = new Float32Array(N);
+  for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
+  for (let pass = 0; pass < 3; pass++) for (let i = 1; i < N; i++) ring[i] = (ring[i] + ring[i - 1]) / 2;
+  for (let i = 0, p = 0; i < len; i++) {
+    const a = ring[p], b = ring[(p + 1) % N];
+    d[i] = a * 0.6;
+    ring[p] = (a + b) * 0.4985;
+    p = (p + 1) % N;
+  }
+  return buf;
+}
+
+// ---------- player ----------
+// The player card in the sidebar. Play starts from the measure at the cursor (or resumes where it
+// was paused, if the cursor hasn't moved). Loop repeats the bars set in the card (shown boxed in the
+// tab); Count-in clicks one bar first; Click plays a metronome along. The player has its
+// own BPM (− / + / drag / Tap), apart from the metronome. "P" below is the play position in sixteenths, which keeps counting up through
+// loop laps; the song position is P folded back into the loop.
+var pbReady = false;
+let pbPaused = null;   // { at: song position, caret } while paused
+const PB_PREF = { loop: "tabEditor.playLoop", count: "tabEditor.playCountIn", click: "tabEditor.playClick",
+  bpm: "tabEditor.playBpm", vol: "tabEditor.playVolume", swing: "tabEditor.playSwing", mode: "tabEditor.playMode" };
+const pbBars = () => $("plModeBars").checked;   // Bars mode: play only the bar range
+const pbOpt = (id) => $(id).checked;
+let pbBpm = 100;   // the player's own tempo, set up with its controls below
+const pbTempo = () => pbBpm;
+const pbFont = () => { const f = localStorage.getItem(KEYS.sound); return f in PB_FONTS ? f : "FluidR3_GM"; };
+const pbVolGain = () => { const v = +$("plVol").value; return 0.8 * v * v; };
+
+function pbSetButton(state) {
+  const b = $("btnPlay");
+  b.classList.toggle("on", state === "play");
+  b.classList.toggle("loading", state === "load");
+  b.title = state === "play" ? "Pause (Alt+P)" : "Play from the cursor (Alt+P)";
+}
+
+// The measure (index) holding a position in the stored text, or -1.
+function pbMeasureAt(song, store, pos) {
+  const lineIdx = store.slice(0, pos).split("\n").length - 1;
+  const col = pos - (store.lastIndexOf("\n", pos - 1) + 1);
+  let found = -1;
+  song.measures.forEach((m, k) => {
+    if (lineIdx < m.line || lineIdx >= m.line + m.n) return;
+    if (found === -1 || m.first <= col) found = k;
+  });
+  return found;
+}
+const pbMeasureIndex = (song, s) => {
+  let k = 0;
+  song.measures.forEach((m, j) => { if (m.at <= s + 1e-9) k = j; });
+  return k;
+};
+
+// Play from song position `from` (null: the cursor's measure). countIn: the user pressed Play.
+async function playTab(from = null, countIn = true) {
+  if (pb) return pauseTab();
+  pbAudio();
+  const store = viewToStore(editor.value);
+  const song = pbParse(store);
+  if (!song.events.length) { setStatus("No notes to play: put fret numbers on a staff first."); return; }
+
+  const caret = editor.selectionStart;
+  if (from === null && pbPaused && pbPaused.caret === caret) from = pbPaused.at;
+  // What plays: [A, B) = the whole tab, or the bar range in Bars mode.
+  let A = 0, B = song.total;
+  const bars = pbBars();
+  if (bars) {
+    const [k1, k2] = pbLoopBars(song);
+    A = song.measures[k1].at;
+    B = k2 + 1 < song.measures.length ? song.measures[k2 + 1].at : song.total;
+  }
+  // Where: resuming, or the given position; else the range's start (Bars) or the cursor's bar.
+  let start = A;
+  if (from !== null) start = Math.min(from, song.total);
+  else if (!bars) {
+    const k = pbMeasureAt(song, store, posViewToStore(editor.value, caret));
+    if (k >= 0) start = song.measures[k].at;
+  }
+  if (start < A - 1e-9 || start >= B - 1e-9) start = A;
+  const loop = pbOpt("plLoop");
+  pbPaused = null;
+
+  // One lap's events: notes (and clicks) in [A, B). Looping or playing bars, notes stop at B.
+  const list = song.events.filter(e => e.at >= A - 1e-9 && e.at < B - 1e-9)
+    .map(e => ({ ...e, end: loop || bars ? Math.min(e.end, B) : e.end }));
+  if (pbOpt("plClick")) {
+    for (const m of song.measures) {
+      const len = (song.measures[song.measures.indexOf(m) + 1]?.at ?? song.total) - m.at;
+      for (let b = 0; b < len - 1e-9; b += 4) if (m.at + b >= A - 1e-9 && m.at + b < B - 1e-9)
+        list.push({ at: m.at + b, click: true, accent: b === 0 });
+    }
+  }
+  list.sort((x, y) => x.at - y.at);
+  const pre = [];
+  if (countIn && pbOpt("plCount")) for (let k = 0; k < 4; k++) pre.push({ at: start - 16 + 4 * k, click: true, accent: k === 0 });
+
+  const run = pb = { song, list, pre, loop, A, B, swing: pbOpt("plSwing"), L: B - A, lap: 0, start, font: pbFont(),
+    snapshot: editor.value, sources: [], step: -1, bar: -1 };
+  run.i = list.findIndex(e => e.at >= start - 1e-9);
+  if (run.i < 0) run.i = list.length;
+  pbSetButton("load");
+  const midis = [...new Set(list.filter(e => !e.click).map(e => e.midi))];
+  const buffers = await Promise.all(midis.map(m => pbSample(run.font, m)));
+  if (pb !== run) return;   // stopped while loading
+  run.buf = new Map(midis.map((m, k) => [m, buffers[k]]));
+  run.end = Math.max(start, ...list.filter(e => !e.click).map(e => e.end));
+  run.tempo = pbTempo();
+  run.s0 = pre.length ? start - 16 : start;
+  run.t0 = pbCtx.currentTime + 0.08;
+  pbSetButton("play");
+  run.timer = setInterval(pbTick, 25);
+  pbTick();
+  run.raf = requestAnimationFrame(pbDraw);
+}
+
+// Swing: within each beat (4 sixteenths) the off-beat eighth moves from 2 to 8/3 (a triplet's
+// last third), and the sixteenths either side stretch or squeeze to fit. Beats stay put.
+const PB_SWING = 8 / 3;
+function pbSwing(s) {
+  const q = Math.floor(s / 4) * 4, b = s - q;
+  return q + (b < 2 ? b * PB_SWING / 2 : PB_SWING + (b - 2) * (4 - PB_SWING) / 2);
+}
+function pbUnswing(x) {
+  const q = Math.floor(x / 4) * 4, w = x - q;
+  return q + (w < PB_SWING ? w * 2 / PB_SWING : 2 + (w - PB_SWING) * 2 / (4 - PB_SWING));
+}
+const pbWarp = (r, s) => r.swing ? pbSwing(s) : s;
+const pbTime = (r, s) => r.t0 + (pbWarp(r, s) - pbWarp(r, r.s0)) * 15 / r.tempo;
+const pbPos = (r, t) => {
+  const x = pbWarp(r, r.s0) + (t - r.t0) * r.tempo / 15;
+  return r.swing ? pbUnswing(x) : x;
+};
+// Song position at time t (null during the count-in).
+function pbSongPos(r, t) {
+  const P = pbPos(r, t);
+  if (P < r.start - 1e-9) return null;   // counting in
+  return r.loop && r.L > 0 && P >= r.B ? r.A + ((P - r.A) % r.L) : P;
+}
+
+function pbClickAt(t, accent) {
+  const o = pbCtx.createOscillator(), g = pbCtx.createGain();
+  o.frequency.value = accent ? 2000 : 1500;
+  const v = Math.max(0.0002, pbVolGain() * (accent ? 0.5 : 0.35));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(pbCtx.destination);
+  o.start(t); o.stop(t + 0.06);
+  return { src: o, g, stopAt: t + 0.06 };
+}
+
+function pbTick() {
+  const r = pb;
+  if (!r) return;
+  const now = pbCtx.currentTime;
+  const tempo = pbTempo();
+  if (tempo !== r.tempo) { r.s0 = Math.max(r.s0, pbPos(r, now)); r.t0 = Math.max(r.t0, now); r.tempo = tempo; }
+  r.sources = r.sources.filter(s => s.stopAt > now);
+  while (r.pre.length && pbTime(r, r.pre[0].at) < now + PB_LOOKAHEAD) {
+    const c = r.pre.shift();
+    r.sources.push(pbClickAt(Math.max(now, pbTime(r, c.at)), c.accent));
+  }
+  for (;;) {
+    if (r.i >= r.list.length) {
+      if (!r.loop || !r.list.length || r.L <= 0) break;
+      r.lap++; r.i = 0;
+    }
+    const ev = r.list[r.i], off = r.lap * r.L;
+    if (pbTime(r, ev.at + off) >= now + PB_LOOKAHEAD) break;
+    r.i++;
+    const t = Math.max(now, pbTime(r, ev.at + off));
+    if (ev.click) { r.sources.push(pbClickAt(t, ev.accent)); continue; }
+    const end = Math.max(t + 0.05, pbTime(r, ev.end + off));
+    const src = pbCtx.createBufferSource(), g = pbCtx.createGain();
+    src.buffer = r.buf.get(ev.midi);
+    g.gain.setValueAtTime(ev.vel, t);
+    g.gain.setTargetAtTime(0, end, 0.05);   // a finger damping the string
+    src.connect(g).connect(pbOut);
+    src.start(t);
+    src.stop(end + 0.4);
+    r.sources.push({ src, g, stopAt: end + 0.4 });
+  }
+  if (!r.loop && pbTime(r, r.end) + 0.3 < now) stopTab();
+}
+
+function pbSilence(r) {
+  clearInterval(r.timer);
+  cancelAnimationFrame(r.raf);
+  if (!pbCtx) return;
+  const now = pbCtx.currentTime;
+  for (const { src, g } of r.sources || []) {
+    g.gain.cancelScheduledValues(now);
+    g.gain.setTargetAtTime(0, now, 0.03);
+    try { src.stop(now + 0.2); } catch {}
+  }
+}
+
+function pauseTab() {
+  const r = pb;
+  if (!r) return;
+  pb = null;
+  pbSilence(r);
+  pbSetButton("stop");
+  const s = r.t0 ? pbSongPos(r, pbCtx.currentTime) : null;
+  pbPaused = s === null ? null : { at: Math.max(0, s), caret: editor.selectionStart };
+  if (!pbPaused) pbHidePlayhead();
+  pbLabel();
+}
+
+function stopTab() {
+  const r = pb;
+  pb = null;
+  pbPaused = null;
+  if (r) pbSilence(r);
+  pbSetButton("stop");
+  pbHidePlayhead();
+  pbLabel();
+}
+
+// Restart at the current position (after a change to the sound, Loop or Click).
+function pbRestart() {
+  if (!pb || !pb.t0) return;
+  const s = pbSongPos(pb, pbCtx.currentTime) ?? pb.start;
+  pbSilence(pb);
+  pb = null;
+  playTab(s, false);
+}
+
+// Previous / next measure: playing, jump there; paused, move the pause point; stopped, the cursor.
+function pbStepMeasure(dir) {
+  const store = viewToStore(editor.value);
+  const song = pbParse(store);
+  if (!song.measures.length) return;
+  let k, s = null;
+  if (pb && pb.t0) s = pbSongPos(pb, pbCtx.currentTime);
+  else if (pbPaused) s = pbPaused.at;
+  if (s !== null) {
+    k = pbMeasureIndex(song, s);
+    // "Previous" from well inside a measure goes back to its start first.
+    if (dir < 0 && s - song.measures[k].at > 1.5) dir = 0;
+  } else {
+    k = Math.max(0, pbMeasureAt(song, store, posViewToStore(editor.value, editor.selectionStart)));
+  }
+  k = Math.min(song.measures.length - 1, Math.max(0, k + dir));
+  const m = song.measures[k];
+  if (pb && pb.t0) { pbSilence(pb); pb = null; playTab(m.at, false); return; }
+  if (pbPaused) { pbPaused.at = m.at; pbShowAt(song, m.at); pbLabel(song, m.at); return; }
+  // Stopped: put the cursor at the start of that measure, on the top string.
+  const lines = store.split("\n");
+  let pos = 0;
+  for (let i = 0; i < m.line; i++) pos += lines[i].length + 1;
+  pos = posStoreToView(store, pos + m.first);
+  editor.focus();
+  editor.setSelectionRange(pos, pos);
+  pbLabel(song);
+}
+
+// "Bar 3 / 18": the bar playing, paused at, or at the cursor.
+function pbLabel(song = null, at = null) {
+  if (!pbReady) return;
+  const store = viewToStore(editor.value);
+  song ||= pbParse(store);
+  const n = song.measures.length, el = $("plPos");
+  if (!n) { el.textContent = "No bars yet"; return; }
+  let k;
+  if (at !== null) k = pbMeasureIndex(song, at);
+  else if (pbPaused) k = pbMeasureIndex(song, pbPaused.at);
+  else k = pbMeasureAt(song, store, posViewToStore(editor.value, editor.selectionStart));
+  el.textContent = k >= 0 ? `Bar ${k + 1} / ${n}` : `${n} bar${n === 1 ? "" : "s"}`;
+}
+
+// ---------- loop range ----------
+// Bars (1-based, as shown) to loop; clamped to the tab's bars when used.
+let pbLoopFrom = 1, pbLoopTo = 1;
+function pbLoopBars(song) {
+  const n = song.measures.length;
+  const a = Math.min(Math.max(1, pbLoopFrom), n), b = Math.min(Math.max(a, pbLoopTo), n);
+  return [a - 1, b - 1];
+}
+function pbShowLoop() {
+  $("plFrom").textContent = pbLoopFrom;
+  $("plTo").textContent = pbLoopTo;
+  pbMarks.key = null;
+  pbDrawMarks();
+}
+// Set the range from the selection (or the bar at the cursor).
+function pbLoopFromCursor() {
+  const store = viewToStore(editor.value), song = pbParse(store);
+  if (!song.measures.length) return;
+  const k1 = pbMeasureAt(song, store, posViewToStore(editor.value, editor.selectionStart));
+  const k2 = pbMeasureAt(song, store, posViewToStore(editor.value, editor.selectionEnd));
+  const a = Math.max(0, k1), b = Math.max(0, k2 >= 0 ? k2 : k1);
+  pbLoopFrom = Math.min(a, b) + 1;
+  pbLoopTo = Math.max(a, b) + 1;
+  pbShowLoop();
+}
+
+// Character metrics of the editor, for drawing over its text.
+function pbMetrics() {
+  const cs = getComputedStyle(editor);
+  const ctx2d = (pbMetrics.c ||= document.createElement("canvas").getContext("2d"));
+  ctx2d.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return { lineH: parseFloat(cs.lineHeight), charW: ctx2d.measureText("0".repeat(50)).width / 50,
+    padL: parseFloat(cs.paddingLeft), padT: parseFloat(cs.paddingTop) };
+}
+
+// Box the looped bars in the tab (redrawn when the text, scroll, size or view changes).
+const pbMarks = { key: null };
+function pbDrawMarks() {
+  const box = $("loopMarks");
+  if (!pbReady || !pbBars()) { box.style.display = "none"; pbMarks.key = null; return; }
+  const m = pbMetrics();
+  const key = [editor.value.length, editor.value.slice(0, 200), pbLoopFrom, pbLoopTo, expanded, editor.scrollTop,
+    editor.scrollLeft, editor.clientWidth, editor.clientHeight, m.charW, m.lineH].join("|");
+  if (key === pbMarks.key) return;
+  if (pbMarks.text !== editor.value || pbMarks.exp !== expanded) {   // re-read the tab only when it changed
+    pbMarks.text = editor.value; pbMarks.exp = expanded;
+    const store = viewToStore(editor.value);
+    pbMarks.song = pbParse(store);
+    pbMarks.view = expanded ? expandLines(store.split("\n")) : null;
+  }
+  pbMarks.key = key;
+  const song = pbMarks.song;
+  box.innerHTML = "";
+  box.style.display = "block";
+  Object.assign(box.style, { left: editor.offsetLeft + "px", top: editor.offsetTop + "px",
+    width: editor.clientWidth + "px", height: editor.clientHeight + "px" });
+  if (!song.measures.length) return;
+  const [k1, k2] = pbLoopBars(song);
+  const vcol = (line, c) => pbMarks.view ? pbMarks.view[line].map?.[c] ?? c : c;
+  for (let k = k1; k <= k2; k++) {
+    const ms = song.measures[k];
+    const x1 = m.padL + (vcol(ms.line, ms.first) - 0.5) * m.charW - editor.scrollLeft;
+    const x2 = m.padL + (vcol(ms.line, ms.last) + 1.5) * m.charW - editor.scrollLeft;
+    const y = m.padT + ms.line * m.lineH - editor.scrollTop;
+    const d = document.createElement("div");
+    Object.assign(d.style, { left: x1 + "px", top: y - 2 + "px", width: x2 - x1 + "px", height: ms.n * m.lineH + 4 + "px" });
+    box.appendChild(d);
+  }
+}
+
+function pbHidePlayhead() { $("playhead").style.display = "none"; }
+
+// The playhead: a highlighted column over the staff being played.
+function pbShowAt(song, s) {
+  const steps = song.steps;
+  let lo = 0, hi = steps.length - 1, k = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (steps[mid].at <= s + 1e-9) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+  if (k < 0) return -1;
+  const st = steps[k];
+  const meas = song.measures.find(m => m.line === st.line);
+  let col = st.col;
+  if (expanded) col = expandLines(viewToStore(editor.value).split("\n"))[st.line].map?.[st.col] ?? col;
+  const { lineH, charW, padL, padT } = pbMetrics();
+  const n = meas ? meas.n : STRINGS;
+  // Keep the staff in view.
+  const yIn = padT + st.line * lineH, xIn = padL + col * charW;
+  if (yIn < editor.scrollTop || yIn + n * lineH > editor.scrollTop + editor.clientHeight)
+    editor.scrollTop = Math.max(0, yIn - editor.clientHeight / 3);
+  if (xIn < editor.scrollLeft + padL || xIn + charW > editor.scrollLeft + editor.clientWidth - padL)
+    editor.scrollLeft = Math.max(0, xIn - editor.clientWidth / 3);
+  const ph = $("playhead");
+  ph.style.display = "block";
+  ph.style.left = editor.offsetLeft + xIn - editor.scrollLeft + "px";
+  ph.style.top = editor.offsetTop + yIn - editor.scrollTop + "px";
+  ph.style.width = charW + "px";
+  ph.style.height = n * lineH + "px";
+  return k;
+}
+
+function pbDraw() {
+  const r = pb;
+  if (!r) return;
+  if (editor.value !== r.snapshot) return stopTab();   // the tab changed (typing, another tab opened)
+  r.raf = requestAnimationFrame(pbDraw);
+  if (!r.t0) return;
+  const s = pbSongPos(r, pbCtx.currentTime);
+  if (s === null) return;   // counting in
+  const steps = r.song.steps;
+  let k = -1;
+  for (let lo = 0, hi = steps.length - 1; lo <= hi; ) {
+    const mid = (lo + hi) >> 1;
+    if (steps[mid].at <= s + 1e-9) { k = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  if (k === r.step || k < 0) return;
+  r.step = k;
+  pbShowAt(r.song, s);
+  const bar = pbMeasureIndex(r.song, s);
+  if (bar !== r.bar) { r.bar = bar; $("plPos").textContent = `Bar ${bar + 1} / ${r.song.measures.length}`; }
+}
+
+{
+  const sel = $("playSound"), vol = $("plVol");
+  sel.value = pbFont();
+  sel.addEventListener("change", () => { localStorage.setItem(KEYS.sound, sel.value); pbRestart(); });
+  for (const [id, key] of [["plLoop", PB_PREF.loop], ["plCount", PB_PREF.count], ["plClick", PB_PREF.click], ["plSwing", PB_PREF.swing]]) {
+    const box = $(id);
+    box.checked = localStorage.getItem(key) === "1";
+    box.addEventListener("change", () => {
+      localStorage.setItem(key, box.checked ? "1" : "0");
+      if (id !== "plCount") pbRestart();
+    });
+  }
+  // Tempo: its own BPM (first time: the metronome's). A change applies at once while playing.
+  const bpmEl = $("plBpm");
+  const valid = (v) => v >= 30 && v <= 300;
+  const setBpm = (v, show = true) => {
+    v = Math.round(Math.min(300, Math.max(30, v)));
+    pbBpm = v;
+    localStorage.setItem(PB_PREF.bpm, v);
+    if (show) bpmEl.value = v;
+  };
+  const saved = +localStorage.getItem(PB_PREF.bpm), metro = +$("bpm").value;
+  setBpm(valid(saved) ? saved : valid(metro) ? metro : 100);
+  bpmEl.addEventListener("input", () => { if (valid(+bpmEl.value)) setBpm(+bpmEl.value, false); });
+  bpmEl.addEventListener("change", () => { bpmEl.value = pbBpm; });
+  bpmEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") return bpmEl.blur();
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    setBpm(pbBpm + (e.key === "ArrowUp" ? 1 : -1));
+  });
+  bpmEl.addEventListener("wheel", (e) => {
+    if (document.activeElement !== bpmEl || !e.deltaY) return;
+    e.preventDefault();
+    setBpm(pbBpm + (e.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+  // − / +: to the next multiple of 5 (72 -> 75 -> 80).
+  $("plBpmUp").onclick = () => setBpm(Math.floor(pbBpm / 5) * 5 + 5);
+  $("plBpmDown").onclick = () => setBpm(Math.ceil(pbBpm / 5) * 5 - 5);
+  // Drag the number sideways: 1 BPM per 6 px. A press that barely moves just selects the box.
+  {
+    const PX = 6;
+    let x0 = null, b0 = 0, moved = false;
+    bpmEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      x0 = e.clientX; b0 = pbBpm; moved = false;
+      bpmEl.setPointerCapture(e.pointerId);
+    });
+    bpmEl.addEventListener("pointermove", (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) < 4) return;
+      moved = true;
+      bpmEl.classList.add("dialing");
+      setBpm(b0 + Math.round(dx / PX));
+    });
+    const end = () => {
+      if (x0 === null) return;
+      x0 = null;
+      bpmEl.classList.remove("dialing");
+      if (!moved) { bpmEl.focus(); bpmEl.select(); }
+    };
+    bpmEl.addEventListener("pointerup", end);
+    bpmEl.addEventListener("pointercancel", end);
+  }
+  // Tap: the average of the last few taps; a pause over 2.5 s starts a new count.
+  {
+    const tap = $("plTap");
+    let taps = [];
+    tap.addEventListener("pointerdown", () => {
+      tap.classList.add("lit");
+      setTimeout(() => tap.classList.remove("lit"), 120);
+      const now = performance.now();
+      if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
+      taps.push(now);
+      taps = taps.slice(-8);
+      if (taps.length >= 2) setBpm(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)));
+    });
+  }
+  const savedVol = parseFloat(localStorage.getItem(PB_PREF.vol));
+  vol.value = savedVol >= 0 && savedVol <= 1 ? savedVol : 0.8;
+  vol.addEventListener("input", () => {
+    localStorage.setItem(PB_PREF.vol, vol.value);
+    if (pbOut) pbOut.gain.setTargetAtTime(pbVolGain(), pbCtx.currentTime, 0.02);
+  });
+  $("btnPlay").onclick = () => playTab();
+  $("plStop").onclick = stopTab;
+  $("plPrev").onclick = () => pbStepMeasure(-1);
+  $("plNext").onclick = () => pbStepMeasure(1);
+  window.addEventListener("resize", () => { if (pb) pb.step = -1; });
+  editor.addEventListener("scroll", () => { if (pb) pb.step = -1; });
+  // Paused: typing or moving elsewhere drops the pause point once the text changes.
+  editor.addEventListener("input", () => { if (pbPaused) { pbPaused = null; pbHidePlayhead(); } });
+  // Loop range buttons. A change applies at once (playing outside the new range jumps to its start).
+  const nBars = () => Math.max(1, pbParse(viewToStore(editor.value)).measures.length);
+  const setRange = (from, to) => {
+    const n = nBars();
+    pbLoopFrom = Math.min(Math.max(1, from), n);
+    pbLoopTo = Math.min(Math.max(1, to), n);
+    pbShowLoop();
+    pbRestart();
+  };
+  $("plFromDown").onclick = () => setRange(pbLoopFrom - 1, pbLoopTo);
+  $("plFromUp").onclick = () => setRange(pbLoopFrom + 1, Math.max(pbLoopTo, pbLoopFrom + 1));
+  $("plToDown").onclick = () => setRange(Math.min(pbLoopFrom, pbLoopTo - 1), pbLoopTo - 1);
+  $("plToUp").onclick = () => setRange(pbLoopFrom, pbLoopTo + 1);
+  editor.addEventListener("scroll", pbDrawMarks);
+  window.addEventListener("resize", pbDrawMarks);
+  setInterval(pbDrawMarks, 250);   // catches edits, text size, zoom and view changes
+  // Whole tab / Bars. Choosing Bars takes the bars from the cursor (or selection).
+  const mode = localStorage.getItem(PB_PREF.mode) === "bars" ? "bars" : "all";
+  $(mode === "bars" ? "plModeBars" : "plModeAll").checked = true;
+  for (const r of document.querySelectorAll('input[name="plMode"]')) {
+    r.addEventListener("change", () => {
+      localStorage.setItem(PB_PREF.mode, r.value);
+      if (r.value === "bars") pbLoopFromCursor(); else pbDrawMarks();
+      pbRestart();
+    });
+  }
+  $("plHere").onclick = () => { pbLoopFromCursor(); pbRestart(); };
+  pbReady = true;
+}
+
+// Collapsible cards: click a card's title. Remembered in this browser.
+for (const [head, card, key] of [["plHead", "player", "tabEditor.playerOpen"], ["metroHead", null, "tabEditor.metroOpen"]]) {
+  const h = $(head), c = card ? $(card) : h.closest(".metro");
+  const set = (open) => {
+    c.classList.toggle("collapsed", !open);
+    h.setAttribute("aria-expanded", open);
+    localStorage.setItem(key, open ? "1" : "0");
+    if (open) pbDrawMarks?.();
+  };
+  set(localStorage.getItem(key) !== "0");
+  h.onclick = () => set(c.classList.contains("collapsed"));
+}
+
+// ==========================
 // Start
 // ==========================
 
@@ -1430,6 +2519,21 @@ setInterval(renderList, 60000);   // keep "x min ago" fresh
     const old = docs.find(d => !d.example && d.title === "The White Stripes – We Are Going To Be Friends" && d.text === exampleText);
     if (old) { old.example = true; old.title = EXAMPLE_TITLE; saveDocs(); }
   }
+}
+
+// Cloud copies from before versions were grouped: "Title (from backup)" next to "Title".
+{
+  let changed = false;
+  for (const d of docs) {
+    const m = /^(.*) \(from (?:cloud )?backup\)$/.exec(d.title);
+    if (!m || d.backupName || d.cloudOf) continue;
+    const local = docs.find(x => x !== d && !x.cloudOf && x.title === m[1]);
+    if (!local) continue;
+    d.title = m[1];
+    d.cloudOf = local.id;
+    changed = true;
+  }
+  if (changed) saveDocs();
 }
 
 if (isNarrow()) app.classList.add("hide-sidebar");
