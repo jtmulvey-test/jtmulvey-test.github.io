@@ -150,12 +150,26 @@
   .tuner.dim .tn-needle { background: #6b737c; }
   .tn-scale { display: flex; justify-content: space-between; font-size: 11px; margin-top: -4px; }
   .tn-strings { display: flex; gap: 4px; }
-  .tn-strings span { flex: 1; text-align: center; padding: 4px 0; border-radius: 999px; background: var(--bg);
-    color: var(--muted); font-size: 13px; font-weight: 600; transition: background-color .1s, color .1s; }
-  .tn-strings span.hit { background: #3a3f46; color: var(--text); }
-  .tn-strings span.hit.good { background: #5cc46a; color: #10220f; }
-  .tuner select { height: 32px; padding: 0 8px; border-radius: 10px; border: 0; background: var(--bg); color: var(--text);
-    font: inherit; font-size: 13px; color-scheme: dark; outline: none; cursor: pointer; }
+  /* String buttons: tap one to hear its note until tapped again. */
+  .tn-strings button { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 999px; background: var(--bg);
+    color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    transition: background-color .1s, color .1s; }
+  .tn-strings button:hover { color: var(--text); }
+  .tn-strings button.hit { background: #3a3f46; color: var(--text); }
+  .tn-strings button.hit.good { background: #5cc46a; color: #10220f; }
+  .tn-strings button.play { background: var(--accent-tone); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .tn-strings button.edit { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
+  /* Hold a string to retune it: − / + a semitone, Reset to standard, Done. */
+  .tn-edit { display: flex; align-items: center; gap: 5px; }
+  .tn-edit[hidden] { display: none; }
+  .tn-edit-label { font-size: 12px; margin-right: auto; white-space: nowrap; }
+  .tn-edit-note { min-width: 30px; text-align: center; font-size: 16px; font-weight: 700; color: var(--text); }
+  .tn-edit button { height: 34px; min-width: 34px; padding: 0 8px; border: 0; border-radius: 999px; background: #3a3f46;
+    color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+  .tn-edit button.tn-text { font-size: 13px; padding: 0 9px; }
+  .tn-edit button:hover { background: #454b53; }
+  .tn-edit button:disabled { opacity: .4; cursor: default; }
   .tn-msg { font-size: 12px; text-align: center; }
   .tn-msg:empty { display: none; }
 
@@ -278,7 +292,7 @@
   .app.focus.metro-pop .metro .vol input { width: 100%; flex: none; }
 
   /* Narrow screens: the sidebar overlays the tab instead of squeezing it. */
-  .scrim, #barMetro, .collapse, .fab { display: none; }
+  .scrim, #barMetro, .collapse, .fab, .head-pdf { display: none; }
 
   /* ---------- phones (portrait, or landscape: short and touch) ----------
      The list slides over the tab with a dimmed backdrop (tap it to close). The top bar keeps only
@@ -297,6 +311,13 @@
     .help, .home-links .home { display: none; }
     .home-links { align-items: center; flex-wrap: nowrap; padding: 8px 12px 4px 6px; gap: 4px; }
     .home-links .search { order: 0; flex: 1 1 auto; min-width: 0; padding: 0 0 0 10px; }
+    /* Download sits at the end of the search row; while searching, the box widens over it. */
+    .chip.pdf { display: none; }
+    .head-pdf { order: 1; display: grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden;
+      border-radius: 50%; color: var(--text); transition: width .15s ease, opacity .15s ease; }
+    .head-pdf:active { background: var(--hover); }
+    .head-pdf[aria-disabled="true"] { opacity: .35; pointer-events: none; }
+    .home-links:has(#q:focus) .head-pdf { width: 0; opacity: 0; pointer-events: none; }
     .collapse { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
     .collapse:hover, .collapse:active { background: var(--hover); }
@@ -304,7 +325,6 @@
     .chip { height: 44px; font-size: 14px; }
     .chip.ic { width: 42px; }
     .chip.ic .ico { width: 22px; height: 22px; }
-    .tuner select { height: 40px; font-size: 16px; }
     .chip:not(.ic) { min-width: 0; padding: 0 6px; }
     .item { min-height: 43px; font-size: 16px; }
     .item .star { width: 40px; height: 40px; font-size: 22px; opacity: .45; }
@@ -355,6 +375,7 @@
       <a class="home" href="about.html">‹ Back to JM Photography</a>
       <a class="home" href="tab-editor.html">✎ Editor</a>
       <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
+      <a class="head-pdf" id="headPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
     </div>
     <div class="chips">
       <label class="chip" title="Also list the additional tabs"><input type="checkbox" id="showAll"> All tabs <small id="extraCount"></small></label>
@@ -377,13 +398,14 @@
       <div class="tn-meter" aria-hidden="true"><div class="tn-zone"></div><div class="tn-needle" id="tnNeedle"></div></div>
       <div class="tn-scale" aria-hidden="true"><span>♭ flat</span><span>sharp ♯</span></div>
       <div class="tn-strings" id="tnStrings"></div>
-      <select id="tnTuning" title="Tuning">
-        <option value="standard">Standard (E A D G B E)</option>
-        <option value="dropd">Drop D (D A D G B E)</option>
-        <option value="dadgad">DADGAD (D A D G A D)</option>
-        <option value="openg">Open G (D G D G B D)</option>
-        <option value="halfdown">Half step down (E♭ A♭ D♭ G♭ B♭ E♭)</option>
-      </select>
+      <div class="tn-edit" id="tnEdit" hidden>
+        <span class="tn-edit-label" id="tnEditLabel"></span>
+        <button id="tnDown" title="A semitone lower" aria-label="A semitone lower">−</button>
+        <span class="tn-edit-note" id="tnEditNote"></span>
+        <button id="tnUp" title="A semitone higher" aria-label="A semitone higher">+</button>
+        <button id="tnReset" class="tn-text" title="Back to standard tuning for this string">Reset</button>
+        <button id="tnDone" class="tn-text" title="Close">Done</button>
+      </div>
       <div class="tn-msg" id="tnMsg"></div>
     </div>
     <div class="metro">
@@ -590,7 +612,7 @@ function open(path) {
   $("title").innerHTML = `${escapeHtml(t.title)}<small>${escapeHtml(folderLabel(t.folder))}</small>`;
   document.title = t.title + " · Tabs";
   // Download chip: opens the tab's PDF (page images, on pCloud) to save or print.
-  for (const a of [$("chipPdf")]) {
+  for (const a of [$("chipPdf"), $("headPdf")]) {
     a.setAttribute("aria-disabled", t.pdf ? "false" : "true");
     if (t.pdf) a.href = base + t.path + "/" + encodeURIComponent(t.pdf); else a.removeAttribute("href");
   }
@@ -1005,40 +1027,128 @@ setMetroShown(localStorage.getItem("showMetronome") === "1");
 // difference function; the first deep dip gives the period), which is good at not
 // jumping an octave on a guitar's low strings. Off by default and never remembered on,
 // so the page never asks for the microphone by itself.
-const TUNINGS = {
-  standard: [40, 45, 50, 55, 59, 64],
-  dropd:    [38, 45, 50, 55, 59, 64],
-  dadgad:   [38, 45, 50, 55, 57, 62],
-  openg:    [38, 43, 50, 55, 59, 62],
-  halfdown: [39, 44, 49, 54, 58, 63],
-};
+// Standard tuning, low string first (MIDI note numbers). Holding a string lets you retune it;
+// the tuning is remembered in this browser.
+const STANDARD = [40, 45, 50, 55, 59, 64];
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 let setTunerShown;
 {
   const card = $("tuner"), micBtn = $("btnMic"), noteEl = $("tnNote"), centsEl = $("tnCents"),
         hzEl = $("tnHz"), needle = $("tnNeedle"), msg = $("tnMsg"), stringsEl = $("tnStrings"),
-        tuningEl = $("tnTuning");
+        editEl = $("tnEdit");
   let ctx = null, stream = null, analyser = null, buf = null, timer = 0, lastHeard = 0;
   let hist = [], shownCents = 0, shownMidi = null;
+  let refCtx = null, refOsc = null, refGain = null, refIdx = -1, resumeMic = false;   // reference note
+  let editIdx = -1;
 
-  tuningEl.value = TUNINGS[localStorage.getItem("tunerTuning")] ? localStorage.getItem("tunerTuning") : "standard";
-  // Half step down reads better in flats.
-  const FLATS = { "C♯": "D♭", "D♯": "E♭", "F♯": "G♭", "G♯": "A♭", "A♯": "B♭" };
-  const nameFor = (m) => tuningEl.value === "halfdown" ? (FLATS[NOTE_NAMES[m % 12]] || NOTE_NAMES[m % 12]) : NOTE_NAMES[m % 12];
+  let tuning;
+  try { tuning = JSON.parse(localStorage.getItem("tunerStrings")); } catch { tuning = null; }
+  if (!Array.isArray(tuning) || tuning.length !== 6 || !tuning.every(m => Number.isInteger(m) && m >= 24 && m <= 76))
+    tuning = [...STANDARD];
+  const nameFor = (m) => NOTE_NAMES[m % 12];
+  const fullName = (m) => nameFor(m) + (Math.floor(m / 12) - 1);
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function drawStrings() {
-    stringsEl.innerHTML = TUNINGS[tuningEl.value].map(m => `<span data-midi="${m}">${nameFor(m)}</span>`).join("");
+    stringsEl.innerHTML = tuning.map((m, i) =>
+      `<button data-i="${i}" data-midi="${m}" title="${fullName(m)}: tap to hear it, hold to change it">${nameFor(m)}</button>`).join("");
+    markPlaying();
   }
-  drawStrings();
-  tuningEl.addEventListener("change", () => { localStorage.setItem("tunerTuning", tuningEl.value); drawStrings(); });
 
   function idle(text) {
     card.classList.add("dim"); card.classList.remove("good");
     noteEl.innerHTML = "–<sub></sub>"; centsEl.textContent = ""; hzEl.textContent = "";
     needle.style.left = "50%";
-    stringsEl.querySelectorAll("span").forEach(s => s.classList.remove("hit", "good"));
+    stringsEl.querySelectorAll("button").forEach(s => s.classList.remove("hit", "good"));
     msg.textContent = text || "";
     shownMidi = null; hist = [];
   }
+
+  // Reference notes: tap a string to hear it until it's tapped again. A few soft harmonics so
+  // the low strings are audible on phone speakers. Listening pauses while a note plays (the
+  // mic would hear it) and picks up again when it stops.
+  function markPlaying() {
+    stringsEl.querySelectorAll("button").forEach(b => {
+      b.classList.toggle("play", +b.dataset.i === refIdx);
+      b.classList.toggle("edit", +b.dataset.i === editIdx);
+    });
+  }
+  const playingMsg = () => { msg.textContent = `Playing ${fullName(tuning[refIdx])} · tap it again to stop`; };
+  function stopTone(resume = true) {
+    if (refOsc) {
+      const t = refCtx.currentTime;
+      refGain.gain.setTargetAtTime(0, t, 0.02);
+      refOsc.stop(t + 0.2);
+      refOsc = null;
+    }
+    refIdx = -1;
+    markPlaying();
+    if (resume && resumeMic) { resumeMic = false; start(); }
+    else if (!timer) msg.textContent = "Tap the mic to listen.";
+  }
+  function playTone(i) {
+    if (timer) { resumeMic = true; stop(); }
+    stopTone(false);
+    refCtx = refCtx || new (window.AudioContext || window.webkitAudioContext)();
+    refCtx.resume();
+    const amps = [0, 1, 0.5, 0.3, 0.18, 0.1, 0.06];
+    const wave = refCtx.createPeriodicWave(new Float32Array(amps.length), new Float32Array(amps));
+    refOsc = refCtx.createOscillator();
+    refOsc.setPeriodicWave(wave);
+    refOsc.frequency.value = hz(tuning[i]);
+    refGain = refCtx.createGain();
+    refGain.gain.value = 0;
+    refGain.gain.setTargetAtTime(0.25, refCtx.currentTime, 0.02);
+    refOsc.connect(refGain).connect(refCtx.destination);
+    refOsc.start();
+    refIdx = i;
+    markPlaying();
+    playingMsg();
+  }
+
+  // Tap = play / stop. Hold (about half a second) = retune that string.
+  let holdTimer = 0, held = false;
+  stringsEl.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    held = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { held = true; openEdit(+b.dataset.i); }, 450);
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"])
+    stringsEl.addEventListener(ev, () => clearTimeout(holdTimer));
+  stringsEl.addEventListener("contextmenu", (e) => e.preventDefault());   // no long-press menu on phones
+  stringsEl.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (held) { held = false; return; }                                // that was a hold
+    const i = +b.dataset.i;
+    refIdx === i ? stopTone() : playTone(i);
+  });
+
+  const ORDINAL = ["6th", "5th", "4th", "3rd", "2nd", "1st"];
+  function openEdit(i) { editIdx = i; editEl.hidden = false; showEdit(); }
+  function closeEdit() { editIdx = -1; editEl.hidden = true; markPlaying(); }
+  function showEdit() {
+    $("tnEditLabel").textContent = ORDINAL[editIdx] + " string";
+    $("tnEditNote").textContent = fullName(tuning[editIdx]);
+    $("tnReset").disabled = tuning[editIdx] === STANDARD[editIdx];
+    markPlaying();
+  }
+  function retune(m) {
+    tuning[editIdx] = Math.max(24, Math.min(76, m));
+    localStorage.setItem("tunerStrings", JSON.stringify(tuning));
+    drawStrings();
+    showEdit();
+    if (refIdx === editIdx) {                                         // playing: glide to the new note
+      refOsc.frequency.setTargetAtTime(hz(tuning[editIdx]), refCtx.currentTime, 0.01);
+      playingMsg();
+    }
+  }
+  $("tnDown").onclick = () => retune(tuning[editIdx] - 1);
+  $("tnUp").onclick = () => retune(tuning[editIdx] + 1);
+  $("tnReset").onclick = () => retune(STANDARD[editIdx]);
+  $("tnDone").onclick = closeEdit;
+  drawStrings();
 
   // YIN pitch estimate for the latest audio, or 0 if there's no clear note.
   function detect(x, sr) {
@@ -1093,7 +1203,7 @@ let setTunerShown;
     centsEl.textContent = (c > 0 ? "+" : c < 0 ? "−" : "±") + Math.abs(c) + "¢";
     hzEl.textContent = hz.toFixed(1) + " Hz";
     needle.style.left = (50 + Math.max(-50, Math.min(50, shownCents))) + "%";
-    stringsEl.querySelectorAll("span").forEach(s => {
+    stringsEl.querySelectorAll("button").forEach(s => {
       const hit = +s.dataset.midi === midi;
       s.classList.toggle("hit", hit); s.classList.toggle("good", hit && good);
     });
@@ -1101,6 +1211,7 @@ let setTunerShown;
 
   async function start() {
     if (timer) return;
+    if (refOsc) { resumeMic = false; stopTone(false); }
     if (!navigator.mediaDevices?.getUserMedia) {
       return idle("The tuner needs a secure (https) address to use the microphone.");
     }
@@ -1143,12 +1254,17 @@ let setTunerShown;
   new MutationObserver(() => { if ($("btnMetro").classList.contains("on") && timer) stop(); })
     .observe($("btnMetro"), { attributes: true, attributeFilter: ["class"] });
   // Let go of the microphone when the page is hidden (phone locked, other app).
-  document.addEventListener("visibilitychange", () => { if (document.hidden && timer) stop(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    resumeMic = false; stopTone(false);
+    if (timer) stop();
+  });
 
   setTunerShown = (on) => {
     app.classList.toggle("show-tuner", on);
     $("showTuner").checked = on;
-    if (on) start(); else if (timer || stream) stop();
+    if (on) start();
+    else { resumeMic = false; stopTone(false); if (timer || stream) stop(); }
   };
   $("showTuner").addEventListener("change", (e) => setTunerShown(e.target.checked));
   idle("Tap the mic to listen.");
