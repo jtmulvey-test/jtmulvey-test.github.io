@@ -161,7 +161,10 @@
   .tn-strings button.play { background: var(--accent-tone); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
   .tn-strings button.edit { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
   /* Hold a string to retune it: − / + a semitone, Reset to standard, Done. */
-  .tn-edit { display: flex; align-items: center; gap: 5px; }
+  .tn-edit { display: flex; flex-direction: column; gap: 6px; }
+  .tn-edit-row { display: flex; align-items: center; gap: 5px; }
+  .tn-edit select { flex: 1 1 0; width: 0; min-width: 0; height: 34px; padding: 0 8px; border-radius: 10px; border: 0; background: var(--bg);
+    color: var(--text); font: inherit; font-size: 13px; color-scheme: dark; outline: none; cursor: pointer; }
   .tn-edit[hidden] { display: none; }
   .tn-edit-label { font-size: 12px; margin-right: auto; white-space: nowrap; }
   .tn-edit-note { min-width: 30px; text-align: center; font-size: 16px; font-weight: 700; color: var(--text); }
@@ -325,6 +328,7 @@
     .chip { height: 44px; font-size: 14px; }
     .chip.ic { width: 42px; }
     .chip.ic .ico { width: 22px; height: 22px; }
+    .tn-edit select { height: 40px; font-size: 16px; }   /* 16px: iPhones don't zoom in on it */
     .chip:not(.ic) { min-width: 0; padding: 0 6px; }
     .item { min-height: 43px; font-size: 16px; }
     .item .star { width: 40px; height: 40px; font-size: 22px; opacity: .45; }
@@ -399,12 +403,24 @@
       <div class="tn-scale" aria-hidden="true"><span>♭ flat</span><span>sharp ♯</span></div>
       <div class="tn-strings" id="tnStrings"></div>
       <div class="tn-edit" id="tnEdit" hidden>
-        <span class="tn-edit-label" id="tnEditLabel"></span>
-        <button id="tnDown" title="A semitone lower" aria-label="A semitone lower">−</button>
-        <span class="tn-edit-note" id="tnEditNote"></span>
-        <button id="tnUp" title="A semitone higher" aria-label="A semitone higher">+</button>
-        <button id="tnReset" class="tn-text" title="Back to standard tuning for this string">Reset</button>
-        <button id="tnDone" class="tn-text" title="Close">Done</button>
+        <div class="tn-edit-row">
+          <select id="tnPreset" title="Tuning">
+            <option value="standard">Standard (E A D G B E)</option>
+            <option value="dropd">Drop D (D A D G B E)</option>
+            <option value="dadgad">DADGAD (D A D G A D)</option>
+            <option value="openg">Open G (D G D G B D)</option>
+            <option value="halfdown">Half step down (D♯ G♯ C♯ F♯ A♯ D♯)</option>
+            <option value="custom" disabled>Custom</option>
+          </select>
+          <button id="tnDone" class="tn-text" title="Close">Done</button>
+        </div>
+        <div class="tn-edit-row">
+          <span class="tn-edit-label" id="tnEditLabel"></span>
+          <button id="tnDown" title="A semitone lower" aria-label="A semitone lower">−</button>
+          <span class="tn-edit-note" id="tnEditNote"></span>
+          <button id="tnUp" title="A semitone higher" aria-label="A semitone higher">+</button>
+          <button id="tnReset" class="tn-text" title="Back to standard tuning for this string">Reset</button>
+        </div>
       </div>
       <div class="tn-msg" id="tnMsg"></div>
     </div>
@@ -1030,6 +1046,13 @@ setMetroShown(localStorage.getItem("showMetronome") === "1");
 // Standard tuning, low string first (MIDI note numbers). Holding a string lets you retune it;
 // the tuning is remembered in this browser.
 const STANDARD = [40, 45, 50, 55, 59, 64];
+const PRESETS = {
+  standard: STANDARD,
+  dropd:    [38, 45, 50, 55, 59, 64],
+  dadgad:   [38, 45, 50, 55, 57, 62],
+  openg:    [38, 43, 50, 55, 59, 62],
+  halfdown: [39, 44, 49, 54, 58, 63],
+};
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 let setTunerShown;
 {
@@ -1132,18 +1155,25 @@ let setTunerShown;
     $("tnEditLabel").textContent = ORDINAL[editIdx] + " string";
     $("tnEditNote").textContent = fullName(tuning[editIdx]);
     $("tnReset").disabled = tuning[editIdx] === STANDARD[editIdx];
+    $("tnPreset").value = Object.keys(PRESETS).find(k => PRESETS[k].every((m, i) => m === tuning[i])) || "custom";
     markPlaying();
   }
-  function retune(m) {
-    tuning[editIdx] = Math.max(24, Math.min(76, m));
+  function setTuning(next) {
+    tuning = next;
     localStorage.setItem("tunerStrings", JSON.stringify(tuning));
     drawStrings();
     showEdit();
-    if (refIdx === editIdx) {                                         // playing: glide to the new note
-      refOsc.frequency.setTargetAtTime(hz(tuning[editIdx]), refCtx.currentTime, 0.01);
+    if (refIdx >= 0) {                                                // playing: glide to its new note
+      refOsc.frequency.setTargetAtTime(hz(tuning[refIdx]), refCtx.currentTime, 0.01);
       playingMsg();
     }
   }
+  function retune(m) {
+    const next = [...tuning];
+    next[editIdx] = Math.max(24, Math.min(76, m));
+    setTuning(next);
+  }
+  $("tnPreset").addEventListener("change", (e) => { if (PRESETS[e.target.value]) setTuning([...PRESETS[e.target.value]]); });
   $("tnDown").onclick = () => retune(tuning[editIdx] - 1);
   $("tnUp").onclick = () => retune(tuning[editIdx] + 1);
   $("tnReset").onclick = () => retune(STANDARD[editIdx]);
