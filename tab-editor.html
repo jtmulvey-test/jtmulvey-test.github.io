@@ -2514,16 +2514,16 @@ function pbDraw() {
   pbReady = true;
 }
 
-// Collapsible cards: click a card's title. Remembered in this browser.
-for (const [head, card, key] of [["plHead", "player", "tabEditor.playerOpen"], ["metroHead", null, "tabEditor.metroOpen"]]) {
+// Collapsible cards: click a card's title. Each time the editor opens, the player starts
+// expanded and the metronome collapsed.
+for (const [head, card, open] of [["plHead", "player", true], ["metroHead", null, false]]) {
   const h = $(head), c = card ? $(card) : h.closest(".metro");
-  const set = (open) => {
-    c.classList.toggle("collapsed", !open);
-    h.setAttribute("aria-expanded", open);
-    localStorage.setItem(key, open ? "1" : "0");
-    if (open) pbDrawMarks?.();
+  const set = (on) => {
+    c.classList.toggle("collapsed", !on);
+    h.setAttribute("aria-expanded", on);
+    if (on) pbDrawMarks?.();
   };
-  set(localStorage.getItem(key) !== "0");
+  set(open);
   h.onclick = () => set(c.classList.contains("collapsed"));
 }
 
