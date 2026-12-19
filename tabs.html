@@ -342,8 +342,12 @@
     .fab { display: grid; place-items: center; position: fixed; z-index: 3; width: 44px; height: 44px;
       top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left));
       padding: 0; border: 0; border-radius: 50%; font-size: 20px; color: var(--text); cursor: pointer;
-      background: rgba(29, 32, 36, .82); box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
-      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+      /* Frosted glass: a light smoky tint over a strong blur, a thin bright rim and a soft top highlight. */
+      background: linear-gradient(160deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .04)), rgba(34, 38, 44, .5);
+      border: 1px solid rgba(255, 255, 255, .35);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .28), inset 0 1px 1px rgba(255, 255, 255, .35);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+      -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
     .bar { height: 48px; padding: 0 4px; }
     .bar .zoom, #btnZoomIn, #btnZoomOut, #btnFit, #btnTwo, #btnFull { display: none; }
     .bar button { height: 44px; min-width: 44px; }
