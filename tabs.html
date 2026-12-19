@@ -772,6 +772,36 @@ viewer.addEventListener("wheel", (e) => {
   viewer.addEventListener("touchcancel", end);
 }
 
+// Pull-down at the top (phones): drag the tab down past its top edge into blank space, e.g.
+// to read a title the floating ☰ covers. It stretches less the further it goes and springs
+// back to the top when the finger lifts.
+{
+  let anchor = null, pull = 0;
+  const set = (px, animate) => {
+    pagesEl.style.transition = animate ? "transform .3s cubic-bezier(.2, .8, .2, 1)" : "none";
+    pagesEl.style.transform = px ? `translateY(${px}px)` : "";
+  };
+  viewer.addEventListener("touchstart", (e) => {
+    anchor = null; pull = 0;
+    if (e.touches.length !== 1 || !isNarrow() || !current) return;
+    if (viewer.scrollTop <= 0) anchor = e.touches[0].clientY;
+  }, { passive: true });
+  viewer.addEventListener("touchmove", (e) => {
+    if (e.touches.length !== 1 || !isNarrow() || !current) { if (pull) { pull = 0; set(0, true); } return; }
+    const y = e.touches[0].clientY;
+    if (anchor === null) { if (viewer.scrollTop <= 0) anchor = y; return; }   // reached the top mid-swipe
+    const dy = y - anchor;
+    if (dy <= 0) { if (pull) { pull = 0; set(0, false); } return; }        // scrolling down again
+    if (!e.cancelable) return;                                             // the browser is already scrolling
+    e.preventDefault();
+    pull = 140 * (1 - Math.exp(-dy / 300));                                 // rubber band, at most 140px
+    set(pull, false);
+  }, { passive: false });
+  const release = () => { anchor = null; if (pull) { pull = 0; set(0, true); } };
+  viewer.addEventListener("touchend", release);
+  viewer.addEventListener("touchcancel", release);
+}
+
 function step(dir) {
   const order = visible.length ? visible : tabs;
   if (!order.length) return;
