@@ -2319,23 +2319,33 @@ function pbDrawMarks() {
 function pbHidePlayhead() { $("playhead").style.display = "none"; }
 
 // The playhead: a highlighted column over the staff being played.
-function pbShowAt(song, s) {
+// The playhead: a highlighted column over the staff being played. It glides: between two
+// columns it sits in proportion to the exact position s, so it moves smoothly, not in steps.
+// vmap: expanded-view column maps (cached per playback); scroll: keep the staff in view.
+function pbShowAt(song, s, vmap = undefined, scroll = true) {
   const steps = song.steps;
   let lo = 0, hi = steps.length - 1, k = -1;
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (steps[mid].at <= s + 1e-9) { k = mid; lo = mid + 1; } else hi = mid - 1; }
   if (k < 0) return -1;
-  const st = steps[k];
+  if (vmap === undefined) vmap = expanded ? expandLines(viewToStore(editor.value).split("\n")) : null;
+  const vcol = (st) => vmap ? vmap[st.line].map?.[st.col] ?? st.col : st.col;
+  const st = steps[k], next = steps[k + 1], prev = steps[k - 1];
+  // Where it's heading: the next column on this staff, or (at a staff's end) one column on.
+  let from = vcol(st), to, span;
+  if (next && next.line === st.line && next.at > st.at) { to = vcol(next); span = next.at - st.at; }
+  else { to = from + 1; span = prev && prev.line === st.line && st.at > prev.at ? st.at - prev.at : 1; }
+  const frac = Math.min(1, Math.max(0, (s - st.at) / span));
+  const col = from + (to - from) * frac;
   const meas = song.measures.find(m => m.line === st.line);
-  let col = st.col;
-  if (expanded) col = expandLines(viewToStore(editor.value).split("\n"))[st.line].map?.[st.col] ?? col;
   const { lineH, charW, padL, padT } = pbMetrics();
   const n = meas ? meas.n : STRINGS;
-  // Keep the staff in view.
   const yIn = padT + st.line * lineH, xIn = padL + col * charW;
-  if (yIn < editor.scrollTop || yIn + n * lineH > editor.scrollTop + editor.clientHeight)
-    editor.scrollTop = Math.max(0, yIn - editor.clientHeight / 3);
-  if (xIn < editor.scrollLeft + padL || xIn + charW > editor.scrollLeft + editor.clientWidth - padL)
-    editor.scrollLeft = Math.max(0, xIn - editor.clientWidth / 3);
+  if (scroll) {
+    if (yIn < editor.scrollTop || yIn + n * lineH > editor.scrollTop + editor.clientHeight)
+      editor.scrollTop = Math.max(0, yIn - editor.clientHeight / 3);
+    if (xIn < editor.scrollLeft + padL || xIn + charW > editor.scrollLeft + editor.clientWidth - padL)
+      editor.scrollLeft = Math.max(0, xIn - editor.clientWidth / 3);
+  }
   const ph = $("playhead");
   ph.style.display = "block";
   ph.style.left = editor.offsetLeft + xIn - editor.scrollLeft + "px";
@@ -2353,15 +2363,17 @@ function pbDraw() {
   if (!r.t0) return;
   const s = pbSongPos(r, pbCtx.currentTime);
   if (s === null) return;   // counting in
+  if (r.vmap === undefined) r.vmap = expanded ? expandLines(viewToStore(editor.value).split("\n")) : null;
+  // Every frame; scrolling to keep it in view is checked only when it reaches a new column.
   const steps = r.song.steps;
   let k = -1;
   for (let lo = 0, hi = steps.length - 1; lo <= hi; ) {
     const mid = (lo + hi) >> 1;
     if (steps[mid].at <= s + 1e-9) { k = mid; lo = mid + 1; } else hi = mid - 1;
   }
-  if (k === r.step || k < 0) return;
+  if (k < 0) return;
+  pbShowAt(r.song, s, r.vmap, k !== r.step);
   r.step = k;
-  pbShowAt(r.song, s);
   const bar = pbMeasureIndex(r.song, s);
   if (bar !== r.bar) { r.bar = bar; $("plPos").textContent = `Bar ${bar + 1} / ${r.song.measures.length}`; }
 }
