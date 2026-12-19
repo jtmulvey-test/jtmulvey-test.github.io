@@ -14,7 +14,7 @@ served from tabs_base_url.
 Folders listed in extra_folders (e.g. additional_tabs) are marked
 "extra": true in tabs.json; the viewer hides them until "Show all tabs" is on.
 
-Each song folder also gets <song-slug>.pdf, built from its page images (one
+Each song folder also gets "<Title-With-Dashes>.pdf" (e.g. Here-Comes-The-Sun.pdf), built from its page images (one
 image per page, at the original page size), which the viewer's PDF button
 opens for downloading or printing.
 
@@ -110,6 +110,14 @@ def slugify(text):
     text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
 
     return text or "tab"
+
+
+def file_title(title):
+    """The title as a file name: every word capitalized, words joined by dashes,
+    characters Windows can't use dropped (e.g. Here-Comes-The-Sun)."""
+    name = re.sub(r'[\\/:*?"<>|]+', "", title)
+    words = re.split(r"[\s\-\u2013\u2014]+", name)
+    return "-".join(w[:1].upper() + w[1:] for w in words if w).strip(".") or "Tab"
 
 
 def is_up_to_date(page_file, pdf_mtime):
@@ -210,7 +218,12 @@ def main():
                     skipped += 1
 
         # A PDF of the page images for the viewer's download / print button.
-        pdf_copy = song_folder / f"{unique}.pdf"
+        pdf_copy = song_folder / f"{file_title(pretty(pdf.stem))}.pdf"
+        # Remove an older PDF under another name first. Windows ignores case, so
+        # girl.pdf would otherwise pass for Girl.pdf and then be pruned below.
+        for f in song_folder.glob("*.pdf"):
+            if f.name != pdf_copy.name:
+                f.unlink()
         if not is_up_to_date(pdf_copy, pdf_mtime):
             with pymupdf.open() as out:
                 for p, (w, h) in zip(pages, sizes):
