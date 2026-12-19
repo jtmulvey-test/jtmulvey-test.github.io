@@ -242,8 +242,9 @@
   /* Layout (desktop and phones alike): big −5 / +5 buttons either side of the tempo, play on
      the right; Tap and the volume on a second row. */
   .metro { gap: 5px 8px; }
-  .metro .bpm-step { display: block; order: 1; flex: 1 1 0; min-width: 36px; max-width: 64px; height: 37px; padding: 0;
-    border-radius: 14px; font-size: 18px; font-weight: 600; touch-action: manipulation; }
+  /* − / + and Tap: matching 62px pills (− / + may shrink on narrow phones). */
+  .metro .bpm-step { display: block; order: 1; flex: 0 1 62px; min-width: 36px; height: 37px; padding: 0;
+    border-radius: 999px; font-size: 18px; font-weight: 500; touch-action: manipulation; }
   .metro .bpm-step:active { background: #4f565f; }
   .metro #bpm { order: 2; flex: none; width: 58px; height: 37px; padding: 0 4px; text-align: center; font-size: 18px;
     -moz-appearance: textfield; }
@@ -255,7 +256,7 @@
   .metro .bpm-label { display: none; }
   .metro #btnMetro { order: 4; margin-left: auto; width: 37px; height: 37px; }
   .metro .brk { display: block; order: 5; flex-basis: 100%; height: 0; }
-  .metro button.tap { order: 6; margin: 0; height: 37px; padding: 0 18px; }   /* same height as the top row */
+  .metro button.tap { order: 6; margin: 0; min-width: 62px; height: 37px; padding: 0 18px; }   /* same height as the top row */
   .metro .vol { order: 7; flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; }   /* same size as Tap, so the words line up */
   .metro .vol input { width: 0; }   /* let the slider shrink so it stays beside Tap */
   kbd { background: var(--panel-2); border: 1px solid #3a3f45; border-bottom-width: 2px;
