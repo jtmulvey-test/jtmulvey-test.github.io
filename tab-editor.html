@@ -196,16 +196,16 @@
   #plTap.lit { background: var(--accent); color: #1a1a1a; }
   .pl-vol { flex: 1; min-width: 0; font-size: 14px; }   /* same size as Tap, as in the metronome */
   /* Sound and Swing: exactly half the row each (a 50% basis, so the menu's padding doesn't tip it). */
-  .pl-row:has(#playSound) > * { flex: 1 1 50%; width: 0; min-width: 0; }
+  .pl-row:has(#playSound) > * { flex: 1 1 33%; width: 0; min-width: 0; }   /* Guitar | Capo | Swing: thirds */
   /* The browser's own arrow sits jammed against the pill's rounded end; draw one instead, inset
      like the text on the left. */
-  #playSound { height: 32px; padding: 0 34px 0 14px; border: 0; border-radius: 999px; outline: none; cursor: pointer;
+  #playSound, #plCapo { height: 32px; padding: 0 26px 0 12px; border: 0; border-radius: 999px; outline: none; cursor: pointer;
     color: var(--text); font: inherit; font-size: 12.5px; color-scheme: dark;
     -webkit-appearance: none; appearance: none;
-    background: #3a3f46 no-repeat right 14px center / 10px 6px
+    background: #3a3f46 no-repeat right 11px center / 10px 6px
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23e6e6e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); }
-  #playSound:hover { background-color: #454b53; }
-  #playSound option { background: var(--panel); }
+  #playSound:hover, #plCapo:hover { background-color: #454b53; }
+  #playSound option, #plCapo option { background: var(--panel); }
   .pl-slider input { flex: 1; width: auto; min-width: 0; height: 16px; padding: 0; border: 0; margin: 0;
     background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .pl-slider input::-webkit-slider-runnable-track { height: 4px; background: #454b53; border-radius: 2px; }
@@ -411,6 +411,9 @@
           <option value="MusyngKite">Guitar 2</option>
           <option value="FatBoy">Guitar 3</option>
         </select>
+        <select id="plCapo" title="Capo: the tab's frets are counted from the capo, so playback sounds that many semitones higher">
+          <option value="0">No capo</option><option value="1">Capo 1</option><option value="2">Capo 2</option><option value="3">Capo 3</option><option value="4">Capo 4</option><option value="5">Capo 5</option><option value="6">Capo 6</option><option value="7">Capo 7</option>
+        </select>
         <label class="pl-chip" title="Swing: play pairs of eighth notes long-short (a triplet feel)"><input type="checkbox" id="plSwing">Swing</label>
       </div>
     </div>
@@ -459,9 +462,9 @@
       <button class="btn" id="btnStaff" title="Add a 6-string staff below (Alt+N)">+ Staff</button>
       <button class="btn" id="btnExtend" title="Add a 16-dash measure to this staff (Alt+E)">+ Measure</button>
       <span class="sep"></span>
-      <button class="btn" id="btnInsCol" title="Insert a column at the cursor on all strings (Alt+I)">Insert column</button>
-      <button class="btn" id="btnInsSpace" title="Insert a blank column at the cursor on all strings: it takes no time, so it's room for ( ) around a tied note (Alt+S)">Insert space</button>
-      <button class="btn" id="btnDelCol" title="Delete the column at the cursor on all strings (Alt+D)">Delete column</button>
+      <button class="btn" id="btnInsCol" title="Insert a column at the cursor on all strings (Alt+I)">+ Column</button>
+      <button class="btn" id="btnDelCol" title="Delete the column at the cursor on all strings (Alt+D)">− Column</button>
+      <button class="btn" id="btnInsSpace" title="Insert a blank column at the cursor on all strings: it takes no time, so it's room for ( ) around a tied note (Alt+S)">+ Space</button>
       <button class="btn" id="btnBar" title="Put a bar line at the cursor on all strings (Alt+B)">Bar line |</button>
       <span class="sep"></span>
       <button class="btn" id="btnCopyM" title="Copy the measure the cursor is in, all strings (Alt+C)">Copy measure</button>
@@ -792,7 +795,11 @@ function paintStatus() {
 
 // Replace text through the browser's own editing so Ctrl+Z still works.
 function replaceRange(start, end, str, caret = start + str.length) {
-  editor.focus();
+  // Keep the view where it is. Replacing text (above all the setRangeText fallback) can make
+  // the browser jump the scroll, e.g. back to the top; if the caret ends up on screen at the
+  // old scroll position, put the scroll back.
+  const top = editor.scrollTop, left = editor.scrollLeft;
+  editor.focus({ preventScroll: true });
   editor.setSelectionRange(start, end);
   let ok = false;
   try { ok = document.execCommand("insertText", false, str); } catch { ok = false; }
@@ -801,6 +808,9 @@ function replaceRange(start, end, str, caret = start + str.length) {
     onEdit();
   }
   editor.setSelectionRange(caret, caret);
+  const { lineH, padT } = pbMetrics();
+  const y = padT + (editor.value.slice(0, caret).split("\n").length - 1) * lineH;
+  if (y >= top && y + lineH <= top + editor.clientHeight) { editor.scrollTop = top; editor.scrollLeft = left; }
 }
 
 function lineBounds(text, pos) {
@@ -1813,6 +1823,7 @@ const PB_STD = [40, 45, 50, 55, 59, 64];   // E A D G B e, lowest first
 const PB_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const PB_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 const PB_LOOKAHEAD = 0.15;   // seconds of notes scheduled ahead
+const PB_HOLD = 2.8;         // sixteenths the closing downbeat rings (and the playhead waits) before stopping
 let pb = null;               // the playback in progress
 let pbCtx = null, pbOut = null;
 const pbBuffers = new Map(); // "font:midi" -> Promise<AudioBuffer>
@@ -2075,8 +2086,15 @@ async function playTab(from = null, countIn = true) {
   pbPaused = null;
 
   // One lap's events: notes (and clicks) in [A, B). Looping or playing bars, notes stop at B.
+  const capo = +$("plCapo").value || 0;   // frets count from the capo: everything sounds `capo` semitones up
   const list = song.events.filter(e => e.at >= A - 1e-9 && e.at < B - 1e-9)
-    .map(e => ({ ...e, end: loop || bars ? Math.min(e.end, B) : e.end }));
+    .map(e => ({ ...e, midi: e.midi + capo, end: loop || bars ? Math.min(e.end, B) : e.end }));
+  // Ending before the tab does (Select bars, no loop): finish on the next bar's downbeat, so a
+  // run ending on bar 8 still lands on the first beat of bar 9. It rings for one beat while the
+  // playhead waits on it, then the player stops. PB_HOLD: how long, in sixteenths (0.7 of a beat).
+  const tail = !loop && B < song.total - 1e-9 ? B : null;
+  if (tail !== null)
+    for (const e of song.events) if (Math.abs(e.at - B) < 1e-9) list.push({ ...e, midi: e.midi + capo, end: Math.min(e.end, B + PB_HOLD) });
   if (pbOpt("plClick")) {
     for (const m of song.measures) {
       const len = (song.measures[song.measures.indexOf(m) + 1]?.at ?? song.total) - m.at;
@@ -2088,7 +2106,7 @@ async function playTab(from = null, countIn = true) {
   const pre = [];
   if (countIn && pbOpt("plCount")) for (let k = 0; k < 4; k++) pre.push({ at: start - 16 + 4 * k, click: true, accent: k === 0 });
 
-  const run = pb = { song, list, pre, loop, A, B, swing: pbOpt("plSwing"), L: B - A, lap: 0, start, font: pbFont(),
+  const run = pb = { song, list, pre, loop, A, B, tail, swing: pbOpt("plSwing"), L: B - A, lap: 0, start, font: pbFont(),
     snapshot: editor.value, sources: [], step: -1, bar: -1 };
   run.i = list.findIndex(e => e.at >= start - 1e-9);
   if (run.i < 0) run.i = list.length;
@@ -2098,6 +2116,7 @@ async function playTab(from = null, countIn = true) {
   if (pb !== run) return;   // stopped while loading
   run.buf = new Map(midis.map((m, k) => [m, buffers[k]]));
   run.end = Math.max(start, ...list.filter(e => !e.click).map(e => e.end));
+  if (tail !== null) run.end = Math.max(run.end, tail + PB_HOLD);   // hold on the downbeat
   run.tempo = pbTempo();
   run.s0 = pre.length ? start - 16 : start;
   run.t0 = pbCtx.currentTime + 0.08;
@@ -2174,7 +2193,7 @@ function pbTick() {
     src.stop(end + 0.4);
     r.sources.push({ src, g, stopAt: end + 0.4 });
   }
-  if (!r.loop && pbTime(r, r.end) + 0.3 < now) stopTab();
+  if (!r.loop && pbTime(r, r.end) + (r.tail !== null ? 0.21 : 0.3) < now) stopTab();
 }
 
 function pbSilence(r) {
@@ -2380,8 +2399,9 @@ function pbDraw() {
   if (editor.value !== r.snapshot) return stopTab();   // the tab changed (typing, another tab opened)
   r.raf = requestAnimationFrame(pbDraw);
   if (!r.t0) return;
-  const s = pbSongPos(r, pbCtx.currentTime);
+  let s = pbSongPos(r, pbCtx.currentTime);
   if (s === null) return;   // counting in
+  if (r.tail !== null && s > r.tail) s = r.tail;   // the playhead stops on the closing downbeat
   if (r.vmap === undefined) r.vmap = expanded ? expandLines(viewToStore(editor.value).split("\n")) : null;
   // Every frame; scrolling to keep it in view is checked only when it reaches a new column.
   const steps = r.song.steps;
@@ -2401,6 +2421,9 @@ function pbDraw() {
   const sel = $("playSound"), vol = $("plVol");
   sel.value = pbFont();
   sel.addEventListener("change", () => { localStorage.setItem(KEYS.sound, sel.value); pbRestart(); });
+  const capoSel = $("plCapo"), savedCapo = localStorage.getItem("tabEditor.playCapo");
+  capoSel.value = /^[0-7]$/.test(savedCapo) ? savedCapo : "0";
+  capoSel.addEventListener("change", () => { localStorage.setItem("tabEditor.playCapo", capoSel.value); pbRestart(); });
   for (const [id, key] of [["plLoop", PB_PREF.loop], ["plCount", PB_PREF.count], ["plClick", PB_PREF.click], ["plSwing", PB_PREF.swing]]) {
     const box = $(id);
     box.checked = localStorage.getItem(key) === "1";
@@ -2512,8 +2535,18 @@ function pbDraw() {
   for (const r of document.querySelectorAll('input[name="plMode"]')) {
     r.addEventListener("change", () => {
       localStorage.setItem(PB_PREF.mode, r.value);
-      if (r.value === "bars") pbLoopFromCursor(); else pbDrawMarks();
-      pbRestart();
+      if (r.value === "bars") { pbLoopFromCursor(); pbRestart(); return; }
+      // Back to Whole tab: start again from the top. The cursor goes to the first staff (where
+      // Play starts from), any pause point is dropped, and a playback in progress restarts there.
+      pbDrawMarks();
+      pbPaused = null;
+      const m = /^[A-Ga-g][#b]? *\|/m.exec(editor.value);
+      const pos = m ? m.index + m[0].length : 0;
+      editor.setSelectionRange(pos, pos);
+      editor.scrollTop = 0;
+      editor.scrollLeft = 0;
+      if (pb) { pbSilence(pb); pb = null; playTab(0, false); }
+      else { pbHidePlayhead(); pbLabel(); }
     });
   }
   $("plHere").onclick = () => { pbLoopFromCursor(); pbRestart(); };
