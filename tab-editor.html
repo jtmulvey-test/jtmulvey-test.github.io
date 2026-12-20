@@ -654,6 +654,17 @@ const displayTitle = (d) => d.title.trim() || "Untitled";
 const localOf = (d) => d.cloudOf ? docs.find(x => x.id === d.cloudOf) || null : null;
 const cloudCopiesOf = (d) => docs.filter(x => x.cloudOf === d.id);
 
+// Drop cloud versions that now match their local version (nothing left to choose between).
+// Returns how many went.
+function pruneCloudCopies() {
+  const gone = docs.filter(d => { const l = localOf(d); return l && l.text === d.text; });
+  if (!gone.length) return 0;
+  docs = docs.filter(d => !gone.includes(d));
+  if (gone.includes(current)) current = localOf(current);
+  saveDocs();
+  return gone.length;
+}
+
 // Backup file name for each doc: its title, made safe and unique across all tabs.
 function backupNames() {
   const names = new Map(), used = new Set();
@@ -1402,7 +1413,7 @@ async function restore() {
   setStatus("Reading your backup…");
   try {
     const g = await gist("GET");
-    let added = 0, copies = 0;
+    let added = 0, copies = 0, updated = 0;
     for (const [name, f] of Object.entries(g.files || {})) {
       if (!name.toLowerCase().endsWith(".txt") || name.toLowerCase() === "readme.txt") continue;
       let content = f.content;
@@ -1410,9 +1421,21 @@ async function restore() {
       const title = name.slice(0, -4);
       const local = docs.find(d => d.backupName === name);
       if (local && local.text === content) continue;
+      // Which side changed since this browser last backed the tab up?
+      const base = local ? local.backedUpText : null;
+      if (local && base != null && content === base) continue;   // only the local tab changed: it backs up as usual
+      if (local && base != null && local.text === base) {
+        // Only the cloud changed: this browser has no edits of its own, so take the cloud text.
+        local.text = content;
+        local.backedUpText = content;
+        local.updated = Date.now();
+        if (local === current) { editor.value = storeToView(content); updateStatus(); }
+        updated++;
+        continue;
+      }
       if (local) {
-        // Keep both: the local tab has changes the backup doesn't. The cloud version is listed
-        // under the tab's title next to the local one (or updated, if it's already there).
+        // Both changed: keep both. The cloud version is listed under the tab's title next to
+        // the local one (or updated, if it's already there).
         const kept = cloudCopiesOf(local)[0];
         if (kept) { if (kept.text === content) continue; kept.text = content; kept.updated = Date.now(); }
         else newDoc(displayTitle(local), content).cloudOf = local.id;
@@ -1424,11 +1447,17 @@ async function restore() {
         added++;
       }
     }
+    const wasCurrent = current;
+    const cleared = pruneCloudCopies();
     saveDocs();
-    renderList();
-    if (!added && !copies) setStatus("Nothing new in your backup: this browser already has it all.", "ok");
-    else setStatus(`Restored ${added} tab${added === 1 ? "" : "s"}` +
-      (copies ? `, plus ${copies} cloud version${copies === 1 ? "" : "s"} of tabs that differ here` : "") + " ✓", "ok");
+    if (current !== wasCurrent) openDoc(current); else renderList();
+    const parts = [];
+    if (added) parts.push(`restored ${added} tab${added === 1 ? "" : "s"}`);
+    if (updated) parts.push(`updated ${updated} from the cloud`);
+    if (copies) parts.push(`${copies} tab${copies === 1 ? "" : "s"} changed both here and in the cloud: both versions kept`);
+    if (cleared) parts.push(`removed ${cleared} cloud version${cleared === 1 ? "" : "s"} that matched`);
+    if (!parts.length) setStatus("Nothing new in your backup: this browser already has it all.", "ok");
+    else setStatus(parts.join(", ").replace(/^./, c => c.toUpperCase()) + " ✓", "ok");
   } catch (err) {
     setStatus(err.message, "err");
   } finally {
@@ -2604,6 +2633,8 @@ for (const [head, card, open] of [["plHead", "player", true], ["metroHead", null
   }
   if (changed) saveDocs();
 }
+
+pruneCloudCopies();
 
 if (isNarrow()) app.classList.add("hide-sidebar");
 const startId = localStorage.getItem(KEYS.current);
