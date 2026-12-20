@@ -517,7 +517,7 @@
   </form>
 </dialog>
 
-<!-- Example tab added to every browser once (see "Example tab" in the script). -->
+<!-- Example tabs, each added to every browser once (see "Example tabs" in the script). -->
 <script type="text/plain" id="exampleTab">
 Intro:
   G                G
@@ -560,6 +560,74 @@ D |----2-------2---|----2-------2---|----2-------2---|0---4---0---4---|
 A |0-------0-------|0-------0-------|3-------3-------|----------------|
 E |----------------|----------------|----------------|----------------|
 </script>
+<script type="text/plain" id="exampleSleeping">
+100 BPM, Swing Time 
+
+Verse:
+ Em               Am               G        C       G        B7           
+e|0-0-0-0-0-0-0-0-|0---0-----------|--3-------------|--------2---2---|
+B|0-----0-------0-|1---1-----------|3-----1-------1-|0---3-----------|
+G|----------------|----2-----------|------0---------|--0---0---2---2-|
+D|----2-------2---|----2-------2---|----0-------2---|----0-------1---|
+A|----------------|0-------0-------|--------3-------|--------2-------|
+E|0-------0-------|----------------|3---------------|3---------------|
+
+ Em               Am               G        C       G        C           
+e|0-0-0-0---0-0-0-|0---0-----------|--3-------------|------3---------|
+B|0-----0-------0-|1---1-----------|3-----1-------1-|0-3-------------|
+G|----------------|----2-----------|------0---------|--0-----------0-|
+D|----2-------2---|----2-------2---|----0-------2---|----0-------2---|
+A|----------------|0-------0-------|--------3-------|--------3-------|
+E|0-------0-------|----------------|3---------------|3---------------|
+
+Pre Bridge:
+e|----------------|
+B|1-0-------------|
+G|------2---4-2p0-|
+D|----0---0-------|
+A|3-2---0-----0---|
+E|----------------|
+
+Chorus:
+e|----------------|----------------|----------------|----------------|
+B|3-1---0---1---3-|--1---0---1---3-|------0-0-1---3-|------1-0-------|
+G|--0-------0-----|--2-------2-----|--------4-----4-|------2--------0|
+D|--------0-------|----2-------2---|----4-----------|----2-------2---|
+A|----2-------2---|0-------0-------|2---------------|0---------------|
+E|3---------------|----------------|----------------|----------------|
+
+Pre Bridge:
+e|----------------|----------------|------0---------|----------------|
+B|0-----0---------|----------------|------0---------|----------------|
+G|----x-0-------0-|----------------|------0---------|----------------|
+D|------2-----2---|----------------|------2---------|----------2-----|
+A|3---------3-----|------2-------2-|------2---------|------2---------|
+E|----------------|--0-3-----3-----|0-----0---------|--0-3-----------|
+
+Bridge:
+e|1-0---------0-0-|--0-0-3---3/5---|0---(03)--------|1-0-------------|
+B|3---3-1---3-----|--3---3---3/5---|1----13---3---3-|----3-1-/-3-----|
+G|2---------0-----|--1---0---------|2---2-------0---|----------------|
+D|0---------------|------0---------|--2-------------|----------------|
+A|--------2-------|----------------|0---------------|------3---------|
+E|----------------|0---------------|----------------|1---------------|
+
+Verse:
+e|0-0-0-0---0-0-0-|0---0-----------|--3-------------|--------2---2---|
+B|0-----0-------0-|1---1-----------|3-----1-------1-|0---3-----------|
+G|----------------|----------------|------0---------|--0---0---2---2-|
+D|----2-------2---|----2-------2---|----0-------2---|----0-------1---|
+A|----------------|0-------0-------|--------3-------|--------2-------|
+E|0-------0-------|----------------|3---------------|3---------------|
+
+Outro:                                              poco a poco 
+e|----------------|----------------|------0---------|----------------|----|
+B|0-----0---------|----------------|------0---------|----------------|----|
+G|----x-0-------0-|----------------|------0---------|----------------|----|
+D|------2-----2---|----------------|------2---------|----------------|-2--|
+A|3---------3-----|------2-------2-|------2---------|----------2-----|----|
+E|----------------|--0-3-----3-----|0-----0---------|-0---3----------|----|
+</script>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -575,7 +643,8 @@ const KEYS = {
   zoom: "tabEditor.zoom",
   gistId: "tabEditor.gistId",
   token: "tabEditor.token",
-  example: "tabEditor.exampleAdded",
+  example: "tabEditor.exampleAdded",     // the first example was added (before there were more)
+  examples: "tabEditor.examplesAdded",   // keys of the examples added to this browser
   sound: "tabEditor.playSound",
 };
 
@@ -654,6 +723,15 @@ const displayTitle = (d) => d.title.trim() || "Untitled";
 const localOf = (d) => d.cloudOf ? docs.find(x => x.id === d.cloudOf) || null : null;
 const cloudCopiesOf = (d) => docs.filter(x => x.cloudOf === d.id);
 
+// Example tabs (doc.example = the key; true on docs from before there were two = "friends").
+const EXAMPLES = [
+  { key: "friends", el: "exampleTab", title: "Example - The White Stripes – We Are Going To Be Friends",
+    oldTitles: ["The White Stripes – We Are Going To Be Friends - example"] },
+  { key: "sleeping", el: "exampleSleeping", title: "Example - The Beatles – I'm Only Sleeping", oldTitles: [] },
+];
+const exampleKey = (d) => d.example === true ? "friends" : d.example || null;
+const exampleTextOf = (key) => $(EXAMPLES.find(e => e.key === key).el).textContent.replace(/^\n/, "").replace(/\n*$/, "\n");
+
 // Drop cloud versions that now match their local version (nothing left to choose between).
 // Returns how many went.
 function pruneCloudCopies() {
@@ -707,16 +785,23 @@ function renderList() {
   };
   const sorted = [...docs].sort((a, b) => b.updated - a.updated);
   const cloud = sorted.filter(d => localOf(d));
+  const examples = docs.filter(d => d.example && !localOf(d))
+    .sort((a, b) => EXAMPLES.findIndex(e => e.key === exampleKey(a)) - EXAMPLES.findIndex(e => e.key === exampleKey(b)));
   const heading = (text) => {
     const h = document.createElement("h3");
     h.textContent = text;
     list.appendChild(h);
   };
   if (cloud.length) heading("Local version");
-  for (const d of sorted) if (!localOf(d)) list.appendChild(item(d, displayTitle(d)));
-  if (!cloud.length) return;
-  heading("Cloud version");
-  for (const d of cloud) list.appendChild(item(d, displayTitle(d)));
+  for (const d of sorted) if (!localOf(d) && !d.example) list.appendChild(item(d, displayTitle(d)));
+  if (cloud.length) {
+    heading("Cloud version");
+    for (const d of cloud) list.appendChild(item(d, displayTitle(d)));
+  }
+  if (examples.length) {
+    heading("Examples");
+    for (const d of examples) list.appendChild(item(d, displayTitle(d)));
+  }
 }
 
 function openDoc(d) {
@@ -1369,10 +1454,9 @@ async function backup() {
   flushEdit();
   if (!hasSettings()) { openSettings("Add your Gist ID and token to turn on backups."); return; }
   if (busy) return;
-  // The example tab is left out of backups; say so if it has been edited.
-  const exampleText = $("exampleTab").textContent.replace(/^\n/, "") + "\n";
-  if (docs.some(d => d.example && d.text !== exampleText)) {
-    alert("The example tab doesn't back up to your Gist, so your edits to it stay only in this browser.\n\n" +
+  // Example tabs are left out of backups; say so if one has been edited.
+  if (docs.some(d => d.example && d.text !== exampleTextOf(exampleKey(d)))) {
+    alert("Example tabs don't back up to your Gist, so your edits to them stay only in this browser.\n\n" +
       "To keep them, copy them into a new tab (+ New tab). Your other tabs will still be backed up.");
   }
   const names = backupNames();
@@ -2599,24 +2683,31 @@ for (const [head, card, open] of [["plHead", "player", true], ["metroHead", null
 // Start
 // ==========================
 
-// Example tab: every browser gets Justin's arrangement once, so a first visit opens on a real
-// tab instead of a blank staff. It's an ordinary document after that (edit or delete it freely).
-// Someone who already has tabs gets it at the bottom of their list.
-// It's marked example: true, which keeps it out of Gist backups.
+// Example tabs: every browser gets each of Justin's arrangements once, so a first visit opens on
+// a real tab instead of a blank staff. They're ordinary documents after that (edit or delete them
+// freely), listed under "Examples" at the bottom of the sidebar.
+// Each is marked example: <key>, which keeps it out of Gist backups.
 {
-  const EXAMPLE_TITLE = "The White Stripes – We Are Going To Be Friends - example";
-  const exampleText = $("exampleTab").textContent.replace(/^\n/, "") + "\n";
-  if (!localStorage.getItem(KEYS.example)) {
-    const firstVisit = docs.length === 0;
-    newDoc(EXAMPLE_TITLE, exampleText).example = true;
-    if (!firstVisit) docs.push(docs.shift());
-    saveDocs();
-    localStorage.setItem(KEYS.example, "1");
-  } else {
-    // Browsers that got the first version (no mark, old title) and haven't changed it.
-    const old = docs.find(d => !d.example && d.title === "The White Stripes – We Are Going To Be Friends" && d.text === exampleText);
-    if (old) { old.example = true; old.title = EXAMPLE_TITLE; saveDocs(); }
+  let added;
+  try { added = JSON.parse(localStorage.getItem(KEYS.examples) || "null"); } catch { added = null; }
+  if (!Array.isArray(added)) added = localStorage.getItem(KEYS.example) ? ["friends"] : [];
+  // Browsers that got the very first version (no mark, old title) and haven't changed it.
+  const friendsText = exampleTextOf("friends");
+  const old = docs.find(d => !d.example && d.title === "The White Stripes – We Are Going To Be Friends" && d.text === friendsText);
+  if (old) old.example = "friends";
+  // Older example titles become "Example - …" (unless renamed).
+  for (const d of docs) {
+    const ex = d.example && EXAMPLES.find(e => e.key === exampleKey(d));
+    if (ex && ex.oldTitles.includes(d.title)) d.title = ex.title;
   }
+  for (const ex of [...EXAMPLES].reverse()) {
+    if (added.includes(ex.key)) continue;
+    newDoc(ex.title, exampleTextOf(ex.key)).example = ex.key;
+    added.push(ex.key);
+  }
+  saveDocs();
+  localStorage.setItem(KEYS.examples, JSON.stringify(added));
+  localStorage.setItem(KEYS.example, "1");
 }
 
 // Cloud copies from before versions were grouped: "Title (from backup)" next to "Title".
