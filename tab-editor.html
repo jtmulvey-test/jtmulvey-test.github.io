@@ -443,6 +443,7 @@
         <span class="k"><kbd>Alt</kbd>+<kbd>V</kbd></span><span>paste measure</span>
         <span class="k"><kbd>Alt</kbd>+<kbd>X</kbd></span><span>delete measure</span>
         <span class="k"><kbd>Alt</kbd>+<kbd>B</kbd></span><span>bar line</span>
+        <span class="k"><kbd>Alt</kbd>+<kbd>T</kbd></span><span>tie / slur over the selected notes</span>
         <span class="k"><kbd>Alt</kbd>+<kbd>P</kbd></span><span>play / pause</span>
         <span class="k"><kbd>Ctrl</kbd>+<kbd>S</kbd></span><span>back up</span>
       </div>
@@ -466,15 +467,15 @@
       <span class="sep"></span>
       <button class="btn" id="btnInsCol" title="Insert a column at the cursor on all strings (Alt+I)">+ Column</button>
       <button class="btn" id="btnDelCol" title="Delete the column at the cursor on all strings (Alt+D)">− Column</button>
-      <button class="btn" id="btnInsSpace" title="Insert a blank column at the cursor on all strings: it takes no time, so it's room for ( ) around a tied note (Alt+S)">+ Space</button>
+      <button class="btn" id="btnInsSpace" title="Insert a blank column at the cursor on all strings: it takes no time (Alt+S)">+ Space</button>
       <button class="btn" id="btnBar" title="Put a bar line at the cursor on all strings (Alt+B)">Bar line |</button>
+      <button class="btn" id="btnTie" title="Tie or slur: select from the first note to the last, then press this to draw ╭──╮ over them on the line above the staff. The same selection again removes it (Alt+T)">+ Tie</button>
       <span class="sep"></span>
       <button class="btn" id="btnCopyM" title="Copy the measure the cursor is in, all strings (Alt+C)">Copy measure</button>
       <button class="btn" id="btnPasteM" title="Replace the measure the cursor is in with the copied one; after the last bar line it adds a new measure (Alt+V)">Paste measure</button>
       <button class="btn danger" id="btnDelM" title="Delete the measure the cursor is in, all strings (Alt+X)">Delete measure</button>
       <span class="sep"></span>
       <button class="btn" id="btnExpand" title="Show measures spaced in groups of 4: | ---- ---- ---- ---- |. Display only: tabs are still saved compact.">Expanded view</button>
-      <button class="btn" id="btnTies" title="Show the ( ) tie and slur marks. Off: they show as blanks. Display only: they are still saved.">Tie lines</button>
       <div class="textsize" title="Page zoom (also Ctrl+scroll on the page)">
         <button class="btn" id="btnZoomOut" title="Zoom out"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
         <button class="btn size" id="btnZoomReset" title="Page zoom. Click to reset">100%</button>
@@ -538,9 +539,9 @@ G |--0---0---0-----|--0---0---0-----|--0---0---0---0-|--0---0---0-----|
 D |----------------|----------------|----2-------2---|----------------|
 A |----2-------2---|----2-------2---|3-------3-------|----2-------2---|
 E |3-------3-------|3-------3-------|----------------|3-------3-------|
-  D                G                D                G     
+  D            ╭───G╮               D            ╭───G╮    
 E |----------------|----------------|----------------|----------------|
-B |3-3-3-3-1-1(1310|0)----0---------|3-3-3-3-1-1(1310|0)----0-------0-|
+B |3-3-3-3-1-1-1310|0-----0---------|3-3-3-3-1-1-1310|0-----0-------0-|
 G |--2---2---0---0-|--0-------0---0-|--2---2---0---0-|--0-------0-----|
 D |0---4-------2---|----------------|0---4-------2---|----------------|
 A |--------3-------|----2-------2---|--------3-------|----2-------2---|
@@ -607,7 +608,8 @@ A|3---------3-----|------2-------2-|------2---------|------2---------|
 E|----------------|--0-3-----3-----|0-----0---------|--0-3-----------|
 
 Bridge:
-e|1-0---------0-0-|--0-0-3---3/5---|0---(03)--------|1-0-------------|
+                                         ╭╮
+e|1-0---------0-0-|--0-0-3---3/5---|0----03---------|1-0-------------|
 B|3---3-1---3-----|--3---3---3/5---|1----13---3---3-|----3-1-/-3-----|
 G|2---------0-----|--1---0---------|2---2-------0---|----------------|
 D|0---------------|------0---------|--2-------------|----------------|
@@ -640,7 +642,6 @@ const KEYS = {
   current: "tabEditor.current",
   measure: "tabEditor.copiedMeasure",
   expanded: "tabEditor.expandedView",
-  ties: "tabEditor.showTieLines",
   textSize: "tabEditor.textSize",
   zoom: "tabEditor.zoom",
   gistId: "tabEditor.gistId",
@@ -657,20 +658,52 @@ const MEASURE = 16;                     // dashes per measure: |----------------
 const NEW_STAFF_MEASURES = 2;
 const GROUP = 4;                        // expanded view: | ---- ---- ---- ---- |
 // Expanded view pads with no-break spaces, which are never saved. A real space
-// in a staff line is a "blank column": it takes no time, so it is room for a
-// "(" or ")" around a tied note. Parentheses take no time either.
+// in a staff line is a "blank column": it takes no time.
 const PAD = "\u00a0";
 const PAD_RE = /\u00a0/g;
-const UNTIMED = new Set([" ", "(", ")"]);
-// With tie lines hidden, "(" and ")" are shown as these blank characters (each
-// exactly one column wide in monospace fonts) and turned back when saved.
-const HIDE_OPEN = "\u2007", HIDE_CLOSE = "\u2008";
-const HIDDEN_RE = /[\u2007\u2008]/g;
+const UNTIMED = new Set([" "]);
+
+// Ties and slurs are drawn on the chord line, the text line right above a staff (one is
+// added if there isn't one): ╭───╮ from the first note's column to the last note's. A chord
+// name written over an arc wins, so "╭───G╮" or "╭───G" is still one arc. Same fret at both
+// ends with nothing between on that string: a tie; otherwise a slur over the notes.
+const isArcCh = (ch) => ch === "╭" || ch === "─" || ch === "╮";
+const isWordCh = (ch) => ch !== undefined && ch !== " " && ch !== PAD && !isArcCh(ch);
+const CHORD_RE = /^[A-G][#b]?(?:maj|min|m|dim|aug|sus|add|M)?\d*(?:sus\d|add\d+|[#b]\d+)*(?:\/[A-G][#b]?)?\*?$/;
+const METER_RE = /^\d+\/\d+$/;
+// A chord line: only chord names, time signatures (2/4) and arcs. Anything else is a label.
+function isChordLine(line) {
+  if (line === undefined || STAFF.test(line) || !line.trim()) return false;
+  return line.replace(/[╭─╮]/g, " ").split(/\s+/).filter(Boolean).every(t => CHORD_RE.test(t) || METER_RE.test(t));
+}
+// The arcs on a chord line: [{ a, b }], their first and last columns.
+function arcSpans(line) {
+  const spans = [];
+  let open = null, word = null;   // where the open arc starts; start of the last chord name in it
+  const close = (b) => { if (open !== null && b > open) spans.push({ a: open, b }); open = null; word = null; };
+  for (let i = 0; i <= line.length; i++) {
+    const ch = line[i];
+    if (ch === "╭") { if (open !== null) close(i); open = i; }
+    else if (ch === "─" || ch === "╮") {
+      // An arc whose start is covered by a chord name starts where the name does.
+      if (open === null && isWordCh(line[i - 1])) { let w = i - 1; while (isWordCh(line[w - 1])) w--; open = w; }
+      if (ch === "╮" && open !== null) close(i);
+    } else if (isWordCh(ch)) {
+      if (open !== null && !isWordCh(line[i - 1])) word = i;
+    } else if (open !== null) {
+      // A blank (or the end) with the arc still open: its end was covered by a chord name.
+      close(word !== null && word > open ? word : i - 1);
+    }
+  }
+  return spans;
+}
+// Blank an arc's own characters (chord names on it stay).
+const clearArc = (line, sp) =>
+  line.slice(0, sp.a) + [...line.slice(sp.a, sp.b + 1)].map(ch => isArcCh(ch) ? " " : ch).join("") + line.slice(sp.b + 1);
 
 // Expanded view only changes what the editor shows. Tabs are always stored,
 // backed up and downloaded compact; the conversions below sit in between.
 let expanded = localStorage.getItem(KEYS.expanded) === "1";
-let showTies = localStorage.getItem(KEYS.ties) !== "0";
 
 // ==========================
 // Documents (localStorage)
@@ -937,10 +970,16 @@ function staffAt(pos) {
     first = runStart + Math.floor((idx - runStart) / STRINGS) * STRINGS;
     last = Math.min(first + STRINGS - 1, runEnd);
   }
+  // The text line right above (only for a staff's first line, not one stuck under another staff).
+  const ai = first - 1;
+  const above = ai >= 0 && !STAFF.test(lines[ai]) && lines[ai].trim() !== ""
+    ? { start: starts[ai], line: expanded ? collapseChordLine(lines[ai], lines[first]) : lines[ai] } : null;
   // lines and col are always compact, even in expanded view; start/end are
   // positions in the editor.
   return {
     lines: lines.slice(first, last + 1).map(collapseLine),
+    above,
+    aboveChord: !!above && isChordLine(above.line),   // chord names / arcs, which move with the columns
     start: starts[first],
     end: starts[last] + lines[last].length,
     row: idx - first,
@@ -953,11 +992,8 @@ const prefixLen = (line) => line.indexOf("|") + 1;
 // ---------- expanded view conversions ----------
 
 // Compact staff line -> expanded, plus map[i] = expanded column of compact column i.
-// closers: columns holding a ")" on any string of the staff. Those stay with
-// the group before them, so the gap never lands between a note and its ")".
-// untimed: columns that take no time on the whole staff (blank or only ( ) on
-// every string); a "(" over dashes on the other strings does take time.
-function expandLine(line, closers = new Set(), untimed = null) {
+// untimed: columns that are blank on the whole staff (they take no time).
+function expandLine(line, untimed = null) {
   if (!STAFF.test(line)) return { text: line, map: null };
   const head = line.slice(0, prefixLen(line));
   const map = [];
@@ -967,8 +1003,7 @@ function expandLine(line, closers = new Set(), untimed = null) {
   parts.forEach((p, idx) => {
     if (p.length) {
       out += PAD;
-      // Group by timed columns only. The gap between groups goes after any
-      // ")" columns and before other blank columns, so "5)" and "(5" stay together.
+      // Group by timed columns only; the gap between groups goes before blank columns.
       const base = ci;
       const isTimed = (j) => untimed ? !untimed.has(base + j) : !UNTIMED.has(p[j]);
       let total = 0;
@@ -978,16 +1013,10 @@ function expandLine(line, closers = new Set(), untimed = null) {
       let beats = 0, gapDone = false;
       for (let j = 0; j < p.length; j++) {
         const timed = isTimed(j);
-        if (beats > 0 && beats < total && beats % GROUP === 0 && !gapDone && !closers.has(base + j)) {
+        if (beats > 0 && beats < total && beats % GROUP === 0 && !gapDone) {
           gaps.add(j); gapDone = true;
         }
         if (timed) { beats++; gapDone = false; }
-      }
-      // A "(" ending a group sits in the gap on its string ("1-1 (1310"), and a ")" starting
-      // one does too ("5) ---"). Only this line moves; the text and timing don't change.
-      for (const j of [...gaps]) {
-        if (j > 1 && p[j - 1] === "(" && isTimed(j - 1) && !gaps.has(j - 1)) { gaps.delete(j); gaps.add(j - 1); }
-        else if (p[j] === ")" && isTimed(j) && j + 1 < p.length && !gaps.has(j + 1)) { gaps.delete(j); gaps.add(j + 1); }
       }
       for (let j = 0; j < p.length; j++) {
         if (gaps.has(j)) out += PAD;
@@ -1005,8 +1034,7 @@ function expandLine(line, closers = new Set(), untimed = null) {
 function collapseLine(line) {
   if (!STAFF.test(line)) return line;
   const pre = prefixLen(line);
-  return line.slice(0, pre) + line.slice(pre).replace(PAD_RE, "")
-    .replace(HIDDEN_RE, ch => ch === HIDE_OPEN ? "(" : ")");
+  return line.slice(0, pre) + line.slice(pre).replace(PAD_RE, "");
 }
 
 function toCompactCol(line, col) {
@@ -1015,29 +1043,28 @@ function toCompactCol(line, col) {
   return col <= pre ? col : pre + line.slice(pre, col).replace(PAD_RE, "").length;
 }
 
-// Expand every line, giving each staff line the ")" columns and the untimed
-// columns of its whole staff (a run of consecutive staff lines). The text line
-// right above a staff (chord names) moves its words with the staff's columns.
+// Expand every line, giving each staff line the untimed columns of its whole
+// staff (a run of consecutive staff lines). The text line right above a staff
+// (chord names and arcs) moves with the staff's columns.
 function expandLines(lines) {
   const res = [];
   for (let i = 0; i < lines.length; ) {
     let j = i;
     while (j < lines.length && STAFF.test(lines[j])) j++;
     if (j === i) { res.push(expandLine(lines[i])); i++; continue; }
-    const closers = new Set(), untimed = new Set();
+    const untimed = new Set();
     const width = Math.max(...lines.slice(i, j).map(l => l.length));
     for (let c = 0; c < width; c++) {
       let blank = true, any = false;
       for (let k = i; k < j; k++) {
         const ch = lines[k][c];
-        if (ch === ")") closers.add(c);
         if (ch === undefined) continue;
         any = true;
         if (!UNTIMED.has(ch)) blank = false;
       }
       if (blank && any) untimed.add(c);
     }
-    for (let k = i; k < j; k++) res.push(expandLine(lines[k], closers, untimed));
+    for (let k = i; k < j; k++) res.push(expandLine(lines[k], untimed));
     if (isChordAbove(lines, i - 1)) res[i - 1] = expandChordLine(lines[i - 1], res[i].map);
     i = j;
   }
@@ -1059,48 +1086,54 @@ function colToCompact(line, v) {
   return v <= line.length ? toCompactCol(line, v) : toCompactCol(line, line.length) + (v - line.length);
 }
 
-// Chord line (compact) -> expanded: each word starts over the same staff column as before.
+// Chord line (compact) -> expanded. Every column moves with the staff column under it (never
+// closer than one apart, so chord names keep their spacing); a chord name stays in one piece.
+// An arc stretches over the gaps between groups, drawn with "─".
 function expandChordLine(line, staffMap) {
-  let out = "", prevEnd = 0, m;
-  const map = [], re = /\S+/g;
-  while ((m = re.exec(line))) {
-    let at = mapCol(staffMap, m.index);
-    if (out.length && at <= out.length) at = out.length + 1;
-    for (let c = prevEnd; c < m.index; c++) map[c] = Math.min(out.length + (c - prevEnd), at);
-    out = out.padEnd(at);
-    for (let k = 0; k < m[0].length; k++) map[m.index + k] = out.length + k;
-    out += m[0];
-    prevEnd = m.index + m[0].length;
+  const L = line.length, map = [];
+  for (let c = 0; c < L; c++) {
+    map[c] = c > 0 && isWordCh(line[c]) && isWordCh(line[c - 1]) ? map[c - 1] + 1
+      : Math.max(mapCol(staffMap, c), c > 0 ? map[c - 1] + 1 : 0);
   }
-  for (let c = prevEnd; c <= line.length; c++) map[c] = out.length + (c - prevEnd);
-  out += " ".repeat(line.length - prevEnd);   // trailing spaces kept, so saving changes nothing
-  return { text: out, map };
+  map[L] = L ? map[L - 1] + 1 : 0;
+  const out = Array(map[L]).fill(" ");
+  for (let c = 0; c < L; c++) {
+    out[map[c]] = line[c];
+    if (c === 0 || map[c] === map[c - 1] + 1) continue;
+    const inArc = ((line[c] === "─" || line[c] === "╮") && line[c - 1] !== " ")
+      || ((line[c - 1] === "╭" || line[c - 1] === "─") && line[c] !== " ");
+    if (inArc) for (let v = map[c - 1] + 1; v < map[c]; v++) out[v] = "─";
+  }
+  return { text: out.join(""), map };
 }
 
-// Chord line as shown above an expanded staff -> compact.
+// Chord line as shown above an expanded staff -> compact: the inverse of expandChordLine,
+// reading each compact column where it was drawn. A chord name typed into a gap is kept.
 function collapseChordLine(line, staffLine) {
-  let out = "", prevEnd = 0, m;
-  const re = /\S+/g;
-  while ((m = re.exec(line))) {
-    let at = colToCompact(staffLine, m.index);
-    if (out.length && at <= out.length) at = out.length + 1;
-    out = out.padEnd(at) + m[0];
-    prevEnd = m.index + m[0].length;
+  const m = [];
+  for (let v = 0; v < staffLine.length; v++) if (staffLine[v] !== PAD) m.push(v);
+  m.push(staffLine.length);
+  const out = [];
+  let prev = -1;
+  for (let c = 0; ; c++) {
+    let pos;
+    if (c > 0 && isWordCh(out[c - 1]) && isWordCh(line[prev + 1])) pos = prev + 1;
+    else {
+      pos = Math.max(mapCol(m, c), prev + 1);
+      for (let v = prev + 1; v < pos && v < line.length; v++) {
+        if (isWordCh(line[v]) && !isWordCh(line[v - 1])) { pos = v; break; }
+      }
+    }
+    if (pos >= line.length) break;
+    out.push(line[pos]);
+    prev = pos;
   }
-  return out + " ".repeat(line.length - prevEnd);
-}
-
-// Tie lines off: show a staff line's "(" and ")" as blanks (same length, so
-// every position mapping stays the same).
-function hideTies(line) {
-  if (showTies || !STAFF.test(line)) return line;
-  const pre = prefixLen(line);
-  return line.slice(0, pre) + line.slice(pre).replace(/\(/g, HIDE_OPEN).replace(/\)/g, HIDE_CLOSE);
+  return out.join("");
 }
 
 function storeToView(text) {
   const lines = text.split("\n");
-  return (expanded ? expandLines(lines).map(e => e.text) : lines).map(hideTies).join("\n");
+  return (expanded ? expandLines(lines).map(e => e.text) : lines).join("\n");
 }
 const viewLinesToStore = (lines) =>
   lines.map((l, i) => expanded && isChordAbove(lines, i) ? collapseChordLine(l, lines[i + 1]) : collapseLine(l));
@@ -1136,13 +1169,18 @@ function posStoreToView(text, pos) {
 
 // Write compact staff lines back over staff s, putting the caret at compact
 // column col of line row (expanding first if the view is expanded).
-function applyStaff(s, out, row, col) {
-  const view = (expanded ? expandLines(out) : out.map(l => ({ text: l, map: null })))
-    .map(v => ({ ...v, text: hideTies(v.text) }));
-  let caret = s.start;
-  for (let i = 0; i < row; i++) caret += view[i].text.length + 1;
-  caret += view[row].map ? (view[row].map[col] ?? view[row].text.length) : col;
-  replaceRange(s.start, s.end, view.map(v => v.text).join("\n"), caret);
+// above (optional): the new chord line. It replaces the staff's chord line, or is added
+// above the staff if it has none; "" removes the chord line.
+function applyStaff(s, out, row, col, above = null) {
+  const withAbove = above !== null && above !== "";
+  const lines = withAbove ? [above, ...out] : out;
+  const view = expanded ? expandLines(lines) : lines.map(l => ({ text: l, map: null }));
+  const from = above !== null && s.aboveChord ? s.above.start : s.start;
+  let caret = from;
+  const r = row + (withAbove ? 1 : 0);
+  for (let i = 0; i < r; i++) caret += view[i].text.length + 1;
+  caret += view[r].map ? (view[r].map[col] ?? view[r].text.length) : col;
+  replaceRange(from, s.end, view.map(v => v.text).join("\n"), caret);
 }
 
 function setExpanded(on) {
@@ -1150,14 +1188,6 @@ function setExpanded(on) {
     expanded = on;
     localStorage.setItem(KEYS.expanded, on ? "1" : "0");
     $("btnExpand").classList.toggle("on", on);
-  });
-}
-
-function setShowTies(on) {
-  rerenderView(() => {
-    showTies = on;
-    localStorage.setItem(KEYS.ties, on ? "1" : "0");
-    $("btnTies").classList.toggle("on", on);
   });
 }
 
@@ -1188,13 +1218,34 @@ function normalizeView() {
 }
 
 // Apply fn(line) to every line of the staff at the caret; caret moves by caretShift on its line.
-function editStaff(fn, caretShift = 0) {
+// aboveFn(line), if given, changes the staff's chord line the same way (so chord names and
+// arcs stay over their notes).
+function editStaff(fn, caretShift = 0, aboveFn = null) {
   const pos = editor.selectionStart;
   const s = staffAt(pos);
   if (!s) { setStatus("Put the cursor on a staff first."); return; }
   const out = s.lines.map(fn);
   const col = Math.min(Math.max(s.col + caretShift, prefixLen(out[s.row])), out[s.row].length);
-  applyStaff(s, out, s.row, col);
+  applyStaff(s, out, s.row, col, aboveFn && s.aboveChord ? aboveFn(s.above.line) : null);
+}
+
+// A column inserted into the staff at col: the chord line gets one too ("─" inside an arc,
+// else a blank; never inside a chord name).
+function chordLineInsert(line, col) {
+  while (col > 0 && col < line.length && isWordCh(line[col]) && isWordCh(line[col - 1])) col++;
+  if (col >= line.length) return line;
+  const inArc = arcSpans(line).some(sp => sp.a < col && col <= sp.b);
+  return line.slice(0, col) + (inArc ? "─" : " ") + line.slice(col);
+}
+// The staff's column col deleted: an arc ending there goes, and the chord line loses a
+// column (the first blank or arc dash from col on, so chord names stay whole).
+function chordLineDelete(line, col) {
+  if (col >= line.length) return line;
+  let k = col;
+  while (k < line.length && isWordCh(line[k])) k++;
+  if (k >= line.length) return line;
+  for (const sp of arcSpans(line)) if ([col, k].includes(sp.a) || [col, k].includes(sp.b)) line = clearArc(line, sp);
+  return (line.slice(0, k) + line.slice(k + 1)).trim() ? line.slice(0, k) + line.slice(k + 1) : "";
 }
 
 function columnOf(s) {
@@ -1206,22 +1257,22 @@ function insertColumn() {
   const s = staffAt(editor.selectionStart);
   if (!s) return setStatus("Put the cursor on a staff first.");
   const col = columnOf(s);
-  editStaff(l => l.length >= col ? l.slice(0, col) + "-" + l.slice(col) : l);
+  editStaff(l => l.length >= col ? l.slice(0, col) + "-" + l.slice(col) : l, 0, l => chordLineInsert(l, col));
 }
 
-// A blank column: room for "(" / ")" that doesn't change the timing.
+// A blank column: spacing that doesn't change the timing.
 function insertSpace() {
   const s = staffAt(editor.selectionStart);
   if (!s) return setStatus("Put the cursor on a staff first.");
   const col = columnOf(s);
-  editStaff(l => l.length >= col ? l.slice(0, col) + " " + l.slice(col) : l);
+  editStaff(l => l.length >= col ? l.slice(0, col) + " " + l.slice(col) : l, 0, l => chordLineInsert(l, col));
 }
 
 function deleteColumn() {
   const s = staffAt(editor.selectionStart);
   if (!s) return setStatus("Put the cursor on a staff first.");
   const col = columnOf(s);
-  editStaff(l => col < l.length ? l.slice(0, col) + l.slice(col + 1) : l);
+  editStaff(l => col < l.length ? l.slice(0, col) + l.slice(col + 1) : l, 0, l => chordLineDelete(l, col));
 }
 
 function barLine() {
@@ -1320,12 +1371,25 @@ function deleteMeasure() {
     if (k < parts.length) parts.splice(k, 1);
     return head + parts.join("|") + "|";
   });
+  // The chord line loses as many columns, from the bar line before the measure (where its
+  // chord name usually sits) to the measure's last column; arcs ending in there go too.
+  let above = null;
+  if (s.aboveChord) {
+    const { head, parts } = measuresOf(s.lines[s.row]);
+    let lo = head.length - 1;
+    for (let j = 0; j < k; j++) lo += parts[j].length + 1;
+    const hi = lo + parts[k].length;
+    above = s.above.line;
+    for (const sp of arcSpans(above)) if ((sp.a >= lo && sp.a <= hi) || (sp.b >= lo && sp.b <= hi)) above = clearArc(above, sp);
+    above = above.slice(0, lo) + above.slice(hi + 1);
+    if (!above.trim()) above = "";
+  }
 
   // Caret: start of the measure that moved into this spot, or after the last bar.
   const { head, parts } = measuresOf(out[s.row]);
   let col = head.length;
   for (let j = 0; j < Math.min(k, parts.length); j++) col += parts[j].length + 1;
-  applyStaff(s, out, s.row, col);
+  applyStaff(s, out, s.row, col, above);
   setStatus(`Deleted measure ${k + 1}.`, "ok");
 }
 
@@ -1348,6 +1412,105 @@ function addStaff() {
   replaceRange(at, at, before + block, caret);
 }
 
+// ---------- ties and slurs ----------
+// Draw an arc over columns a..b of a chord line, replacing arcs it overlaps (chord names win).
+function drawArc(line, a, b) {
+  for (const sp of arcSpans(line)) if (sp.a <= b && a <= sp.b) line = clearArc(line, sp);
+  const arr = [...line.padEnd(b + 1)];
+  for (let c = a; c <= b; c++) if (!isWordCh(arr[c])) arr[c] = c === a ? "╭" : c === b ? "╮" : "─";
+  return arr.join("");
+}
+
+// The old way of writing ties, "(5)" (a tie from the previous 5 on that string) and "(1310)"
+// (a slur, may cross bar lines), turned into arcs on the chord line. A paren becomes "-", or a
+// blank where the whole column was blank or parens (those columns took no time).
+function parensToArcs(text) {
+  const lines = text.split("\n"), out = [];
+  const digit = (ch) => ch >= "0" && ch <= "9";
+  for (let i = 0; i < lines.length; ) {
+    if (!STAFF.test(lines[i])) { out.push(lines[i]); i++; continue; }
+    let j = i;
+    while (j < lines.length && STAFF.test(lines[j])) j++;
+    const rows = lines.slice(i, j);
+    if (!rows.some(r => /[()]/.test(r.slice(prefixLen(r))))) { out.push(...rows); i = j; continue; }
+    const arcs = [];
+    for (const r of rows) {
+      let open = -1;
+      for (let c = prefixLen(r); c < r.length; c++) {
+        if (r[c] === "(") open = c;
+        else if (r[c] === ")" && open >= 0) {
+          // The notes inside: a number like "03" or "1310" is several notes, "10" one fret.
+          const notes = [];
+          for (let k = open + 1; k < c; k++) {
+            if (!digit(r[k]) || digit(r[k - 1])) continue;
+            let e = k;
+            while (e + 1 < c && digit(r[e + 1])) e++;
+            const run = r.slice(k, e + 1);
+            if (run.length > 1 && (run[0] === "0" || run.length > 2 || +run > 24)) for (let q = k; q <= e; q++) notes.push(q);
+            else notes.push(k);
+          }
+          if (notes.length > 1) arcs.push([notes[0], notes[notes.length - 1]]);
+          else if (notes.length === 1) {
+            let k = open - 1;
+            while (k >= prefixLen(r) && !digit(r[k])) k--;
+            while (k - 1 >= prefixLen(r) && digit(r[k - 1])) k--;
+            if (k >= prefixLen(r)) arcs.push([k, notes[0]]);
+          }
+          open = -1;
+        }
+      }
+    }
+    const blankCol = (c) => rows.every(r => r[c] === undefined || r[c] === " " || r[c] === "(" || r[c] === ")");
+    const fixed = rows.map(r => r.slice(0, prefixLen(r)) +
+      [...r.slice(prefixLen(r))].map((ch, k) => ch === "(" || ch === ")" ? (blankCol(prefixLen(r) + k) ? " " : "-") : ch).join(""));
+    const hasChord = out.length && isChordLine(out[out.length - 1]);
+    let chord = hasChord ? out.pop() : "";
+    for (const [a, b] of arcs.sort((x, y) => x[0] - y[0])) chord = drawArc(chord, a, b);
+    if (chord.trim()) out.push(chord);
+    out.push(...fixed);
+    i = j;
+  }
+  return out.join("\n");
+}
+// Select from the first note to the last (on one string or across strings) and press + Tie:
+// ╭───╮ is drawn over those columns on the chord line. The same selection again removes it.
+function addTie() {
+  const v = editor.value, s0 = editor.selectionStart, s1 = editor.selectionEnd;
+  const help = "Select from the first note of the tie or slur to the last, then press + Tie.";
+  const s = staffAt(s0);
+  if (!s || s1 <= s0) return setStatus(help);
+  const pe = v[s1 - 1] === "\n" ? s1 - 1 : s1;   // the selection's last character is just before pe
+  const e = staffAt(pe);
+  if (!e || e.start !== s.start) return setStatus("Select notes on one staff only.");
+  const L1 = s.lines[s.row], L2 = e.lines[e.row], last = e.col - 1;
+  const digit = (ch) => ch >= "0" && ch <= "9";
+  let a = -1, b = -1;
+  for (let c = Math.max(s.col, prefixLen(L1)); c < L1.length && (s.row !== e.row || c <= last); c++) {
+    if (digit(L1[c])) { a = c; break; }
+  }
+  for (let c = Math.min(last, L2.length - 1); c >= prefixLen(L2) && c > a; c--) {
+    if (digit(L2[c])) { b = c; break; }
+  }
+  if (b > a) {   // end on the start of the last number ("10"), unless that's the first note
+    let r = b;
+    while (r - 1 >= prefixLen(L2) && digit(L2[r - 1])) r--;
+    if (r > a) b = r;
+  }
+  if (a < 0 || b <= a) return setStatus("Select at least two notes: from the first note of the tie or slur to the last.");
+
+  let line = s.aboveChord ? s.above.line : "";
+  const spans = arcSpans(line);
+  const same = spans.find(sp => sp.a === a && sp.b === b);
+  if (same) line = clearArc(line, same);
+  else {
+    line = drawArc(line, a, b);
+  }
+  if (!line.trim()) line = "";
+  if (line === "" && !s.aboveChord) return;
+  applyStaff(s, s.lines, e.row, b, line);
+  setStatus(same ? "Removed the tie." : "Added a tie: the arc is on the line above the staff.", "ok");
+}
+
 // ==========================
 // Keyboard: overtype on staff lines
 // ==========================
@@ -1357,7 +1520,7 @@ editor.addEventListener("keydown", (e) => {
 
   if (e.altKey && !e.ctrlKey && !e.metaKey) {
     const k = e.key.toLowerCase();
-    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure, s: insertSpace, p: () => playTab() };
+    const map = { n: addStaff, e: extendStaff, i: insertColumn, d: deleteColumn, b: barLine, c: copyMeasure, v: pasteMeasure, x: deleteMeasure, s: insertSpace, t: addTie, p: () => playTab() };
     if (map[k]) { e.preventDefault(); map[k](); }
     return;
   }
@@ -1372,7 +1535,7 @@ editor.addEventListener("keydown", (e) => {
   // In expanded view, hop over the display-only spaces between groups.
   const skip = (p) => { if (expanded) while (p < end && text[p] === PAD) p++; return p; };
   // Erasing a blank column's contents leaves it blank, not a timed "-".
-  const blankOf = (ch) => UNTIMED.has(ch) || ch === HIDE_OPEN || ch === HIDE_CLOSE ? " " : "-";
+  const blankOf = (ch) => UNTIMED.has(ch) ? " " : "-";
 
   if (e.key === "Enter") {
     // Never split a staff: open a free line below it. Only with the cursor
@@ -1677,13 +1840,12 @@ $("btnInsCol").onclick = insertColumn;
 $("btnInsSpace").onclick = insertSpace;
 $("btnDelCol").onclick = deleteColumn;
 $("btnBar").onclick = barLine;
+$("btnTie").onclick = addTie;
 $("btnCopyM").onclick = copyMeasure;
 $("btnPasteM").onclick = pasteMeasure;
 $("btnDelM").onclick = deleteMeasure;
 $("btnExpand").onclick = () => setExpanded(!expanded);
 $("btnExpand").classList.toggle("on", expanded);
-$("btnTies").onclick = () => setShowTies(!showTies);
-$("btnTies").classList.toggle("on", showTies);
 
 // ---------- page zoom and text size ----------
 // Zoom (−/+, or Ctrl+scroll over the page) enlarges the whole page: text, margins and width.
@@ -1928,8 +2090,8 @@ setInterval(renderList, 60000);   // keep "x min ago" fresh
 // Playback
 // ==========================
 // The tab is read the way data/text_tab_to_pdf.py reads it: one dash = a sixteenth (a measure
-// written clearly narrower than the others is a short bar), blank and ( ) columns take no time,
-// "(5)" is a tie from the previous 5 on that string, "(1310)" a slur. Two-digit runs like "10"
+// written clearly narrower than the others is a short bar), blank columns take no time, and an
+// arc on the chord line (see arcSpans) is a tie or a slur. Two-digit runs like "10"
 // are one fret or two, depending on where the hand is in that measure.
 // A note on the bottom 3 strings rings to the end of its measure unless another bass note comes;
 // a note on the top 3 rings until the next note. Tempo is the metronome's BPM.
@@ -1977,12 +2139,13 @@ function pbFrets(strs) {
 // Text (compact) -> { events, steps, measures, total }. Times are in sixteenths.
 function pbParse(text) {
   const lines = text.split("\n");
-  const raw = [];
+  const raw = [], arcs = [];
   for (let i = 0; i < lines.length; ) {
     if (!STAFF.test(lines[i])) { i++; continue; }
     let j = i;
     while (j < lines.length && STAFF.test(lines[j])) j++;
     for (let a = i; a < j; a += STRINGS) pbStaff(lines.slice(a, Math.min(a + STRINGS, j)), a, raw);
+    if (isChordLine(lines[i - 1])) for (const sp of arcSpans(lines[i - 1])) arcs.push({ line: i, ...sp });
     i = j;
   }
   // A measure written clearly narrower than the usual width is a short bar.
@@ -1992,7 +2155,7 @@ function pbParse(text) {
   const barLen = (w) => w && w <= typical * 0.8 ? Math.max(4, Math.round(w * MEASURE / typical / 4) * 4) : MEASURE;
 
   const events = [], steps = [], measures = [];
-  const seq = [];   // per-row ordered notes and parens, for ties and slurs
+  const byCol = new Map();   // "line:row:col" -> the note starting there
   let at = 0;
   for (const m of raw) {
     const w = m.width || MEASURE, len = barLen(m.width);
@@ -2002,44 +2165,37 @@ function pbParse(text) {
     m.cols.forEach((col, c) => steps.push({ at: t(c), line: m.line, col }));
     const frets = pbFrets(m.strs);
     const onsets = Object.keys(frets).map(Number).sort((a, b) => a - b);
-    const items = [];
     for (const c of onsets) {
       const bass = (row) => row >= m.n - 3;
       for (const { row, fret } of frets[c]) {
         const next = onsets.find(o => o > c && (!bass(row) || frets[o].some(x => bass(x.row))));
         const ev = { at: t(c), end: next === undefined ? at + len : t(next), midi: m.tuning[row] + fret,
-          row, vel: bass(row) ? 0.9 : 0.75 };
+          row, vel: bass(row) ? 0.9 : 0.75, line: m.line, col: m.cols[c], fret };
         events.push(ev);
-        items.push({ c, kind: 1, row, ev });
+        byCol.set(`${m.line}:${row}:${ev.col}`, ev);
       }
     }
-    for (const p of m.parens) items.push({ c: p.c, kind: 0, row: p.row, ch: p.ch });
-    items.sort((a, b) => a.c - b.c || a.kind - b.kind);   // parens before the note in their column
-    seq.push(...items);
     at += len;
   }
 
-  // "(5)": tie from the previous 5 on that string (no new attack; the earlier note rings on).
-  // "(1310)": slur, the notes after the first are played softer.
-  const last = {}, groups = {};
-  for (const it of seq) {
-    if (it.kind === 1) {
-      if (groups[it.row]) groups[it.row].notes.push(it.ev);
-      last[it.row] = it.ev;
-    } else if (it.ch === "(") {
-      groups[it.row] = { prev: last[it.row], notes: [] };
-    } else {
-      const g = groups[it.row];
-      delete groups[it.row];
-      if (!g || !g.notes.length) continue;
-      if (g.notes.length === 1) {
-        const ev = g.notes[0];
-        if (g.prev && g.prev.midi === ev.midi) {
-          g.prev.end = Math.max(g.prev.end, ev.end);
-          ev.skip = true;
-          last[it.row] = g.prev;
-        }
-      } else g.notes.slice(1).forEach(ev => { ev.vel *= 0.7; });
+  // Arcs, on every string with a note at both ends. Same fret with no note between on that
+  // string: a tie (no new attack; the first note rings on). Otherwise a slur: the notes after
+  // the first are played softer.
+  const noteAt = (line, row, col) => {
+    const ev = byCol.get(`${line}:${row}:${col}`), before = byCol.get(`${line}:${row}:${col - 1}`);
+    return ev || (before && before.fret >= 10 ? before : null);   // inside a two-digit fret
+  };
+  for (const { line, a, b } of arcs.sort((x, y) => x.line - y.line || x.a - y.a)) {
+    for (let row = 0; row < STRINGS; row++) {
+      const e1 = noteAt(line, row, a), e2 = noteAt(line, row, b);
+      if (!e1 || !e2 || e1 === e2) continue;
+      const span = events.filter(e => e.line === line && e.row === row && e.col > e1.col && e.col <= e2.col);
+      if (e1.fret === e2.fret && span.length === 1) {
+        const root = e1.tiedTo || e1;
+        root.end = Math.max(root.end, e2.end);
+        e2.skip = true;
+        e2.tiedTo = root;
+      } else span.forEach(ev => { ev.vel *= 0.7; });
     }
   }
   const played = events.filter(e => !e.skip).sort((a, b) => a.at - b.at);
@@ -2054,19 +2210,10 @@ function pbStaff(rows, line, raw) {
   let bodies = rows.map((l, r) => l.slice(pre[r]).replace(/\s+$/, ""));
   const width = Math.max(...bodies.map(b => b.length));
   bodies = bodies.map(b => b.padEnd(width, "-"));
-  // Columns that are blank or only hold ( ) on every string take no time.
+  // Columns that are blank on every string take no time.
   const keep = [];
   for (let c = 0; c < width; c++) if (bodies.some(b => !UNTIMED.has(b[c]))) keep.push(c);
-  const parens = [];
-  bodies.forEach((b, row) => {
-    for (let c = 0; c < width; c++) {
-      if (b[c] !== "(" && b[c] !== ")") continue;
-      let k = 0;
-      while (k < keep.length && keep[k] < c) k++;   // a dropped column's paren goes to the next kept one
-      parens.push({ row, k, ch: b[c] });
-    }
-  });
-  const kept = bodies.map(b => keep.map(c => b[c]).join("").replace(/[()]/g, "-"));
+  const kept = bodies.map(b => keep.map(c => b[c]).join(""));
   const parts = kept[0].split("|");
   let start = 0;
   parts.forEach((part, idx) => {
@@ -2080,8 +2227,6 @@ function pbStaff(rows, line, raw) {
       // The "|" before and after this measure (compact columns on the top line; null if none).
       barL: idx === 0 ? pre[0] - 1 : pre[0] + keep[s - 1],
       barR: s + len < keep.length && kept[0][s + len] === "|" ? pre[0] + keep[s + len] : null,
-      // a paren on the bar line belongs to the bar before it
-      parens: parens.filter(p => p.k >= s && p.k <= s + len).map(p => ({ row: p.row, c: p.k - s, ch: p.ch })),
     });
   });
 }
@@ -2717,6 +2862,12 @@ for (const [head, card, open] of [["plHead", "player", true], ["metroHead", null
   for (const d of docs) {
     const ex = d.example && EXAMPLES.find(e => e.key === exampleKey(d));
     if (ex && ex.oldTitles.includes(d.title)) d.title = ex.title;
+  }
+  // Example tabs from before ties were drawn on the chord line ("(1310|0)", "(03)"), edited or
+  // not: their parentheses become arcs, once.
+  if (!localStorage.getItem("tabEditor.examplesArcs")) {
+    for (const d of docs) if (d.example) d.text = parensToArcs(d.text);
+    localStorage.setItem("tabEditor.examplesArcs", "1");
   }
   for (const ex of [...EXAMPLES].reverse()) {
     if (added.includes(ex.key)) continue;

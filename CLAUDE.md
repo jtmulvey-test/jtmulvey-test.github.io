@@ -21,7 +21,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Sections follow `tabs.json` order; `original_arrangements` first, `additional_tabs` hidden until "Show all tabs".
   Folder labels: `FOLDER_NAMES` in `tabs.html`.
 - `tab-editor.html`: text tab editor, saved in the browser's localStorage (per site address) and backed up to a Gist.
-  Display-only toggles: Expanded view, Tie lines. A space in a staff line is a zero-time blank column.
+  Display-only toggle: Expanded view. A space in a staff line is a zero-time blank column.
+  + Tie (Alt+T) draws `╭───╮` over the selected notes on the chord line (added if missing); same selection again removes it.
   Player card in the sidebar (Alt+P play/pause; loop selection, count-in, click, its own BPM): reads the tab like the PDF converter; nylon samples from
   gleitz.github.io/midi-js-soundfonts (3 soundfonts), synth fallback. Bass strings ring to the bar end.
 
@@ -53,7 +54,8 @@ Text conventions it reads:
 - 16 dashes per 4/4 bar, one dash = a sixteenth. A clearly narrower first bar is a pickup (bar 0);
   other short bars, or a `2/4` written on the chord line, change the time signature.
 - Chord names on the line above a staff; any other text line (e.g. `Verse:`) is a section label.
-- `(5)`: tie from the previous 5 on that string. `(1310)`: slur over those notes (may cross bar lines).
+- Ties and slurs are arcs on the chord line, `╭───╮` from the first note's column to the last's (a chord name may cover part of one).
+  On each string with a note at both ends: same fret with nothing between = tie, else slur. Parentheses mean nothing.
 - Runs like `00`, `03` are separate notes; `10` is split or kept by `--frets` (auto: split if far from the hand position).
 
 Originals Justin has arranged (save straight to `music_website\tabs\original_arrangements`, then run the tab workflow):

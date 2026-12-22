@@ -18,6 +18,12 @@ Input: the usual text tab, e.g.
 - six staff lines, high string first, any string names ("e|", "E |", "D|" ...)
 - measures separated by "|"
 - an optional chord line just above a staff (chord names placed over the beat)
+- ties and slurs drawn on that line, from the first note's column to the last's:
+      ╭───╮
+  B |1-------1-------|      same fret, nothing between on that string: a tie,
+                            otherwise a slur over the notes (on each string
+                            with a note at both ends). A chord name may cover
+                            part of an arc ("╭───G╮").
 - any other text line ("Verse:", "Bridge") becomes a section label
 
 Rhythm is read from the spacing: a measure is 4/4 and its width is divided
@@ -97,9 +103,53 @@ CHORD = re.compile(
 METER = re.compile(r"^(\d+)/(\d+)$")   # a time signature written above a bar: "2/4"
 
 
+ARC_CHARS = "╭─╮"
+
+
 def is_chord_line(line):
-    tokens = line.split()
-    return bool(tokens) and all(CHORD.match(t) or METER.match(t) for t in tokens)
+    """Chord names, time signatures and arcs only (an arcs-only line counts)."""
+    tokens = strip_arcs(line).split()
+    return bool(line.strip()) and all(CHORD.match(t) or METER.match(t) for t in tokens)
+
+
+def strip_arcs(line):
+    return "".join(" " if ch in ARC_CHARS else ch for ch in line)
+
+
+def arc_spans(line):
+    """(first, last) columns of each arc on a chord line. A chord name covering
+    an arc's start or end stands in for it ("G──╮", "╭───G")."""
+    def word(i):
+        return 0 <= i < len(line) and line[i] not in ARC_CHARS and not line[i].isspace()
+
+    spans, start, name = [], None, None
+
+    def close(end):
+        nonlocal start, name
+        if start is not None and end > start:
+            spans.append((start, end))
+        start, name = None, None
+
+    for i in range(len(line) + 1):
+        ch = line[i] if i < len(line) else ""
+        if ch == "╭":
+            if start is not None:
+                close(i)
+            start = i
+        elif ch in ("─", "╮"):
+            if start is None and word(i - 1):
+                w = i - 1
+                while word(w - 1):
+                    w -= 1
+                start = w
+            if ch == "╮" and start is not None:
+                close(i)
+        elif word(i):
+            if start is not None and not word(i - 1):
+                name = i
+        elif start is not None:
+            close(name if name is not None and name > start else i - 1)
+    return spans
 
 
 def parse_text(text, n_strings):
@@ -119,16 +169,31 @@ def parse_text(text, n_strings):
             width = max(len(b) for b in bodies)
             bodies = [b.ljust(width, "-") for b in bodies]
 
-            # Parentheses: "(5)" is a tie from the previous 5 on that string;
-            # "(1310)" (several notes, may cross bar lines) is a slur over them.
-            # Columns that are blank or only hold parentheses on every string
-            # take no time, so drop them; a dropped column's paren moves to the
-            # next kept column.
-            keep = [c for c in range(width) if any(b[c] not in " ()" for b in bodies)]
-            parens = sorted((bisect.bisect_left(keep, c), s, ch)
-                            for s, b in enumerate(bodies) for c, ch in enumerate(b) if ch in "()")
-            bodies = ["".join(b[c] for c in keep).replace("(", "-").replace(")", "-")
-                      for b in bodies]
+            # Columns that are blank on every string take no time: drop them.
+            keep = [c for c in range(width) if any(b[c] != " " for b in bodies)]
+
+            # Arcs on the chord line become the "(" / ")" marks build_mei reads:
+            # a tie is "(" just before its second note, a slur "(" before its
+            # first; ")" goes right after the last note. (string, column, mark),
+            # columns counted in kept columns.
+            parens = []
+            for a, b in arc_spans(chord_line):
+                a, b = a - (first_bar + 1), b - (first_bar + 1)
+                if a < 0:
+                    continue
+                for s, body in enumerate(bodies):
+                    if not (0 <= b < len(body) and body[a].isdigit() and body[b].isdigit()):
+                        continue
+                    n1, n2 = a, b
+                    while n2 - 1 > n1 and body[n2 - 1].isdigit():   # "╮" over the 0 of a "10"
+                        n2 -= 1
+                    run = lambda c: re.match(r"\d+", body[c:]).group()
+                    between = re.search(r"\d", body[n1 + len(run(n1)):n2])
+                    first = n2 if run(n1) == run(n2) and not between else n1
+                    parens.append((bisect.bisect_left(keep, first), s, "("))
+                    parens.append((bisect.bisect_left(keep, n2) + 1, s, ")"))
+            parens.sort(key=lambda p: (p[0], p[2] == "("))
+            bodies = ["".join(b[c] for c in keep) for b in bodies]
 
             # Measure boundaries from the first string's bar lines.
             parts = bodies[0].split("|")
@@ -138,7 +203,7 @@ def parse_text(text, n_strings):
                 pos += len(part) + 1
 
             chords = []
-            for m in re.finditer(r"\S+", chord_line):
+            for m in re.finditer(r"\S+", strip_arcs(chord_line)):
                 rel = m.start() - (first_bar + 1)
                 rel = bisect.bisect_left(keep, rel) if rel >= 0 else rel   # after dropped columns
                 chords.append((rel, m.group()))
@@ -171,7 +236,7 @@ def parse_text(text, n_strings):
             i += n_strings
             continue
 
-        line = lines[i].strip()
+        line = strip_arcs(lines[i]).strip()
         if line and not is_chord_line(line) and not set(line) <= set("-|= "):
             pending_label = line.rstrip(":").strip()
         i += 1
