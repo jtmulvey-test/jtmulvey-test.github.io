@@ -24,7 +24,10 @@ Input: the usual text tab, e.g.
                             otherwise a slur over the notes (on each string
                             with a note at both ends). A chord name may cover
                             part of an arc ("╭───G╮").
-- any other text line ("Verse:", "Bridge") becomes a section label
+- any other text line ("Verse:", "Bridge") becomes a section label; text after
+  a wide gap on it ("Outro:      poco a poco") is a direction over that bar
+- "BPM = 110" as the first line: shown as "♩ = 110" at the top left
+- "3/5" or "5\\3" on a string: a slide (direction from the frets)
 
 Rhythm is read from the spacing: a measure is 4/4 and its width is divided
 evenly, so in a 16-character measure each character is a sixteenth note.
@@ -65,6 +68,15 @@ import verovio
 
 PAGE_WIDTH = 2100        # verovio units (tenths of a mm): A4
 PAGE_HEIGHT = 2970
+# Page margins (tenths of a mm), printable on any printer. The header is lifted
+# into the top margin (HEADER_LIFT), so the title ends up ~8 mm from the top
+# edge, and verovio rarely fills a page to the bottom margin, so the music
+# usually ends well clear of it. Top + bottom decides how many lines fit on a
+# page (with 200, Have You Ever Seen the Rain fits 5 on page 1).
+# The bracket at the left reaches ~2 mm into the side margin.
+MARGIN_TOP = 150
+MARGIN_BOTTOM = 50
+MARGIN_SIDE = 150
 SCALE = 36               # overall size of the music
 MEASURE_WIDTH = 16       # sixteenths in a 4/4 measure
 
@@ -157,6 +169,7 @@ def parse_text(text, n_strings):
     lines = text.replace("\t", "    ").splitlines()
     measures = []
     pending_label = None
+    pending_texts = []      # (column, text) directions from the label line
     i = 0
 
     while i < len(lines):
@@ -207,6 +220,11 @@ def parse_text(text, n_strings):
                 rel = m.start() - (first_bar + 1)
                 rel = bisect.bisect_left(keep, rel) if rel >= 0 else rel   # after dropped columns
                 chords.append((rel, m.group()))
+            texts = []
+            for col, words in pending_texts:
+                rel = col - (first_bar + 1)
+                texts.append((bisect.bisect_left(keep, rel) if rel >= 0 else 0, words))
+            pending_texts = []
 
             for k, part in enumerate(parts):
                 if not part.strip("- "):
@@ -228,6 +246,8 @@ def parse_text(text, n_strings):
                     # a paren on the bar line itself belongs to the bar before it
                     "parens": [(s, c - start, ch) for c, s, ch in parens if start <= c <= end],
                     "chords": m_chords,
+                    "texts": [(max(0, rel - start), words) for rel, words in texts
+                              if start - 1 <= rel < end or (k == 0 and rel < start)],
                     "meter": tuple(map(int, meters[0])) if meters else None,
                     "label": pending_label,
                 })
@@ -236,9 +256,15 @@ def parse_text(text, n_strings):
             i += n_strings
             continue
 
-        line = strip_arcs(lines[i]).strip()
+        raw = strip_arcs(lines[i]).rstrip()
+        line = raw.strip()
         if line and not is_chord_line(line) and not set(line) <= set("-|= "):
-            pending_label = line.rstrip(":").strip()
+            # "Outro:        poco a poco": text after a wide gap is a direction
+            # over the bar it is written above, the rest the section label.
+            parts = [(m.start(), m.group()) for m in re.finditer(r"\S+(?: {1,2}\S+)*", raw)]
+            label = parts[0][1].rstrip(":").strip()
+            pending_label = label or None
+            pending_texts = parts[1:]
         i += 1
 
     return measures
@@ -498,6 +524,7 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
 
         onsets = sorted(events)
         notation, tab = [], []
+        note_at = {}   # (string, text column) -> (first notation head id, tab note id, fret)
         shown = {}   # accidentals already shown in this measure: (letter, octave) -> acc
 
         if not onsets:
@@ -531,6 +558,8 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 for s, fret, col in notes:
                     midi = tuning_midi[n_strings - 1 - s] + fret
                     head_id = new_id()
+                    if p == 0:
+                        note_at[(s, col)] = (head_id, tab_ids[s], fret)
                     if p == 0 and s in groups:
                         groups[s]["notes"].append((head_id, tab_ids[s], midi, number))
                     if p == len(pieces) - 1:
@@ -566,6 +595,24 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
         for s, _, ch in parens:          # parens after this bar's last note
             handle_paren(s, ch)
 
+        # Slides: "3/5" or "5\3" on a string is a straight line between the two
+        # notes, on the notation staff and on the tab.
+        for s, text in enumerate(strings):
+            for mark in re.finditer(r"(?<=\d)[/\\](?=\d)", text):
+                i = mark.start()
+                run_start = i - 1
+                while run_start > 0 and text[run_start - 1].isdigit():
+                    run_start -= 1
+                a = note_at.get((s, i - 1)) or note_at.get((s, run_start))
+                b = note_at.get((s, i + 1))
+                if a and b:
+                    tab_gliss = new_id()
+                    # up or down by the frets ("3/5/3" goes up, then down)
+                    TAB_SLIDES[tab_gliss] = (1 if b[2] > a[2] else -1 if b[2] < a[2]
+                                             else 1 if mark.group() == "/" else -1, a[1], b[1])
+                    controls.append(f'<gliss xml:id="{new_id()}" staff="1" startid="#{a[0]}" endid="#{b[0]}" lform="solid"/>'
+                                    f'<gliss xml:id="{tab_gliss}" staff="2" startid="#{a[1]}" endid="#{b[1]}" lform="solid"/>')
+
         for col, name in m["chords"]:
             if name == previous_chord and col == 0 and not m["label"]:
                 continue
@@ -577,6 +624,12 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 BARLINE_HARMS.add(harm_id)
             controls.append(
                 f'<harm xml:id="{harm_id}" staff="1" tstamp="{beat:g}" place="above">{escape(name)}</harm>'
+            )
+        for col, words in m.get("texts", []):
+            beat = 1 + min(bar_len - 1, round(col * bar_len / width)) / 4
+            controls.append(
+                f'<dir xml:id="{new_id()}" staff="1" tstamp="{beat:g}" place="above">'
+                f'<rend fontstyle="italic">{escape(words)}</rend></dir>'
             )
         # Section label after the chord names, so verovio stacks it above them.
         if m["label"]:
@@ -664,7 +717,11 @@ def fix_mojibake(text):
 
 CHORD_GAP = 220          # space between the highest note/beam/slur and the chord names (SVG units)
 LABEL_GAP = 70           # space between the chord/label row and the bar number below it
-LABEL_LIFT = 1.15        # on a line with a section label, the row sits 15% further above the staff
+LABEL_SPACE = 840        # from the bottom string of a line to the baseline of a section label below it
+# lowest a line's bottom string may sit (SVG units, measured inside the margins),
+# leaving room for the fret numbers that hang below it
+PAGE_BOTTOM = (PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM) * 10 - 150
+LABEL_LIFT = 1.15       # on a line with a section label, the row sits 15% further above the staff
 CHAR_WIDTH = 250         # rough width of one bold character of a chord name / label (SVG units)
 CHORD_SIDE = 60          # extra room checked either side of a chord name
 GLYPH_WIDTH = 300        # rough width of a note head or other glyph (SVG units)
@@ -748,6 +805,38 @@ def top_between(lines, lo, hi):
     return best
 
 
+def even_label_space(svg):
+    """Give every line that starts with a section label the same room above it.
+    Verovio spaces the lines before chord_rows lifts the labels, so some labels
+    end up crowding the line above. Move each such line (and the ones after it
+    on the page) so its label sits LABEL_SPACE below the line above's bottom string."""
+    parts = re.split(r'(?=<g id="[^"]+" class="system">)', svg)
+    if len(parts) < 3:
+        return svg
+    bottoms, labels = [], []
+    for part in parts[1:]:
+        strings = [int(y) for y in re.findall(r'<path d="M-?\d+ (-?\d+) L-?\d+ \1" stroke-width', part)]
+        reh = re.search(r'class="reh">\s*<text [^>]*?\by="(-?\d+)"', part)
+        bottoms.append(max(strings) if strings else None)
+        labels.append(int(reh.group(1)) if reh else None)
+    shifts, total = [0], 0
+    for k in range(1, len(bottoms)):
+        if labels[k] is not None and bottoms[k - 1] is not None:
+            total += LABEL_SPACE - (labels[k] - bottoms[k - 1])
+        shifts.append(total)
+    # Keep the last line on the page (it may reach a little into the bottom margin).
+    room = PAGE_BOTTOM - (bottoms[-1] or 0)
+    if shifts[-1] > max(room, 0):
+        scale = max(room, 0) / shifts[-1]
+        shifts = [round(s * scale) for s in shifts]
+    out = [parts[0]]
+    for part, dy in zip(parts[1:], shifts):
+        if dy:
+            part = part.replace('class="system">', f'class="system" transform="translate(0, {dy})">', 1)
+        out.append(part)
+    return "".join(out)
+
+
 def chord_rows(svg):
     """Put each line's chord names and section labels in one row, as low as
     it can go: just clear of the notes, stems, beams and slurs under each
@@ -756,7 +845,8 @@ def chord_rows(svg):
     the row clear of the bar number too."""
     out = []
     for system in re.split(r'(?=<g id="[^"]+" class="system">)', svg):
-        harms = text_groups(system, "harm")
+        # Directions ("poco a poco") share the chord names' row.
+        harms = sorted(text_groups(system, "harm") + text_groups(system, "dir"))
         labels = text_groups(system, "reh")
         if not harms and not labels:
             out.append(system)
@@ -820,12 +910,21 @@ def chord_rows(svg):
             clear = staff_top - 308 - 0.72 * 324 - LABEL_GAP
             row = min(row, staff_top - (staff_top - clear) * LABEL_LIFT)
         row = round(row)
+        # A label that would run into a chord name goes one line above the chords.
+        label_row = row
+        harm_spans = [span(system[a:b]) for a, b in harms]
+        for group in placed_labels.values():
+            lo, hi = span(group)
+            if any(lo < h2 and h1 < hi for h1, h2 in harm_spans):
+                size = int((re.findall(r'font-size="(\d+)px"', group) or ["400"])[-1])
+                label_row = row - round(size * 1.15)
+                break
 
-        def set_y(group):
-            return re.sub(r'(<text [^>]*?\by=")-?\d+(")', rf"\g<1>{row}\g<2>", group, count=1)
+        def set_y(group, y=row):
+            return re.sub(r'(<text [^>]*?\by=")-?\d+(")', rf"\g<1>{y}\g<2>", group, count=1)
 
         edits = {(a, b): set_y(system[a:b]) for a, b in harms}
-        edits.update({k: set_y(v) for k, v in placed_labels.items()})
+        edits.update({k: set_y(v, label_row) for k, v in placed_labels.items()})
         pieces, last = [], 0
         for (a, b) in sorted(edits):
             pieces += [system[last:a], edits[(a, b)]]
@@ -834,7 +933,7 @@ def chord_rows(svg):
     return "".join(out)
 
 
-def rowden_style(svg):
+def rowden_style(svg, first_page=True):
     """Restyle verovio's SVG to look like Tony Rowden's tabs."""
     svg = STAFF_LINES.sub(solid_staff_lines, svg)
     # Verovio draws a tab slur about half a fret number to the right of its
@@ -862,6 +961,29 @@ def rowden_style(svg):
                 f'x="{x}" y="{y}"{m.group(4)}<tspan font-size="{bigger}px">')
     svg = re.sub(r'(class="note">\s*<text )x="(-?\d+)" y="(-?\d+)"([^>]*>\s*)'
                  r'<tspan font-size="(\d+)px">', fret_number, svg)
+    # Verovio draws a slide on the tab as a flat dash between the numbers, which
+    # reads like a minus sign. Draw it slanted, rising for a slide up.
+    def fret_box(note_id):
+        """(centre x, half width) of a tab note's fret number."""
+        n = re.search(rf'<g id="{note_id}" class="note">\s*<text [^>]*\bx="(-?\d+)"[^>]*>\s*'
+                      rf'<tspan font-size="(\d+)px">\(?(\d+)', svg)
+        return (int(n.group(1)), 0.28 * int(n.group(2)) * len(n.group(3))) if n else None
+
+    def slide(m):
+        gid, x1, y, x2 = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        direction, start, end = TAB_SLIDES[gid]
+        lo, hi = min(x1, x2), max(x1, x2)
+        a, b = fret_box(start), fret_box(end)
+        if a and b and b[0] - b[1] - (a[0] + a[1]) > 2 * SLIDE_GAP + 60:
+            # in the gap between the two numbers, a little clear of each
+            lo, hi = round(a[0] + a[1] + SLIDE_GAP), round(b[0] - b[1] - SLIDE_GAP)
+        rise = SLIDE_RISE * direction
+        return (f'<g id="{gid}" class="gliss">\n<path d="M{lo} {y + rise} L{hi} {y - rise}" '
+                f'stroke-width="30" stroke-linecap="round" />')
+    if TAB_SLIDES:
+        ids = "|".join(map(re.escape, TAB_SLIDES))
+        svg = re.sub(rf'<g id="({ids})" class="gliss">\s*<path d="M(-?\d+) (-?\d+) L(-?\d+) -?\d+"[^>]*/>',
+                     slide, svg)
     # Chord names in bold, like the section labels. Verovio puts a chord at
     # the start of a bar just right of the bar line (half its width, 13 units),
     # left-aligned; centre those on the bar line instead.
@@ -889,20 +1011,40 @@ def rowden_style(svg):
         return f'{m.group(1)}<text font-weight="bold" {attrs}'
     svg = re.sub(r'(<g id="([^"]+)" class="harm">\s*)<text ([^>]*)', chord_name, svg)
     svg = chord_rows(svg)
-    # A note at the top left, level with the last line of the credits on the
-    # right (where Tony Rowden's tabs have his web address).
-    if HEADER_NOTE[0]:
+    svg = even_label_space(svg)
+    # At the top left, level with the last line of the credits on the right
+    # (where Tony Rowden's tabs have his web address): the tempo ("♩ = 110",
+    # from a "BPM = 110" line), with the rhythm note one line above it.
+    if first_page and (HEADER_NOTE[0] or TEMPO[0]):
         head = re.search(r'<g id="[^"]+" class="pgHead[^"]*">.*?</g>', svg, re.S)
         if head:
             ys = [int(y) for y in re.findall(r'text-anchor="end"[^>]*|y="(\d+)" text-anchor="end"', head.group(0)) if y]
             ys = ys or [int(y) for y in re.findall(r'\by="(\d+)"', head.group(0))]
             size = (re.findall(r'text-anchor="end">\s*<tspan[^>]*>\s*<tspan font-size="(\d+)px"', head.group(0)) or ["405"])[-1]
-            note = (f'<text font-size="0px"><tspan x="0" y="{max(ys)}" text-anchor="start">'
-                    f'<tspan font-size="{size}px">{escape(HEADER_NOTE[0])}</tspan></tspan></text>')
+            y = max(ys)
+            lines = []
+            if TEMPO[0]:
+                lines.append((y, f'<tspan font-family="\'Segoe UI Symbol\', \'DejaVu Sans\', serif">'
+                                 f'\u2669</tspan> = {TEMPO[0]}'))
+                y -= round(int(size) * 1.3)
+            if HEADER_NOTE[0]:
+                lines.append((y, escape(HEADER_NOTE[0])))
+            note = "".join(f'<text font-size="0px"><tspan x="0" y="{ly}" text-anchor="start">'
+                           f'<tspan font-size="{size}px">{body}</tspan></tspan></text>' for ly, body in lines)
             svg = svg[:head.end() - 4] + note + svg[head.end() - 4:]
     # Lift the header a little so the first line's chord names and section
-    # label have room below the credits and note.
-    svg = re.sub(r'(<g id="[^"]+" class="pgHead[^"]*")', rf'\1 transform="translate(0, -{HEADER_LIFT})"', svg, count=1)
+    # label have room below the credits and note; further if a label lifted
+    # over the chord names on the first line would still touch them.
+    lift = HEADER_LIFT
+    head = re.search(r'<g id="[^"]+" class="pgHead[^"]*">.*?</g>', svg, re.S)
+    systems = [m.start() for m in re.finditer(r'<g id="[^"]+" class="system"', svg)]
+    reh = re.search(r'class="reh">\s*<text [^>]*?\by="(-?\d+)"', svg)
+    if first_page and head and reh and (len(systems) < 2 or reh.start() < systems[1]):
+        sizes = [int(s) for s in re.findall(r'font-size="(\d+)px"', head.group(0))] or [405]
+        bottom = max(int(y) for y in re.findall(r'\by="(-?\d+)"', head.group(0))) + 0.3 * sizes[-1]
+        label_top = int(reh.group(1)) - 0.8 * sizes[-1]
+        lift = max(lift, round(bottom + LABEL_GAP - label_top))
+    svg = re.sub(r'(<g id="[^"]+" class="pgHead[^"]*")', rf'\1 transform="translate(0, -{lift})"', svg, count=1)
     return svg.replace('font-family="Times, serif"',
                        'font-family="\'Times New Roman\', Times, serif"', 1)
 
@@ -914,10 +1056,10 @@ def engrave(mei):
     tk.setOptions({
         "pageWidth": PAGE_WIDTH,
         "pageHeight": PAGE_HEIGHT,
-        "pageMarginTop": 90,
-        "pageMarginBottom": 90,
-        "pageMarginLeft": 110,
-        "pageMarginRight": 110,
+        "pageMarginTop": MARGIN_TOP,
+        "pageMarginBottom": MARGIN_BOTTOM,
+        "pageMarginLeft": MARGIN_SIDE,
+        "pageMarginRight": MARGIN_SIDE,
         "scale": SCALE,
         "header": "auto",
         "footer": "none",
@@ -935,7 +1077,7 @@ def engrave(mei):
         raise SystemExit("verovio could not read the generated score:\n" + tk.getLog())
     pages = []
     for n in range(1, tk.getPageCount() + 1):
-        svg = rowden_style(fix_mojibake(tk.renderToSVG(n)))
+        svg = rowden_style(fix_mojibake(tk.renderToSVG(n)), n == 1)
         # Every page reuses one document id in its glyph ids; make them unique
         # so pages placed in one HTML file don't pick up each other's parts.
         doc_id = re.search(r'<svg[^>]*\bid="([^"]+)"', svg).group(1)
@@ -991,8 +1133,13 @@ def render_pdf(mei, pdf_path):
 TITLE_FOR_METADATA = [""]
 HEADER_LIFT = 300        # how far the header block is raised (SVG units)
 HEADER_NOTE = ["*Rhythms are approximations"]   # top left, set by --note
+TEMPO = [None]           # quarter notes per minute, from a "BPM = 110" line or --bpm
+TEMPO_LINE = re.compile(r"^\s*(?:BPM|tempo)\s*[=:]?\s*(\d+)\s*(?:bpm)?\s*$", re.I)
 TIED_TAB_NOTES = set()   # ids of tab notes written "(5)" in the text
 TAB_SLURS = {}           # tab slur id -> id of the tab note it starts on
+TAB_SLIDES = {}          # tab slide (gliss) id -> (1 up / -1 down, start tab note id, end tab note id)
+SLIDE_RISE = 70          # half the height of a slide line on the tab (SVG units)
+SLIDE_GAP = 45           # space between a slide line and the fret numbers at its ends
 BARLINE_HARMS = set()    # chord names centred on the bar line that starts their bar
 
 
@@ -1022,6 +1169,8 @@ def main():
                     help='how to read two-digit runs like "10" (default: auto)')
     ap.add_argument("--note", default=HEADER_NOTE[0],
                     help='note at the top left (default: "%(default)s"; "" for none)')
+    ap.add_argument("--bpm", type=int,
+                    help='tempo shown as "♩ = N" at the top left (default: a "BPM = N" first line; 0 for none)')
     ap.add_argument("--line-breaks", default="",
                     help='start a new line after these bars, e.g. "2" or "2,6,10" '
                          "(the rest are laid out automatically)")
@@ -1029,6 +1178,12 @@ def main():
     args = ap.parse_args()
 
     text = args.input.read_text(encoding="utf-8-sig", errors="replace")
+    # "BPM = 110" as the first line: the tempo, printed as "♩ = 110" at the top left.
+    first, _, rest = text.lstrip("\r\n").partition("\n")
+    bpm = TEMPO_LINE.match(first)
+    if bpm:
+        text = rest
+    TEMPO[0] = args.bpm if args.bpm is not None else (int(bpm.group(1)) if bpm else None)
     guessed_title, guessed_artist = title_from_filename(args.input.stem)
     title = args.title or guessed_title
     artist = args.artist if args.artist is not None else guessed_artist
@@ -1047,6 +1202,9 @@ def main():
     tuning_midi = placed
 
     measures = parse_text(text, len(tuning_midi))
+    # Empty bars after the last note (blank staff left at the end) aren't printed.
+    while measures and not any(ch.isdigit() for s in measures[-1]["strings"] for ch in s):
+        measures.pop()
     if not measures:
         raise SystemExit("No tab staffs found (expected blocks of 6 lines like 'e|--0--|').")
 
