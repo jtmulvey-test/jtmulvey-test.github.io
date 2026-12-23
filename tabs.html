@@ -63,9 +63,124 @@
   .chip.ic { flex: none; width: 44px; padding: 0; }
   .chip.ic .lbl { display: none; }
   .chip.ic:has(input:checked)::before { content: none; }
-  /* Download: always just the icon, a round chip at the end of the row; faded until a tab is open. */
-  .chip.pdf { text-decoration: none; }
-  .chip.pdf[aria-disabled="true"] { opacity: .35; pointer-events: none; }
+  /* Player: a rounded card like the tab editor's, above the metronome; shown by the Player chip
+     (greyed out for tabs without a player file). */
+  .chip.play:has(input:disabled) { opacity: .35; cursor: default; pointer-events: none; }
+  .player { display: none; flex-direction: column; gap: 8px; margin: 8px 10px 0; padding: 12px 14px 10px;
+    border-radius: 20px; background: var(--surface); color: var(--muted); font-size: 13px; }
+  .app.show-player.has-play .player { display: flex; }
+  .pl-row { display: flex; align-items: center; gap: 6px; }
+  /* Card titles (editor only): small, above each card's controls. */
+  .card-title { flex-basis: 100%; order: 0; display: flex; align-items: center; gap: 6px; margin: -4px 0 0 -2px;
+    padding: 3px 6px; border: 0; border-radius: 999px; background: none; color: var(--text); font: inherit;
+    font-size: 13px; font-weight: 600; letter-spacing: .01em; text-align: left; cursor: pointer; }
+  .card-title:hover { background: var(--hover); }
+  /* Collapsible cards: click the title. The chevron points down when open, right when shut. */
+  .card-title .chev { width: 7px; height: 7px; margin-top: -3px; border: solid var(--muted); border-width: 0 2px 2px 0;
+    transform: rotate(45deg); transition: transform .15s; }
+  .collapsed .card-title .chev { margin-top: 0; transform: rotate(-45deg); }
+  .player.collapsed > :not(.pl-head) { display: none !important; }
+  .player.collapsed { padding-bottom: 8px; }
+  /* Loop range: shown while Loop is on. */
+  .pl-head { display: flex; align-items: center; }
+  .pl-head .card-title { flex: none; }
+  /* ⏮ ▶ ⏭ line up with − [BPM] + below: 62px pills either side of a 58px play box. */
+  .pl-transport { justify-content: flex-start; gap: 8px; }
+  .pl-transport .pl-btn { width: 62px; height: 37px; border-radius: 999px; }
+  .pl-transport .pl-btn:active { background: #4f565f; }
+  .pl-transport #plRewind { width: 44px; margin-left: auto; }   /* right end, over the BPM label */
+  .pl-transport #btnPlay { width: 58px; height: 37px; border-radius: 12px; }
+  /* What to play: Whole tab / Bars, a two-way switch styled like the chips. */
+  /* The chosen side fills its half right out to the outline. The outline is drawn on top
+     (::after) as an inset shadow, so it takes no room and stays visible over the fill. */
+  .pl-seg { position: relative; display: flex; border-radius: 999px; }
+  .pl-seg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 1px #454b53; }
+  .pl-seg label { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 32px;
+    border-radius: 999px; color: var(--text); font-size: 12.5px; cursor: pointer; user-select: none;
+    transition: background-color .15s, color .15s; }
+  .pl-seg label:hover { background: var(--hover); }
+  .pl-seg input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+  .pl-seg label:has(input:checked) { background: #3a3f46; color: var(--text); }   /* the − / + grey: which one is chosen */
+  .pl-seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* The bar range: only with Bars chosen. */
+  .player:not(:has(#plModeBars:checked)) .pl-range { display: none; }
+  .pl-range { justify-content: space-between; font-size: 12.5px; }
+  .pl-here { width: 30px; height: 30px; }
+  .pl-step { display: flex; align-items: center; height: 30px; border-radius: 999px; background: var(--bg); }
+  .pl-step button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none;
+    color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; }
+  .pl-step button:hover { background: var(--hover); }
+  .pl-step b { min-width: 24px; text-align: center; color: var(--accent); font-size: 14px; font-weight: 600;
+    font-variant-numeric: tabular-nums; }
+  /* Select bars: an amber band on the bar line before the first bar and after the last. */
+  .pages .lm { position: absolute; display: none; pointer-events: none; width: .7%; margin-left: -.35%;
+    border-radius: 3px; background: rgba(224, 168, 74, .45); }
+  .pl-rule { height: 0; margin: 5.2px 4px; border-top: 1px solid var(--rule); }   /* a border, so it survives low zoom */   /* above tempo and sound */
+  .pl-btn { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
+    border-radius: 50%; background: #3a3f46; color: var(--text); cursor: pointer; transition: background-color .12s; }
+  .pl-btn:hover { background: #454b53; }
+  /* Play / pause: drawn in CSS, like the metronome's play button. */
+  #btnPlay { flex: none; position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--accent); color: #1a1a1a; font-size: 0; cursor: pointer; transition: filter .12s; }
+  #btnPlay:hover { filter: brightness(1.1); }
+  #btnPlay::before { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 16px;
+    left: 3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  #btnPlay.on { background: var(--accent-tone); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  #btnPlay.on::before { left: 0; width: 14px; height: 15px; clip-path: none;
+    background: linear-gradient(90deg, currentColor 0 36%, transparent 36% 64%, currentColor 64%); }
+  #btnPlay.loading::before { animation: pl-pulse .8s ease-in-out infinite alternate; }
+  @keyframes pl-pulse { to { opacity: .3; } }
+  .pl-pos { margin-left: auto; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Loop / Count-in / Met: toggle chips like the tab viewer's; on = light fill. */
+  .pl-chip { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center;
+    height: 32px; border-radius: 999px; border: 1px solid #454b53; color: var(--text); font-size: 12.5px;
+    white-space: nowrap; cursor: pointer; user-select: none; transition: background-color .15s, border-color .15s; }
+  .pl-chip:hover { background: var(--hover); }
+  .pl-chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+  .pl-chip:has(input:checked) { background: #d9dcdf; border-color: #d9dcdf; color: #1a1a1a; }
+  .pl-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pl-slider { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  /* The player's own tempo, laid out like the metronome's: − [BPM] + on one row, Tap and the
+     volume on the next. Drag the number sideways to dial it. */
+  .pl-tempo { gap: 8px; }
+  /* − / +: the same pill as Tap (and the same width, 62px). */
+  .pl-bpm-step { flex: none; width: 62px; height: 37px; padding: 0; border: 0; border-radius: 999px;
+    background: #3a3f46; color: var(--text); font: inherit; font-size: 18px; font-weight: 500; cursor: pointer;
+    touch-action: manipulation; transition: background-color .12s; }
+  .pl-bpm-step:hover { background: #454b53; }
+  .pl-bpm-step:active { background: #4f565f; }
+  .pl-bpm-label { margin-left: auto; font-size: 13px; }
+  #plBpm { flex: none; width: 58px; height: 37px; padding: 0 4px; border-radius: 12px; border: 1px solid transparent;
+    background: var(--bg); color: var(--text); font: inherit; font-size: 18px; text-align: center; outline: none;
+    color-scheme: dark; cursor: ew-resize; touch-action: pan-y; -moz-appearance: textfield; }
+  #plBpm::-webkit-inner-spin-button, #plBpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #plBpm:focus, #plBpm.dialing { border-color: var(--accent); }
+  #plTap { flex: none; min-width: 62px; height: 37px; padding: 0 18px; border: 0; border-radius: 999px; background: #3a3f46;
+    color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  #plTap:hover { background: #454b53; }
+  #plTap.lit { background: var(--accent); color: #1a1a1a; }
+  .pl-vol { flex: 1; min-width: 0; font-size: 14px; }   /* same size as Tap, as in the metronome */
+  /* Sound and Swing: exactly half the row each (a 50% basis, so the menu's padding doesn't tip it). */
+  .pl-row:has(#playSound) > * { flex: 1 1 33%; width: 0; min-width: 0; }   /* Guitar | Capo | Swing: thirds */
+  /* The browser's own arrow sits jammed against the pill's rounded end; draw one instead, inset
+     like the text on the left. */
+  #playSound, #plCapo { height: 32px; padding: 0 26px 0 12px; border: 0; border-radius: 999px; outline: none; cursor: pointer;
+    color: var(--text); font: inherit; font-size: 12.5px; color-scheme: dark;
+    -webkit-appearance: none; appearance: none;
+    background: #3a3f46 no-repeat right 11px center / 10px 6px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23e6e6e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); }
+  #playSound:hover, #plCapo:hover { background-color: #454b53; }
+  #playSound option, #plCapo option { background: var(--panel); }
+  .pl-slider input { flex: 1; width: auto; min-width: 0; height: 16px; padding: 0; border: 0; margin: 0;
+    background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .pl-slider input::-webkit-slider-runnable-track { height: 4px; background: #454b53; border-radius: 2px; }
+  .pl-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px;
+    border-radius: 50%; background: #8b929a; border: 0; }
+  .pl-slider input:hover::-webkit-slider-thumb { background: var(--text); }
+  .pl-slider input::-moz-range-track { height: 4px; background: #454b53; border-radius: 2px; }
+  .pl-slider input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #8b929a; border: 0; }
+  .pl-slider input:hover::-moz-range-thumb { background: var(--text); }
   .chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
   .chip small { font-size: 11.5px; color: var(--muted); }
   .chip:has(input:checked) { background: #d9dcdf; border-color: #d9dcdf; color: #1a1a1a; }
@@ -260,6 +375,14 @@
   }
   .pages { padding: 8px 8px 0; width: max-content; min-width: 100%; }
   .pages .row { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+  .pages .pg { position: relative; flex: none; }
+  /* The bar being played, from the tab's player file (box in % of the page), faintly; and the
+     playhead, a line moving evenly through it beat by beat. */
+  .pages .hl { position: absolute; display: none; pointer-events: none; border-radius: 4px;
+    background: rgba(224, 168, 74, .12); box-shadow: 0 0 0 1.5px rgba(224, 168, 74, .5); }
+  .pages .ph { position: absolute; top: -4%; bottom: -4%; width: 2.5px; margin-left: -1.25px;
+    border-radius: 2px; background: #e0961c; box-shadow: 0 0 4px rgba(224, 150, 28, .6); }
+  .app.show-player .pages.playable img { cursor: pointer; }   /* a click plays from that bar */
   .pages img { display: block; flex: none; background: #fff;
     box-shadow: 0 1px 6px rgba(0,0,0,.5); user-select: none; -webkit-user-drag: none; }
   /* Dark pages: the images inverted 90% (light-grey notes on a dark grey page, softer than pure
@@ -302,7 +425,12 @@
   .app.focus.metro-pop .metro .vol input { width: 100%; flex: none; }
 
   /* Narrow screens: the sidebar overlays the tab instead of squeezing it. */
-  .scrim, #barMetro, .collapse, .fab, .head-pdf { display: none; }
+  .scrim, #barMetro, .collapse, .fab { display: none; }
+  /* Download: a round icon at the right of the header row (Tab editor on the left); faded until a tab is open. */
+  .head-pdf { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--muted); }
+  .head-pdf:hover { color: var(--text); background: var(--hover); }
+  .head-pdf svg { width: 20px; height: 20px; }
+  .head-pdf[aria-disabled="true"] { opacity: .35; pointer-events: none; }
 
   /* ---------- phones (portrait, or landscape: short and touch) ----------
      The list slides over the tab with a dimmed backdrop (tap it to close). The top bar keeps only
@@ -322,7 +450,7 @@
     .home-links { align-items: center; flex-wrap: nowrap; padding: 8px 12px 4px 6px; gap: 4px; }
     .home-links .search { order: 0; flex: 1 1 auto; min-width: 0; padding: 0 0 0 10px; }
     /* Download sits at the end of the search row; while searching, the box widens over it. */
-    .chip.pdf { display: none; }
+    .chip.play, .app.show-player.has-play .player { display: none; }
     .head-pdf { order: 1; display: grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden;
       border-radius: 50%; color: var(--text); transition: width .15s ease, opacity .15s ease; }
     .head-pdf:active { background: var(--hover); }
@@ -387,8 +515,7 @@
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none"
           stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <a class="home" href="about.html">‹ Back to JM Photography</a>
-      <a class="home" href="tab-editor.html">✎ Editor</a>
+      <a class="home" href="tab-editor.html">✎ Tab editor</a>
       <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
       <a class="head-pdf" id="headPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
     </div>
@@ -397,7 +524,7 @@
       <label class="chip ic" title="Dark pages: invert the tab's colours (I)" aria-label="Dark pages"><input type="checkbox" id="darkPages"><span class="lbl">Dark pages</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></label>
       <label class="chip ic" title="Show the metronome" aria-label="Metronome"><input type="checkbox" id="showMetro"><span class="lbl">Metronome</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5l3.5 18H6z"/><path d="M7.2 15h9.6"/><path d="M12 15l5-9"/></svg></label>
       <label class="chip ic" title="Tuner (uses the microphone) (T)" aria-label="Tuner"><input type="checkbox" id="showTuner"><span class="lbl">Tuner</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v7a3 3 0 0 0 6 0V3"/><path d="M12 13v8"/></svg></label>
-      <a class="chip ic pdf" id="chipPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg class="ico always" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
+      <label class="chip ic play" title="Show the player (P)" aria-label="Player"><input type="checkbox" id="showPlayer" disabled><span class="lbl">Player</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></label>
     </div>
     <div class="divider"></div>
     <div class="list" id="list"></div>
@@ -435,6 +562,55 @@
       </div>
       <div class="tn-msg" id="tnMsg"></div>
     </div>
+    <div class="player" id="player">
+      <div class="pl-head">
+        <button class="card-title" id="plHead" aria-expanded="true">Player<span class="chev" aria-hidden="true"></span></button>
+        <span class="pl-pos" id="plPos"></span>
+      </div>
+      <div class="pl-row pl-transport">
+        <button class="pl-btn" id="plPrev" title="Previous measure"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.5v13a.8.8 0 0 1-1.2.7L8.6 12.7a.8.8 0 0 1 0-1.4l9.2-6.5a.8.8 0 0 1 1.2.7z"/></svg></button>
+        <button id="btnPlay" title="Play (Alt+P)">Play</button>
+        <button class="pl-btn" id="plNext" title="Next measure"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.5v13a.8.8 0 0 0 1.2.7l9.2-6.5a.8.8 0 0 0 0-1.4L6.2 4.8A.8.8 0 0 0 5 5.5z"/></svg></button>
+        <button class="pl-btn" id="plRewind" title="Back to the start (in Select bars: the first selected bar)" aria-label="Back to the start"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 6.2v11.6a.7.7 0 0 1-1.1.6L3.3 12.6a.7.7 0 0 1 0-1.2l7.6-5.8a.7.7 0 0 1 1.1.6zM21 6.2v11.6a.7.7 0 0 1-1.1.6l-7.6-5.8a.7.7 0 0 1 0-1.2l7.6-5.8a.7.7 0 0 1 1.1.6z"/></svg></button>
+      </div>
+      <div class="pl-seg" role="radiogroup" aria-label="What to play">
+        <label title="Play the whole tab, in playing order"><input type="radio" name="plMode" value="all" id="plModeAll">Whole tab</label>
+        <label title="Play only the bars set below (marked on the page). Click a bar to start the range there, Shift+click to end it"><input type="radio" name="plMode" value="bars" id="plModeBars">Select bars</label>
+      </div>
+      <div class="pl-row pl-range">
+        <span class="pl-step"><button id="plFromDown" aria-label="Start one bar earlier" title="Start one bar earlier"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button><b id="plFrom">1</b><button id="plFromUp" aria-label="Start one bar later" title="Start one bar later"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button></span>
+        <span>to</span>
+        <span class="pl-step"><button id="plToDown" aria-label="End one bar earlier" title="End one bar earlier"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button><b id="plTo">1</b><button id="plToUp" aria-label="End one bar later" title="End one bar later"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button></span>
+        <button class="pl-btn pl-here" id="plHere" title="Set the bars to the bar being played (or paused at)" aria-label="Set the bars to the current bar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+      </div>
+      <div class="pl-row">
+        <label class="pl-chip" title="Repeat: the whole tab, or the bars when Select bars is chosen"><input type="checkbox" id="plLoop">Loop</label>
+        <label class="pl-chip" title="Four clicks before the music starts"><input type="checkbox" id="plCount">Count-in</label>
+        <label class="pl-chip" title="Play a metronome click along with the tab"><input type="checkbox" id="plClick">Met</label>
+      </div>
+      <div class="pl-rule"></div>
+      <div class="pl-row pl-tempo">
+        <button class="pl-bpm-step" id="plBpmDown" title="5 BPM slower" aria-label="5 BPM slower"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
+        <input id="plBpm" type="number" min="30" max="300" step="1" title="Playback tempo. Drag sideways to dial it; ↑/↓ change it by 1">
+        <button class="pl-bpm-step" id="plBpmUp" title="5 BPM faster" aria-label="5 BPM faster"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button>
+        <span class="pl-bpm-label">BPM</span>
+      </div>
+      <div class="pl-row">
+        <button id="plTap" title="Tap the beat a few times to set the playback tempo">Tap</button>
+        <label class="pl-slider pl-vol" title="Playback volume">Vol <input type="range" id="plVol" min="0" max="1" step="0.01"></label>
+      </div>
+      <div class="pl-row">
+        <select id="playSound" title="Guitar sound">
+          <option value="FluidR3_GM">Guitar 1</option>
+          <option value="MusyngKite">Guitar 2</option>
+          <option value="FatBoy">Guitar 3</option>
+        </select>
+        <select id="plCapo" title="Capo: the tab's frets are counted from the capo, so playback sounds that many semitones higher">
+          <option value="0">No capo</option><option value="1">Capo 1</option><option value="2">Capo 2</option><option value="3">Capo 3</option><option value="4">Capo 4</option><option value="5">Capo 5</option><option value="6">Capo 6</option><option value="7">Capo 7</option>
+        </select>
+        <label class="pl-chip" title="Swing: play pairs of eighth notes long-short (a triplet feel). Set from the tab when it opens"><input type="checkbox" id="plSwing">Swing</label>
+      </div>
+    </div>
     <div class="metro">
       <button id="bpmDown" class="bpm-step" title="5 BPM slower" aria-label="5 BPM slower"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
       <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> <span class="bpm-label">BPM</span>
@@ -454,6 +630,7 @@
         <span class="k"><kbd>D</kbd></span><span>two-page view</span>
         <span class="k"><kbd>I</kbd></span><span>dark pages</span>
         <span class="k"><kbd>T</kbd></span><span>tuner</span>
+        <span class="k"><kbd>P</kbd></span><span>player: play / pause (originals)</span>
         <span class="k"><kbd>←</kbd><kbd>→</kbd><kbd>[</kbd><kbd>]</kbd></span><span>previous / next tab</span>
         <span class="k"><kbd>+</kbd><kbd>-</kbd><kbd>0</kbd></span><span>zoom (or Ctrl+scroll)</span>
         <span class="k"><kbd>Space</kbd><kbd>PgDn</kbd></span><span>scroll</span>
@@ -639,16 +816,21 @@ function open(path) {
   $("title").innerHTML = `${escapeHtml(t.title)}<small>${escapeHtml(folderLabel(t.folder))}</small>`;
   document.title = t.title + " · Tabs";
   // Download chip: opens the tab's PDF (page images, on pCloud) to save or print.
-  for (const a of [$("chipPdf"), $("headPdf")]) {
+  for (const a of [$("headPdf")]) {
     a.setAttribute("aria-disabled", t.pdf ? "false" : "true");
     if (t.pdf) a.href = base + t.path + "/" + encodeURIComponent(t.pdf); else a.removeAttribute("href");
   }
   paint();
   if (isNarrow()) app.classList.add("hide-sidebar");
+  plOpen(t);
 
   $("placeholder").style.display = "none";
   pagesEl.innerHTML = "";
   t.pages.forEach((page, i) => {
+    // Each page in a box with the player's bar highlight over it.
+    const pg = document.createElement("div");
+    pg.className = "pg";
+    pg.innerHTML = '<div class="hl"><div class="ph"></div></div><div class="lm"></div><div class="lm"></div>';
     const img = document.createElement("img");
     img.alt = `${t.title}, page ${i + 1}`;
     img.dataset.ratio = page.ratio;
@@ -670,7 +852,9 @@ function open(path) {
       $("placeholder").style.display = "grid";
     };
     img.src = pageUrl(t, page);
-    pagesEl.appendChild(img);
+    img.addEventListener("click", (e) => plSeekClick(i + 1, e));
+    pg.prepend(img);
+    pagesEl.appendChild(pg);
   });
   layout();
   viewer.scrollTop = 0;
@@ -707,7 +891,7 @@ function layout(again) {
   for (let i = 0; i < imgs.length; i += inRow) {
     const row = document.createElement("div");
     row.className = "row";
-    imgs.slice(i, i + inRow).forEach(img => row.appendChild(img));
+    imgs.slice(i, i + inRow).forEach(img => row.appendChild(img.parentElement));
     pagesEl.appendChild(row);
   }
   // Sizing the pages can bring in a vertical scrollbar that narrows the viewer; fit again once.
@@ -903,7 +1087,7 @@ q.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target === q || e.target.closest(".metro, .tuner") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target === q || e.target.closest(".metro, .tuner, .player") || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "/") {
     e.preventDefault();
@@ -917,6 +1101,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "d") toggleTwo();
   else if (k === "i") setDark(!pagesEl.classList.contains("dark"));
   else if (k === "t") setTunerShown(!app.classList.contains("show-tuner"));
+  else if (k === "p" && !isNarrow() && plSong) { if (!plShow.checked) setPlayerShown(true); plToggle(); }
   else if (k === "[" || k === "arrowleft") { e.preventDefault(); step(-1); }
   else if (k === "]" || k === "arrowright") { e.preventDefault(); step(1); }
   else if (k === "+" || k === "=") setZoom(zoom * 1.15);
@@ -1391,6 +1576,577 @@ $("fabMenu").onclick = toggleSidebar;
 }
 if (isNarrow()) q.placeholder = "Search tabs…";
 load();
+// ---------- player (originals) ----------
+// The same player card as the tab editor's. Tabs made with data/text_tab_to_pdf.py come with a
+// player file (data/play/..., "play" in tabs.json): every note in playing order (repeats, D.S.,
+// coda already worked out), with ties, slides, hammer-ons and dead notes, swing and any
+// ritardando, plus where each bar sits on the page images. Times there are in sixteenths ("P").
+// Sounds: the editor's nylon-guitar samples (the sound setting is shared with it), with a
+// plucked-string synth if they can't load. The Player chip shows the card. While playing, the
+// bar being played is highlighted, with a line moving through it, and kept in view; a click on
+// a bar plays from there (in Select bars: sets the range, Shift+click its end).
+const PL_FONTS = ["FluidR3_GM", "MusyngKite", "FatBoy"];
+const PL_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const PL_LOOKAHEAD = 0.15;     // seconds of notes scheduled ahead
+const PL_SWING = 8 / 3;        // swung: the off-beat eighth falls on a triplet's last third
+const PL_HOLD = 2.8;           // sixteenths the closing downbeat rings after Select bars (no loop)
+let plSong = null;             // the open tab's player file
+let plRun = null;              // the playback in progress
+let plAt = 0;                  // where Play starts (P)
+let plFrom = 0, plTo = 0;      // Select bars: first and last printed bar (indexes into song.bars)
+let plCtx = null, plOut = null;
+const plBuffers = new Map();   // "font:midi" -> Promise<AudioBuffer>
+const plFiles = new Map();     // player file path -> Promise<data>
+const plBpmEl = $("plBpm"), plBtn = $("btnPlay"), plShow = $("showPlayer");
+const plBars = () => $("plModeBars").checked;
+
+// Loop / Count-in / Met, volume, sound, Whole tab / Select bars: remembered in this browser (the
+// sound is the tab editor's setting, so both play the same guitar). Tempo, swing and capo
+// start from the tab each time one opens.
+const PL_PREF = { plLoop: "playerLoop", plCount: "playerCountIn", plClick: "playerClick" };
+for (const [id, key] of Object.entries(PL_PREF)) {
+  $(id).checked = localStorage.getItem(key) === null ? id === "plCount" : localStorage.getItem(key) === "1";
+  $(id).addEventListener("change", (e) => {
+    localStorage.setItem(key, e.target.checked ? "1" : "0");
+    if (id !== "plCount") plRestart();
+  });
+}
+$("plSwing").addEventListener("change", () => plRestart());
+$("plCapo").addEventListener("change", () => plRestart());
+{
+  const sound = $("playSound"), saved = localStorage.getItem("tabEditor.playSound");
+  sound.value = PL_FONTS.includes(saved) ? saved : PL_FONTS[0];
+  sound.addEventListener("change", () => { localStorage.setItem("tabEditor.playSound", sound.value); plRestart(); });
+}
+let plVol = parseFloat(localStorage.getItem("playerVolume"));
+if (!(plVol >= 0 && plVol <= 1)) plVol = 0.8;
+$("plVol").value = plVol;
+const plGain = () => 0.9 * plVol * plVol;   // squared so the slider feels even to the ear
+$("plVol").addEventListener("input", (e) => {
+  plVol = +e.target.value;
+  localStorage.setItem("playerVolume", plVol);
+  if (plOut) plOut.gain.setTargetAtTime(plGain(), plCtx.currentTime, 0.02);
+});
+
+// The Player chip: shows the card (remembered); greyed out for tabs without a player file.
+function setPlayerShown(on) {
+  app.classList.toggle("show-player", on);
+  plShow.checked = on;
+  localStorage.setItem("showPlayer", on ? "1" : "0");
+  if (!on) { plPause(); plHighlight(null); }   // closed: no highlight, playhead or bar marks on the pages
+  plShowMarks();
+}
+plShow.addEventListener("change", (e) => setPlayerShown(e.target.checked));
+setPlayerShown(localStorage.getItem("showPlayer") === "1");
+// The card's title folds it away, as in the editor (open each time the page loads).
+$("plHead").onclick = () => {
+  const shut = $("player").classList.toggle("collapsed");
+  $("plHead").setAttribute("aria-expanded", !shut);
+};
+
+function plOpen(t) {
+  plStop();
+  plSong = null;
+  plAt = 0;
+  app.classList.toggle("has-play", !!t.play);
+  pagesEl.classList.remove("playable");
+  plShow.disabled = true;
+  plShow.closest("label").title = t.play ? "Show the player (P)" : "No player for this tab (only the original arrangements have one)";
+  $("plPos").textContent = "";
+  if (!t.play) return;
+  if (!plFiles.has(t.play)) {
+    plFiles.set(t.play, fetch(t.play).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(err => { console.error(err); plFiles.delete(t.play); return null; }));
+  }
+  plFiles.get(t.play).then(song => {
+    if (current !== t || !song) return;
+    plSong = song;
+    plBpmEl.value = song.tempo;
+    $("plSwing").checked = !!song.swing;
+    $("plCapo").value = "0";
+    plFrom = plTo = 0;
+    plShow.disabled = false;
+    pagesEl.classList.add("playable");
+    plShowRange();
+    plShowPos(0);
+  });
+}
+
+// ---------- sound ----------
+function plAudio() {
+  if (!plCtx) {
+    plCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const soft = plCtx.createBiquadFilter();   // a soft, warm nylon tone
+    soft.type = "lowpass";
+    soft.frequency.value = 4200;
+    soft.Q.value = 0.5;
+    plOut = plCtx.createGain();
+    plOut.gain.value = plGain();
+    plOut.connect(soft).connect(plCtx.destination);
+  }
+  plCtx.resume();
+}
+function plSample(font, midi) {
+  const key = font + ":" + midi;
+  if (!plBuffers.has(key)) {
+    const name = PL_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+    const url = `https://gleitz.github.io/midi-js-soundfonts/${font}/acoustic_guitar_nylon-mp3/${name}.mp3`;
+    plBuffers.set(key, fetch(url)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, fail) => plCtx.decodeAudioData(b, ok, fail)))
+      .catch(() => { plBuffers.delete(key); return plPluck(midi); }));
+  }
+  return plBuffers.get(key);
+}
+function plPluck(midi) {   // Karplus-Strong plucked string, softened
+  const sr = plCtx.sampleRate, f = 440 * 2 ** ((midi - 69) / 12);
+  const len = Math.floor(sr * 3), N = Math.max(2, Math.round(sr / f));
+  const buf = plCtx.createBuffer(1, len, sr), d = buf.getChannelData(0), ring = new Float32Array(N);
+  for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
+  for (let pass = 0; pass < 3; pass++) for (let i = 1; i < N; i++) ring[i] = (ring[i] + ring[i - 1]) / 2;
+  for (let i = 0, p = 0; i < len; i++) {
+    const a = ring[p], b = ring[(p + 1) % N];
+    d[i] = a * 0.6;
+    ring[p] = (a + b) * 0.4985;
+    p = (p + 1) % N;
+  }
+  return buf;
+}
+function plClick(t, accent) {
+  const o = plCtx.createOscillator(), g = plCtx.createGain();
+  o.frequency.value = accent ? 2000 : 1500;
+  const v = Math.max(0.0002, plGain() * (accent ? 0.5 : 0.35));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(plCtx.destination);
+  o.start(t); o.stop(t + 0.06);
+  return { src: o, g, stopAt: t + 0.06 };
+}
+
+// ---------- timing ----------
+// T[k]: seconds from the song's start to sixteenth k, at this tempo, with swing and the
+// ritardando. Within a sixteenth time runs evenly, so positions in between interpolate.
+function plTable(song, bpm, swing) {
+  const warp = (s) => {
+    if (!swing) return s;
+    const q = Math.floor(s / 4) * 4, b = s - q;
+    return q + (b < 2 ? b * PL_SWING / 2 : PL_SWING + (b - 2) * (4 - PL_SWING) / 2);
+  };
+  const [r0, r1, rEnd] = song.rit || [Infinity, Infinity, 1];
+  const n = Math.ceil(song.end + PL_HOLD) + 2, T = new Float64Array(n + 1);
+  for (let k = 0; k < n; k++) {
+    const x = k + 0.5;
+    const f = x <= r0 ? 1 : 1 - (1 - rEnd) * Math.min(1, (x - r0) / Math.max(1, r1 - r0));
+    T[k + 1] = T[k] + (warp(k + 1) - warp(k)) * 15 / (bpm * f);
+  }
+  return T;
+}
+const plSec = (T, p) => {
+  const k = Math.max(0, Math.min(T.length - 2, Math.floor(p)));
+  return T[k] + (T[k + 1] - T[k]) * (p - k);
+};
+function plPosOf(T, sec) {   // inverse of plSec
+  let lo = 0, hi = T.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= sec) lo = mid; else hi = mid; }
+  return lo + (sec - T[lo]) / ((T[lo + 1] - T[lo]) || 1);
+}
+// The playing-order entry ([printed bar, start, length]) holding position p, and its index.
+function plEntryIndex(song, p) {
+  const o = song.order;
+  let lo = 0, hi = o.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (o[mid][1] <= p + 1e-9) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+const plEntry = (song, p) => song.order[plEntryIndex(song, p)];
+// What plays: [A, B) = the whole tab, or in Select bars from the first time bar plFrom is
+// played to the end of the next time bar plTo is.
+function plRange(song) {
+  if (!plBars()) return [0, song.total];
+  const o = song.order;
+  let i = o.findIndex(e => e[0] === plFrom);
+  if (i < 0) i = 0;
+  let j = o.findIndex((e, k) => k >= i && e[0] === plTo);
+  if (j < 0) j = o.length - 1;
+  return [o[i][1], o[j][1] + o[j][2]];
+}
+
+// ---------- playback ----------
+function plSetButton(state) {
+  plBtn.classList.toggle("on", state === "play");
+  plBtn.classList.toggle("loading", state === "load");
+  plBtn.title = state === "play" ? "Pause (P)" : "Play (P)";
+}
+const plBpm = () => Math.min(300, Math.max(30, Math.round(+plBpmEl.value || plSong?.tempo || 100)));
+
+// Play from position `from` (a lap of [A, B), then again from A when looping).
+async function plPlay(from = plAt, countIn = $("plCount").checked) {
+  const song = plSong;
+  if (!song || plRun) return;
+  plAudio();
+  const [A, B] = plRange(song), loop = $("plLoop").checked, bars = plBars();
+  if (from < A - 1e-9 || from >= B - 1e-9) from = A;
+  const capo = +$("plCapo").value || 0;
+  // One lap's notes; looping or playing bars, notes stop at B.
+  const list = song.notes.filter(n => n[0] >= A - 1e-9 && n[0] < B - 1e-9)
+    .map(n => { const m = n.slice(); m[2] += capo; if (loop || bars) m[1] = Math.min(m[1], B); return m; });
+  // Select bars without Loop: finish on the next bar's downbeat, held briefly.
+  const tail = bars && !loop && B < song.total - 1e-9 ? B : null;
+  if (tail !== null)
+    for (const n of song.notes) if (Math.abs(n[0] - B) < 1e-9) { const m = n.slice(); m[2] += capo; m[1] = Math.min(m[1], B + PL_HOLD); list.push(m); }
+  const clicks = [];
+  if ($("plClick").checked)
+    for (const [, at, len] of song.order)
+      for (let b = 0; b < len - 1e-9; b += 4) if (at + b >= A - 1e-9 && at + b < B - 1e-9) clicks.push([at + b, b === 0]);
+
+  const run = plRun = { song, from, A, B, loop, tail, list, clicks, sources: [], bar: null, lap: 0, i: 0, ci: 0, clickLap: 0 };
+  plSetButton("load");
+  const font = $("playSound").value;
+  const midis = [...new Set(list.map(n => n[2]))];
+  const bufs = await Promise.all(midis.map(m => plSample(font, m)));
+  if (plRun !== run) return;   // stopped while loading
+  run.buf = new Map(midis.map((m, k) => [m, bufs[k]]));
+  run.T = plTable(song, plBpm(), $("plSwing").checked);
+  run.L = plSec(run.T, B) - plSec(run.T, A);        // one lap, in seconds
+  run.first = plSec(run.T, B) - plSec(run.T, from); // the first (partial) lap
+  run.i = list.findIndex(n => n[0] >= from - 1e-9);
+  if (run.i < 0) run.i = list.length;
+  run.ci = clicks.findIndex(c => c[0] >= from - 1e-9);
+  if (run.ci < 0) run.ci = clicks.length;
+  run.stopP = tail !== null ? tail + PL_HOLD : bars ? B : song.end;
+  const beat = 60 / plBpm(), lead = countIn ? 4 * beat : 0;
+  run.t0 = plCtx.currentTime + 0.08 + lead;          // when position `from` sounds
+  for (let k = 0; countIn && k < 4; k++) run.sources.push(plClick(run.t0 - lead + k * beat, k === 0));
+  plSetButton("play");
+  run.timer = setInterval(plTick, 25);
+  plTick();
+  run.raf = requestAnimationFrame(plDraw);
+}
+// Clock time of position p in lap `lap` (lap 0 starts at `from`, later laps at A).
+const plTime = (run, p, lap = 0) => lap === 0
+  ? run.t0 + plSec(run.T, p) - plSec(run.T, run.from)
+  : run.t0 + run.first + (lap - 1) * run.L + plSec(run.T, p) - plSec(run.T, run.A);
+// Song position now (the start position during the count-in).
+function plNow(run) {
+  const dt = plCtx.currentTime - run.t0;
+  if (dt <= 0) return run.from;
+  if (!run.loop || dt < run.first || run.L <= 0) return plPosOf(run.T, plSec(run.T, run.from) + dt);
+  const into = (dt - run.first) % run.L;
+  return plPosOf(run.T, plSec(run.T, run.A) + into);
+}
+
+function plTick() {
+  const run = plRun;
+  if (!run) return;
+  const now = plCtx.currentTime, notes = run.list;
+  for (;;) {
+    if (run.i >= notes.length) {
+      if (!run.loop || !notes.length || run.L <= 0) break;
+      run.lap++; run.i = 0;
+    }
+    const [at, end, midi, vel, glides, dead] = notes[run.i];
+    if (plTime(run, at, run.lap) >= now + PL_LOOKAHEAD) break;
+    run.i++;
+    const t = Math.max(now, plTime(run, at, run.lap));
+    const src = plCtx.createBufferSource(), g = plCtx.createGain();
+    src.buffer = run.buf.get(midi);
+    g.gain.setValueAtTime(vel, t);
+    let stop;
+    if (dead) {   // a dead note: just the pluck, muted at once
+      g.gain.setTargetAtTime(0, t + 0.025, 0.012);
+      stop = t + 0.15;
+    } else {
+      const e = Math.max(t + 0.05, plTime(run, end, run.lap));
+      g.gain.setTargetAtTime(0, e, 0.05);   // a finger damping the string
+      stop = e + 0.4;
+      // Slides: the string glides to each new pitch in a short sweep.
+      let rate = 1;
+      for (const [gp, semis] of glides || []) {
+        const gt = plTime(run, gp, run.lap);
+        src.playbackRate.setValueAtTime(rate, Math.max(t, gt - 0.07));
+        rate = 2 ** (semis / 12);
+        src.playbackRate.linearRampToValueAtTime(rate, Math.max(t + 0.001, gt));
+      }
+    }
+    src.connect(g).connect(plOut);
+    src.start(t);
+    src.stop(stop);
+    run.sources.push({ src, g, stopAt: stop });
+  }
+  for (;;) {
+    if (run.ci >= run.clicks.length) {
+      if (!run.loop || !run.clicks.length || run.L <= 0) break;
+      run.clickLap++; run.ci = 0;
+    }
+    const [at, accent] = run.clicks[run.ci], lap = run.clickLap;
+    if (plTime(run, at, lap) >= now + PL_LOOKAHEAD) break;
+    run.ci++;
+    run.sources.push(plClick(Math.max(now, plTime(run, at, lap)), accent));
+  }
+  run.sources = run.sources.filter(s => s.stopAt > now);
+  if (!run.loop && now > plTime(run, run.stopP) + 0.3) {
+    plStop();
+    plAt = run.A;
+    plHighlight(null);
+    plShowPos(plAt);
+  }
+}
+
+function plSilence(run) {
+  clearInterval(run.timer);
+  cancelAnimationFrame(run.raf);
+  if (!plCtx) return;
+  const now = plCtx.currentTime;
+  for (const { src, g } of run.sources) {
+    g.gain.cancelScheduledValues(now);
+    g.gain.setTargetAtTime(0, now, 0.03);
+    try { src.stop(now + 0.2); } catch {}
+  }
+}
+function plPause() {
+  const run = plRun;
+  if (!run) return;
+  plRun = null;
+  plSilence(run);
+  if (run.T) plAt = plNow(run);
+  plSetButton("stop");
+}
+function plStop() {
+  const run = plRun;
+  plRun = null;
+  if (run) plSilence(run);
+  plSetButton("stop");
+}
+const plToggle = () => { if (plRun) plPause(); else if (plSong) plPlay(); };
+// After a change to Loop, Met, Swing, capo, the sound, the tempo or the bars: carry on from
+// the same spot.
+function plRestart() {
+  if (!plRun?.T) return;
+  const p = plNow(plRun);
+  plStop();
+  plPlay(p, false);
+}
+// "Bar 7 / 25" in the card's corner: the printed bar at position p, of the tab's last bar.
+function plShowPos(p) {
+  if (!plSong) return;
+  const nums = plSong.numbers || [];
+  const n = nums[plEntry(plSong, p)[0]];
+  $("plPos").textContent = n === undefined ? "" : `Bar ${n} / ${nums[nums.length - 1]}`;
+}
+// Jump to position p: playing on from there if playing, else Play starts there.
+function plSeek(p) {
+  const playing = !!plRun;
+  plStop();
+  plAt = p;
+  plHighlight(plEntry(plSong, p)[0]);
+  plPlayhead(p);
+  plShowPos(p);
+  if (playing) plPlay(p, false);
+}
+
+// ---------- the bar highlight and playhead ----------
+function plDraw() {
+  const run = plRun;
+  if (!run) return;
+  run.raf = requestAnimationFrame(plDraw);
+  if (!run.T) return;
+  // Select bars (no loop): on the closing downbeat the line waits at the last bar's end, and
+  // the highlight stays on that bar until both go when the player stops.
+  let p = plNow(run);
+  if (run.tail !== null && p >= run.B - 1e-6) p = run.B - 1e-6;
+  const bar = plEntry(run.song, p)[0];
+  if (bar !== run.bar) { run.bar = bar; plHighlight(bar, true); plShowPos(p); }
+  plPlayhead(p);
+}
+const plPage = (n) => pagesEl.querySelectorAll(".pg")[n - 1];
+// Show printed bar `bar` (null: none); follow: scroll it into view if it isn't.
+function plHighlight(bar, follow = false) {
+  pagesEl.querySelectorAll(".hl").forEach(h => { h.style.display = "none"; });
+  const box = bar === null || !plSong ? null : plSong.bars[bar];
+  if (!box) return;
+  const [page, x, y, w, h] = box, pad = 0.006;
+  const hl = plPage(page)?.querySelector(".hl");
+  if (!hl) return;
+  Object.assign(hl.style, { display: "block", left: (x - pad) * 100 + "%", top: (y - pad) * 100 + "%",
+    width: (w + 2 * pad) * 100 + "%", height: (h + 2 * pad) * 100 + "%" });
+  if (!follow) return;
+  const r = hl.getBoundingClientRect(), v = viewer.getBoundingClientRect();
+  if (r.top < v.top || r.bottom > v.bottom)
+    viewer.scrollBy({ top: r.top - v.top - v.height * 0.2, behavior: "smooth" });
+  if (r.left < v.left || r.right > v.right)
+    viewer.scrollBy({ left: r.left - v.left - v.width * 0.1, behavior: "smooth" });
+}
+// The playhead at position p: across the bar's box in step with the beats (not with the
+// notes' printed places, so only roughly over them). PL_INSET: room at either end of the
+// bar before its first and after its last note, in % of the bar. PL_LEAD: how far (px) the line
+// runs ahead, so it reaches each note a touch before it sounds rather than after.
+const PL_INSET = 5, PL_LEAD = 8;
+function plPlayhead(p) {
+  const [bar, at, len] = plEntry(plSong, p);
+  const ph = plSong.bars[bar] && plPage(plSong.bars[bar][0])?.querySelector(".ph");
+  if (!ph) return;
+  const f = Math.min(1, Math.max(0, (p - at) / len));
+  ph.style.left = `calc(${PL_INSET + f * (100 - 2 * PL_INSET)}% + ${PL_LEAD}px)`;
+}
+
+// ---------- Select bars ----------
+// The range's ends marked on the pages: the bar line before the first bar and after the last.
+function plShowMarks() {
+  pagesEl.querySelectorAll(".lm").forEach(m => { m.style.display = "none"; });
+  if (!plSong || !plBars() || !app.classList.contains("show-player")) return;
+  const mark = (bar, right, k) => {
+    const box = plSong.bars[bar];
+    const m = box && plPage(box[0])?.querySelectorAll(".lm")[k];
+    if (!m) return;
+    const [, x, y, w, h] = box;
+    Object.assign(m.style, { display: "block", left: (right ? x + w : x) * 100 + "%",
+      top: (y - 0.012) * 100 + "%", height: (h + 0.024) * 100 + "%" });
+  };
+  mark(plFrom, false, 0);
+  mark(plTo, true, 1);
+}
+function plShowRange() {
+  const nums = plSong?.numbers || [];
+  $("plFrom").textContent = nums[plFrom] ?? plFrom + 1;
+  $("plTo").textContent = nums[plTo] ?? plTo + 1;
+  plShowMarks();
+}
+// A change applies at once (playing outside the new range jumps to its start).
+function plSetRange(from, to) {
+  if (!plSong) return;
+  const n = plSong.bars.length;
+  plFrom = Math.min(Math.max(0, from), n - 1);
+  plTo = Math.min(Math.max(plFrom, to), n - 1);
+  plShowRange();
+  if (plRun) plRestart();
+  else if (plBars()) { const [A, B] = plRange(plSong); if (plAt < A || plAt >= B) plSeek(A); }
+}
+$("plFromDown").onclick = () => plSetRange(plFrom - 1, plTo);
+$("plFromUp").onclick = () => plSetRange(plFrom + 1, Math.max(plTo, plFrom + 1));
+$("plToDown").onclick = () => plSetRange(Math.min(plFrom, plTo - 1), plTo - 1);
+$("plToUp").onclick = () => plSetRange(plFrom, plTo + 1);
+// ⌖: the bars become the bar being played (or paused at).
+const plCurrentBar = () => plEntry(plSong, plRun?.T ? plNow(plRun) : plAt)[0];
+$("plHere").onclick = () => { if (plSong) { const b = plCurrentBar(); plSetRange(b, b); } };
+{
+  const mode = localStorage.getItem("playerMode") === "bars" ? "bars" : "all";
+  $(mode === "bars" ? "plModeBars" : "plModeAll").checked = true;
+  for (const r of document.querySelectorAll('input[name="plMode"]')) {
+    r.addEventListener("change", () => {
+      localStorage.setItem("playerMode", r.value);
+      if (!plSong) return;
+      if (r.value === "bars") { const b = plCurrentBar(); plSetRange(b, b); return; }
+      plShowMarks();
+      plSeek(0);   // back to Whole tab: from the top
+    });
+  }
+}
+
+// A click on a bar of the page. Whole tab: play from that bar (its first time through, or the
+// next time after where the player is, when the bar comes round more than once). Select bars:
+// the range starts and ends there; Shift+click moves just its end.
+function plSeekClick(page, e) {
+  if (!plSong || !app.classList.contains("show-player")) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  const bar = plSong.bars.findIndex(b => b && b[0] === page &&
+    fx >= b[1] && fx <= b[1] + b[3] && fy >= b[2] - 0.03 && fy <= b[2] + b[4] + 0.03);
+  if (bar < 0) return;
+  if (plBars()) {
+    if (e.shiftKey) plSetRange(Math.min(plFrom, bar), Math.max(plFrom, bar));
+    else plSetRange(bar, bar);
+    if (!plRun) plSeek(plRange(plSong)[0]);
+    return;
+  }
+  const now = plRun?.T ? plNow(plRun) : plAt;
+  const times = plSong.order.filter(o => o[0] === bar).map(o => o[1]);
+  plSeek(times.find(t => t > now + 1e-9) ?? times[0]);
+}
+
+// ---------- transport ----------
+plBtn.onclick = plToggle;
+// ⏮⏮: back to the start, or in Select bars to the first selected bar.
+$("plRewind").onclick = () => { if (plSong) plSeek(plRange(plSong)[0]); };
+// Previous / next bar, in playing order ("previous" from well inside a bar: its start first).
+function plStepBar(dir) {
+  if (!plSong) return;
+  const p = plRun?.T ? plNow(plRun) : plAt, o = plSong.order;
+  let k = plEntryIndex(plSong, p);
+  if (dir < 0 && p - o[k][1] > 1.5) dir = 0;
+  k = Math.max(0, Math.min(o.length - 1, k + dir));
+  plSeek(o[k][1]);
+}
+$("plPrev").onclick = () => plStepBar(-1);
+$("plNext").onclick = () => plStepBar(1);
+
+// ---------- tempo ----------
+// The tab's own tempo when it opens. A change applies at once while playing.
+function plSetBpm(v, show = true) {
+  v = Math.round(Math.min(300, Math.max(30, v)));
+  if (show) plBpmEl.value = v;
+  plRestart();
+}
+plBpmEl.addEventListener("change", () => plSetBpm(plBpm()));
+plBpmEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") return plBpmEl.blur();
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  e.preventDefault();
+  plSetBpm(plBpm() + (e.key === "ArrowUp" ? 1 : -1));
+});
+plBpmEl.addEventListener("wheel", (e) => {
+  if (document.activeElement !== plBpmEl || !e.deltaY) return;
+  e.preventDefault();
+  plSetBpm(plBpm() + (e.deltaY < 0 ? 1 : -1));
+}, { passive: false });
+// − / +: to the next multiple of 5 (72 -> 75 -> 80).
+$("plBpmUp").onclick = () => plSetBpm(Math.floor(plBpm() / 5) * 5 + 5);
+$("plBpmDown").onclick = () => plSetBpm(Math.ceil(plBpm() / 5) * 5 - 5);
+// Drag the number sideways: 1 BPM per 6 px (applied on release). A press that barely moves
+// just selects the box.
+{
+  const PX = 6;
+  let x0 = null, b0 = 0, moved = false;
+  plBpmEl.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    x0 = e.clientX; b0 = plBpm(); moved = false;
+    plBpmEl.setPointerCapture(e.pointerId);
+  });
+  plBpmEl.addEventListener("pointermove", (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) < 4) return;
+    moved = true;
+    plBpmEl.classList.add("dialing");
+    plBpmEl.value = Math.round(Math.min(300, Math.max(30, b0 + dx / PX)));
+  });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null;
+    plBpmEl.classList.remove("dialing");
+    if (moved) plSetBpm(plBpm());
+    else { plBpmEl.focus(); plBpmEl.select(); }
+  };
+  plBpmEl.addEventListener("pointerup", end);
+  plBpmEl.addEventListener("pointercancel", end);
+}
+// Tap: the average of the last few taps; a pause over 2.5 s starts a new count.
+{
+  const tap = $("plTap");
+  let taps = [], timer = 0;
+  tap.addEventListener("pointerdown", () => {
+    tap.classList.add("lit");
+    setTimeout(() => tap.classList.remove("lit"), 120);
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
+    taps.push(now);
+    taps = taps.slice(-8);
+    if (taps.length < 2) return;
+    plBpmEl.value = Math.round(Math.min(300, Math.max(30, 60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)))));
+    clearTimeout(timer);
+    timer = setTimeout(() => plSetBpm(plBpm()), 600);   // once the tapping stops
+  });
+}
 </script>
 </body>
 </html>

@@ -167,7 +167,7 @@
   #btnPlay.loading::before { animation: pl-pulse .8s ease-in-out infinite alternate; }
   @keyframes pl-pulse { to { opacity: .3; } }
   .pl-pos { margin-left: auto; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  /* Loop / Count-in / Click: toggle chips like the tab viewer's; on = light fill. */
+  /* Loop / Count-in / Met: toggle chips like the tab viewer's; on = light fill. */
   .pl-chip { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center;
     height: 32px; border-radius: 999px; border: 1px solid #454b53; color: var(--text); font-size: 12.5px;
     white-space: nowrap; cursor: pointer; user-select: none; transition: background-color .15s, border-color .15s; }
@@ -394,7 +394,7 @@
       <div class="pl-row">
         <label class="pl-chip" title="Repeat: the whole tab, or the bars when Bars is chosen"><input type="checkbox" id="plLoop">Loop</label>
         <label class="pl-chip" title="Click one bar before the music starts"><input type="checkbox" id="plCount">Count-in</label>
-        <label class="pl-chip" title="Play a metronome click along with the tab"><input type="checkbox" id="plClick">Click</label>
+        <label class="pl-chip" title="Play a metronome click along with the tab"><input type="checkbox" id="plClick">Met</label>
       </div>
       <div class="pl-rule"></div>
       <div class="pl-row pl-tempo">
@@ -2280,7 +2280,7 @@ function pbPluck(midi) {
 // ---------- player ----------
 // The player card in the sidebar. Play starts from the measure at the cursor (or resumes where it
 // was paused, if the cursor hasn't moved). Loop repeats the bars set in the card (shown boxed in the
-// tab); Count-in clicks one bar first; Click plays a metronome along. The player has its
+// tab); Count-in clicks one bar first; Met plays a metronome along. The player has its
 // own BPM (− / + / drag / Tap), apart from the metronome. "P" below is the play position in sixteenths, which keeps counting up through
 // loop laps; the song position is P folded back into the loop.
 var pbReady = false;

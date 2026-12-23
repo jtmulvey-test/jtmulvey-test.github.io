@@ -9,7 +9,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
 - Never commit, paste or log a GitHub token (`ghp_` / `github_pat_`). Scan the diff for both before every commit.
   The tab editor's token lives only in the browser (its ⚙ dialog).
   The backup gist's ID is in `gist_id.txt` (gitignored, read-only access: the secret gist is readable without a token).
-- Never modify source files in `music_website\tabs` except when asked to save a PDF there.
+- Never modify source files in `music_website\tabs` except when asked to save a PDF there (with its `.play.json`).
   Check with SHA-256 before and after when running anything that reads them.
 - Python: use `C:\Users\Han Solo\.conda\envs\py312\python.exe` (has pymupdf, verovio).
   Anaconda's `C:\Users\Anaconda\python.exe` has PIL/numpy.
@@ -21,10 +21,14 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
 - `tabs.html`: tab viewer. Reads `data/tabs.json`, shows page images from pCloud `JM_Tabs/`.
   Sections follow `tabs.json` order; `original_arrangements` first, `additional_tabs` hidden until "Show all tabs".
   Folder labels: `FOLDER_NAMES` in `tabs.html`.
+  Player (desktop only): the ▶ chip shows the same card as the editor's (Whole tab / Select bars, Loop, Count-in, Met,
+  BPM with Tap, sound, capo, swing; P plays/pauses). Only for tabs with `"play"` in tabs.json.
+  It plays `data/play/<folder>/<slug>.json` (notes already in playing order) and highlights the bar on the page images;
+  a click on a bar plays from there (Select bars: sets the range, Shift+click its end). Sounds as in the tab editor (its chosen sound if set).
 - `tab-editor.html`: text tab editor, saved in the browser's localStorage (per site address) and backed up to a Gist.
   Display-only toggle: Expanded view. A space in a staff line is a zero-time blank column.
   + Tie (Alt+T) draws `╭───╮` over the selected notes on the chord line (added if missing); same selection again removes it.
-  Player card in the sidebar (Alt+P play/pause; loop selection, count-in, click, its own BPM): reads the tab like the PDF converter; nylon samples from
+  Player card in the sidebar (Alt+P play/pause; loop selection, count-in, Met (metronome), its own BPM): reads the tab like the PDF converter; nylon samples from
   gleitz.github.io/midi-js-soundfonts (3 soundfonts), synth fallback. Bass strings ring to the bar end.
 
 ## Tab workflow
@@ -36,9 +40,10 @@ Folders (next to this repo, in `SPYDER\websites\music_website`):
 
 Steps for a new or changed PDF:
 1. Run `data/generate_tabs.py`. It renders only changed PDFs, prunes removed ones, and writes `data/tabs.json`.
+   A `<name>.play.json` next to a PDF is copied to `data/play/<folder>/<slug>.json` (the tab gets `"play"`).
    If it fails with `OSError: [Errno 22]` on a PNG, OneDrive had the file locked: run it again.
 2. Tell Justin which folder to upload: usually `JM_Tabs\<section>` into pCloud Public Folder -> JM_Tabs, replacing the old one.
-3. Push `data/tabs.json` only if it changed (it holds titles, paths and page counts).
+3. Push `data/tabs.json` and `data/play/` only if they changed (titles, paths, page counts; player files).
 
 ## Text tab -> PDF converter
 
@@ -51,29 +56,47 @@ python data/text_tab_to_pdf.py "Artist – Title.txt" [-o out.pdf] [--artist ...
     [--tuning "D A D G B E"] [--key G] [--frets auto|join|split] [--line-breaks "2,6"] [--bpm 110] [--mei]
 ```
 
-Before converting a tab, look up who originally recorded/wrote the song and pass it as `--artist`
-(the .txt name often has no artist), and pass `--title` with the official title, spelling and capitals fixed
-(e.g. `Have you ever seen the rain.txt` -> `--title "Have You Ever Seen the Rain" --artist "Creedence Clearwater Revival"`).
-Name the PDF `<Artist> – <Title>.pdf`. Tell Justin what you looked up so he can correct it.
+Per-tab options live in `data/tab_settings.json`, keyed by the .txt name (case/curly quotes ignored); the script
+applies them automatically (command-line options win). Add an entry per tab instead of remembering flags; put
+tab-specific needs there, and add a converter feature (switched on by a setting if needed) rather than a separate script.
+Before converting a new tab, look up who originally recorded/wrote the song and set `artist`, and set `title` to the
+official title, spelling and capitals fixed. Tell Justin what you looked up so he can correct it.
+`line-breaks: "text"` breaks lines where the text tab does; a line with fewer bars than most is padded with hidden
+filler bars (removed from the SVG) so it ends early instead of stretching across the page.
+`form: "Verse | Chorus | ..."` prints "Song order: ..." under the last line of music (the tab itself isn't expanded),
+unless the road map below is set (it shows the order; `form` then only checks the player's playing order).
+Road map, so the PDF reads in playing order (bar numbers as the bars come in the text): `repeat: "1-15"` (repeat signs),
+`segno`, `coda` (bars starting with 𝄋 / 𝄌; the coda's label becomes "𝄌 Outro"), `to-coda`, `ds-al-coda` (bars ending
+with "To Coda 𝄌" / "D.S. al Coda", then a double bar), `omit-bars: "22-25"` (text bars the road map makes redundant).
+Work out the road map from the song order Justin gives and say which text bars it drops.
+The PDF defaults to `<Artist> – <Title>.pdf` next to the .txt (`output` overrides, e.g. Big Rock Candy Mountain).
+It also writes `<same name>.play.json` (`--no-play` skips it) for the viewer's player: the notes unrolled in playing
+order (repeats once, D.S. without repeats, To Coda -> coda), ties held, slides glide, h/p and slurred notes softer,
+dead notes muted, swing from the tempo line, "let ring" rings on, "rit./rall./poco a poco" slows to 70% by the end,
+and each bar's box on the page (measured in headless Chrome). It prints whether the playing order matches `form`.
+Save the .play.json next to the PDF in `music_website\tabs\...`; the box positions only fit images of that same PDF.
 
 Text conventions it reads:
-- `BPM = 110` as the first line: printed as "♩ = 110" at the top left, above the rhythm note (page 1 only).
+- A tempo first line (`BPM = 110`, `110 BPM`, `100 BPM Swing Time`): printed as "♩ = 110" (always the tempo first, then any words:
+  "♩ = 100 Swing Time") at the top left, under the rhythm note (page 1 only).
 - 16 dashes per 4/4 bar, one dash = a sixteenth. A clearly narrower first bar is a pickup (bar 0);
-  other short bars, or a `2/4` written on the chord line, change the time signature.
+  other short bars, or a `2/4` written on the chord line, change the time signature, except a short last bar with
+  one chord (`|-2--|`), which is held as a whole bar.
 - Chord names on the line above a staff; any other text line (e.g. `Verse:`) is a section label.
-  Text after a wide gap on that line (`Outro:        poco a poco`) is an italic direction over the bar it sits above.
+  Text after two or more spaces on that line (`Outro:        poco a poco`) is an italic direction over the bar it sits above;
+  if it ends in `:` (`Pre Verse:      Pre Bridge:`) it is another section label, on the bar line nearest it.
   A label that would hit a chord name is lifted a line above the chords. Every labelled line gets the same space above it
   (`LABEL_SPACE`, lines below shift down to make room). Empty bars at the very end are dropped.
 - Ties and slurs are arcs on the chord line, `╭───╮` from the first note's column to the last's (a chord name may cover part of one).
   On each string with a note at both ends: same fret with nothing between = tie, else slur. Parentheses mean nothing.
-- `3/5` or `5\3` on a string is a slide: a line between the note heads, and a slanted line between the fret numbers
-  (its direction comes from the frets, so `3/5/3` goes up then down).
+- `3/5`, `5\3` or `1-/-3` on a string is a slide: a line between the note heads, and a slanted line between the fret
+  numbers (its direction comes from the frets, so `3/5/3` goes up then down).
+- `2h4` / `2p0`: hammer-on / pull-off, a slur on both staves. `x`: a dead note (x note head, "x" on the tab).
 - Runs like `00`, `03` are separate notes; `10` is split or kept by `--frets` (auto: split if far from the hand position).
 
-Originals Justin has arranged (save straight to `music_website\tabs\original_arrangements`, then run the tab workflow):
-- `Downloads\The White Stripes – We Are Going To Be Friends.txt` with `--line-breaks 2`
-- `Downloads\Big Rock Candy Mountain.txt` with `--artist "Harry McClintock (Haywire Mac)"`
-- `Have you ever seen the rain.txt` (in the backup gist) with `--title "Have You Ever Seen the Rain" --artist "Creedence Clearwater Revival" --line-breaks "4,8,12,16,20,24,28"` (4 bars a line)
+Originals Justin has arranged (all in `tab_settings.json`; save straight to `music_website\tabs\original_arrangements`,
+then run the tab workflow): `Downloads\The White Stripes – We Are Going To Be Friends.txt`,
+`Downloads\Big Rock Candy Mountain.txt`, and from the backup gist `Have you ever seen the rain.txt`, `I'm only sleeping.txt`.
 
 A PDF open in a viewer can't be overwritten; the script says so. Ask Justin to close it rather than writing v2, v3 copies.
 

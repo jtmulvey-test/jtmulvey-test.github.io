@@ -1,0 +1,30 @@
+{
+  "_comment": "Options for text_tab_to_pdf.py, per tab. Key: the .txt file name without .txt (case and curly quotes ignored). Each setting is a command-line option without the leading dashes; options given on the command line win. output: PDF file name (next to the .txt), when it should differ from 'Artist – Title.pdf'.",
+
+  "The White Stripes – We Are Going To Be Friends": {
+    "line-breaks": "2"
+  },
+  "Big Rock Candy Mountain": {
+    "artist": "Harry McClintock (Haywire Mac)",
+    "output": "Big Rock Candy Mountain.pdf"
+  },
+  "Have you ever seen the rain": {
+    "title": "Have You Ever Seen the Rain",
+    "artist": "Creedence Clearwater Revival",
+    "line-breaks": "4,8,12,16,20,24,28"
+  },
+  "I'm only sleeping": {
+    "title": "I'm Only Sleeping",
+    "artist": "The Beatles",
+    "key": "G",
+    "line-breaks": "text",
+    "_road_map": "Verse-Pre Chorus-Chorus-Pre Verse twice (repeat 1-15), Pre Bridge, Bridge, D.S. to the Verse, Chorus, To Coda = Outro. Bars 22-25 (a 4-bar Verse) are replaced by the D.S.",
+    "repeat": "1-15",
+    "segno": "1",
+    "to-coda": "13",
+    "ds-al-coda": "21",
+    "coda": "26",
+    "omit-bars": "22-25",
+    "form": "Verse | Pre Chorus | Chorus | Pre Verse | Verse | Pre Chorus | Chorus | Pre Verse | Pre Bridge | Bridge | Verse | Pre Chorus | Chorus | Outro"
+  }
+}

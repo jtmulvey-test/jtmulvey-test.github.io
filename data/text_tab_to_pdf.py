@@ -27,7 +27,10 @@ Input: the usual text tab, e.g.
 - any other text line ("Verse:", "Bridge") becomes a section label; text after
   a wide gap on it ("Outro:      poco a poco") is a direction over that bar
 - "BPM = 110" as the first line: shown as "♩ = 110" at the top left
-- "3/5" or "5\\3" on a string: a slide (direction from the frets)
+- "3/5", "5\\3" or "1-/-3" on a string: a slide (direction from the frets);
+  "2h4" / "2p0": hammer-on / pull-off (a slur); "x": a dead note
+
+Options for particular tabs can be kept in tab_settings.json next to this script.
 
 Rhythm is read from the spacing: a measure is 4/4 and its width is divided
 evenly, so in a 16-character measure each character is a sixteenth note.
@@ -48,6 +51,8 @@ Needs: pip install verovio pymupdf
 """
 import argparse
 import bisect
+import html as html_lib
+import json
 from collections import Counter
 import re
 import shutil
@@ -169,6 +174,7 @@ def parse_text(text, n_strings):
     lines = text.replace("\t", "    ").splitlines()
     measures = []
     pending_label = None
+    text_line = 0           # which staff block of the text a bar comes from
     pending_texts = []      # (column, text) directions from the label line
     i = 0
 
@@ -225,6 +231,11 @@ def parse_text(text, n_strings):
                 rel = col - (first_bar + 1)
                 texts.append((bisect.bisect_left(keep, rel) if rel >= 0 else 0, words))
             pending_texts = []
+            # "Pre Verse:        Pre Bridge:": later text ending in ":" is another
+            # section label, for the bar whose start it is nearest.
+            mid_labels = {min(range(len(starts)), key=lambda j: abs(starts[j] - rel)): words.rstrip(":").strip()
+                          for rel, words in texts if words.endswith(":")}
+            texts = [(rel, words) for rel, words in texts if not words.endswith(":")]
 
             for k, part in enumerate(parts):
                 if not part.strip("- "):
@@ -243,16 +254,18 @@ def parse_text(text, n_strings):
                           and min(range(len(starts)), key=lambda j: abs(starts[j] - rel)) == k]
                 measures.append({
                     "strings": strings,
+                    "line": text_line,
                     # a paren on the bar line itself belongs to the bar before it
                     "parens": [(s, c - start, ch) for c, s, ch in parens if start <= c <= end],
                     "chords": m_chords,
                     "texts": [(max(0, rel - start), words) for rel, words in texts
                               if start - 1 <= rel < end or (k == 0 and rel < start)],
                     "meter": tuple(map(int, meters[0])) if meters else None,
-                    "label": pending_label,
+                    "label": mid_labels.get(k) or pending_label,
                 })
                 pending_label = None
 
+            text_line += 1
             i += n_strings
             continue
 
@@ -260,8 +273,10 @@ def parse_text(text, n_strings):
         line = raw.strip()
         if line and not is_chord_line(line) and not set(line) <= set("-|= "):
             # "Outro:        poco a poco": text after a wide gap is a direction
-            # over the bar it is written above, the rest the section label.
-            parts = [(m.start(), m.group()) for m in re.finditer(r"\S+(?: {1,2}\S+)*", raw)]
+            # over the bar it is written above (or a label, if it ends in ":"),
+            # the first text the section label.
+            # (words one space apart belong together; two or more spaces separate)
+            parts = [(m.start(), m.group()) for m in re.finditer(r"\S+(?: \S+)*", raw)]
             label = parts[0][1].rstrip(":").strip()
             pending_label = label or None
             pending_texts = parts[1:]
@@ -271,18 +286,22 @@ def parse_text(text, n_strings):
 
 
 def read_frets(strings, mode):
-    """Return {column: [(string_index, fret)]} for one measure (string 0 = highest)."""
+    """Return {column: [(string_index, fret)]} for one measure (string 0 = highest).
+    A dead note "x" comes back as fret DEAD."""
     runs = []
     for s, text in enumerate(strings):
-        for m in re.finditer(r"\d+", text):
+        for m in re.finditer(r"\d+|[xX]", text):
             runs.append((s, m.start(), m.group()))
 
     # Fretted single-digit notes show where the hand is; open strings and
     # other multi-digit runs say nothing about the position.
-    position = [int(r) for _, _, r in runs if len(r) == 1 and r != "0"]
+    position = [int(r) for _, _, r in runs if len(r) == 1 and r.isdigit() and r != "0"]
     events = {}
 
     for s, col, run in runs:
+        if not run.isdigit():
+            events.setdefault(col, []).append((s, DEAD))
+            continue
         split = False
         if len(run) > 1:
             if mode == "split" or run.startswith("0"):
@@ -431,7 +450,11 @@ class Ids:
         return f"{prefix}{self.n}"
 
 
-def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, line_breaks=()):
+def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, line_breaks=(), road=None):
+    """road: repeat signs and jumps, keyed by the bars' numbers in the text ("src"):
+    {"repeat_start": set, "repeat_end": set, "segno": set, "to_coda": set,
+     "ds_al_coda": set, "coda": set}."""
+    road = road or {}
     new_id = Ids()
     n_strings = len(tuning_midi)
     key_acc = key_accidentals(sig)
@@ -449,6 +472,7 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
     last_head = {}   # string -> (note id, midi, bar) of the last note sounded on it
     ties = {}        # bar -> <tie>/<slur> elements starting in it (MEI wants them there)
     groups = {}      # string -> open "(...)" group: {"prev": last_head, "notes": [...]}
+    play_note = {}   # first notation head id -> its note in PLAY_BARS (for the player)
 
     def handle_paren(s, ch):
         if ch == "(":
@@ -463,10 +487,13 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             TIED_TAB_NOTES.add(tab_id)
             prev = group["prev"]
             if prev and prev[1] == midi:
+                play_note[head_id]["tie"] = True
                 ties.setdefault(prev[2], []).append(
                     f'<tie xml:id="{new_id()}" startid="#{prev[0]}" endid="#{head_id}"/>')
         else:                           # "(1310)": slur over the notes
             (h1, t1, _, bar), (h2, t2, _, _) = notes[0], notes[-1]
+            for h, *_ in notes[1:]:
+                play_note[h]["legato"] = True
             tab_slur = new_id()
             TAB_SLURS[tab_slur] = t1       # re-centred on its first note by rowden_style
             ties.setdefault(bar, []).append(
@@ -489,14 +516,21 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
 
     shown_meter = (4, 4)
     shown_number = 0
+    line_count = Counter(m["line"] for m in measures)          # bars on each text line
+    usual_line = Counter(line_count.values()).most_common(1)[0][0]
 
     for number, m in enumerate(measures, start=1):
         strings = m["strings"]
         width = max(len(s) for s in strings) or MEASURE_WIDTH
         bar_len = bar_length(m, width)
         # A short first bar with no time signature is a pickup: bar 0, no new
-        # time signature. Any other short bar changes the time signature.
+        # time signature. A short last bar with one chord ("|-2--|") is a final
+        # chord, held for a whole bar. Any other short bar changes the time signature.
         pickup = number == 1 and bar_len < MEASURE_WIDTH and not m.get("meter")
+        final_hold = (number == len(measures) > 1 and bar_len < MEASURE_WIDTH and not m.get("meter")
+                      and len(read_frets(strings, frets_mode)) == 1)
+        if final_hold:
+            bar_len = MEASURE_WIDTH
         if not pickup:
             shown_number += 1
             meter = (bar_len // 4, 4) if bar_len % 4 == 0 else (bar_len, 16)
@@ -504,16 +538,27 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 out.append(meter_change(*meter, new_id))
                 shown_meter = meter
         raw = read_frets(strings, frets_mode)
+        # Dead notes ("x"): an x note head at the open string's pitch, "x" on the tab.
+        dead = {(s, col) for col, notes in raw.items() for s, f in notes if f == DEAD}
+        raw = {col: [(s, 0 if f == DEAD else f) for s, f in notes] for col, notes in raw.items()}
 
         # Map text columns to sixteenths.
         events = {}
+        first_col = min(raw) if raw else 0
         for col, notes in raw.items():
-            t = min(bar_len - 1, round(col * bar_len / width))
+            if final_hold:   # from its first note, at the usual bar's spacing
+                t = min(bar_len - 1, round((col - first_col) * MEASURE_WIDTH / typical))
+            else:
+                t = min(bar_len - 1, round(col * bar_len / width))
             events.setdefault(t, [])
             for s, f in notes:
                 if all(s != s2 for s2, *_ in events[t]):
                     events[t].append((s, f, col))
         controls = []
+        bar_id = new_id("m")
+        play_bar = {"id": bar_id, "n": 0 if pickup else shown_number, "src": m.get("src"), "len": bar_len, "label": m["label"], "notes": [],
+                    "texts": [(min(bar_len - 1, round(col * bar_len / width)), words) for col, words in m.get("texts", [])]}
+        PLAY_BARS.append(play_bar)
         parens = list(m.get("parens", []))   # (string, column, "(" or ")"), in column order
 
         def parens_up_to(s, col):
@@ -560,6 +605,8 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                     head_id = new_id()
                     if p == 0:
                         note_at[(s, col)] = (head_id, tab_ids[s], fret)
+                        play_note[head_id] = {"t": t, "s": s, "midi": midi, "dead": (s, col) in dead}
+                        play_bar["notes"].append(play_note[head_id])
                     if p == 0 and s in groups:
                         groups[s]["notes"].append((head_id, tab_ids[s], midi, number))
                     if p == len(pieces) - 1:
@@ -575,6 +622,9 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                         shown[(letter, written_oct)] = wanted
                     elif acc:
                         attr = f' accid.ges="{acc}"'
+                    if (s, col) in dead:
+                        attr += ' head.shape="x"'
+                        DEAD_TAB_NOTES.add(tab_ids[s])
                     heads.append(
                         f'<note xml:id="{head_id}" pname="{letter}" oct="{written_oct}"{attr}{tie}/>'
                     )
@@ -595,23 +645,51 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
         for s, _, ch in parens:          # parens after this bar's last note
             handle_paren(s, ch)
 
-        # Slides: "3/5" or "5\3" on a string is a straight line between the two
-        # notes, on the notation staff and on the tab.
+        # Slides: "3/5", "5\3" or "1-/-3" on a string is a straight line between
+        # the two notes, on the notation staff and on the tab. Hammer-ons and
+        # pull-offs, "2h4" / "2p0", are slurs on both.
+        def note_pair(s, text, mark):
+            i = mark.start()             # just after the first note's last digit
+            run_start = i - 1
+            while run_start > 0 and text[run_start - 1].isdigit():
+                run_start -= 1
+            return (note_at.get((s, i - 1)) or note_at.get((s, run_start)),
+                    note_at.get((s, mark.end())))
+
         for s, text in enumerate(strings):
-            for mark in re.finditer(r"(?<=\d)[/\\](?=\d)", text):
-                i = mark.start()
-                run_start = i - 1
-                while run_start > 0 and text[run_start - 1].isdigit():
-                    run_start -= 1
-                a = note_at.get((s, i - 1)) or note_at.get((s, run_start))
-                b = note_at.get((s, i + 1))
+            for mark in re.finditer(r"(?<=\d)[hHpP](?=\d)", text):
+                a, b = note_pair(s, text, mark)
                 if a and b:
+                    play_note[b[0]]["legato"] = True
+                    tab_slur = new_id()
+                    TAB_SLURS[tab_slur] = a[1]
+                    controls.append(f'<slur xml:id="{new_id()}" startid="#{a[0]}" endid="#{b[0]}" curvedir="above"/>'
+                                    f'<slur xml:id="{tab_slur}" startid="#{a[1]}" endid="#{b[1]}" curvedir="above"/>')
+            for mark in re.finditer(r"(?<=\d)-?[/\\]-?(?=\d)", text):
+                a, b = note_pair(s, text, mark)
+                if a and b:
+                    play_note[b[0]]["slide"] = True
                     tab_gliss = new_id()
                     # up or down by the frets ("3/5/3" goes up, then down)
                     TAB_SLIDES[tab_gliss] = (1 if b[2] > a[2] else -1 if b[2] < a[2]
-                                             else 1 if mark.group() == "/" else -1, a[1], b[1])
+                                             else 1 if "/" in mark.group() else -1, a[1], b[1])
                     controls.append(f'<gliss xml:id="{new_id()}" staff="1" startid="#{a[0]}" endid="#{b[0]}" lform="solid"/>'
                                     f'<gliss xml:id="{tab_gliss}" staff="2" startid="#{a[1]}" endid="#{b[1]}" lform="solid"/>')
+
+        # Road map: segno / coda signs at the start of a bar, "To Coda" and
+        # "D.S. al Coda" at its end (right-aligned there by rowden_style).
+        src = m.get("src")
+        if src in road.get("segno", ()):
+            controls.append(f'<repeatMark xml:id="{new_id()}" staff="1" tstamp="0" func="segno"/>')
+        for key, func, words in (("to_coda", "coda", 'To Coda <symbol glyph.auth="smufl" glyph.num="U+E048"/>'),
+                                 ("ds_al_coda", "dalSegno", "D.S. al Coda")):
+            if src in road.get(key, ()):
+                mark_id = new_id()
+                END_MARKS.add(mark_id)
+                # placed at the bar's start (text past the bar line would make
+                # verovio push the bar to the next line); moved by rowden_style
+                controls.append(f'<repeatMark xml:id="{mark_id}" staff="1" tstamp="1" func="{func}">'
+                                f'{words}</repeatMark>')
 
         for col, name in m["chords"]:
             if name == previous_chord and col == 0 and not m["label"]:
@@ -632,15 +710,26 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 f'<rend fontstyle="italic">{escape(words)}</rend></dir>'
             )
         # Section label after the chord names, so verovio stacks it above them.
-        if m["label"]:
+        # The coda starts with the coda sign: "𝄌 Outro" (or "𝄌 Coda").
+        label = escape(m["label"]) if m["label"] else ""
+        if src in road.get("coda", ()):
+            label = '<symbol glyph.auth="smufl" glyph.num="U+E048"/> ' + (label or "Coda")
+        if label:
             controls.append(
                 f'<reh xml:id="{new_id()}" staff="1" tstamp="1" place="above">'
-                f'<rend fontweight="bold" fontstyle="normal">{escape(m["label"])}</rend></reh>'
+                f'<rend fontweight="bold" fontstyle="normal">{label}</rend></reh>'
             )
 
+        # Repeat barlines; a double bar after "D.S. al Coda".
+        bar_lines = ' left="rptstart"' if src in road.get("repeat_start", ()) else ""
+        if src in road.get("repeat_end", ()):
+            bar_lines += ' right="rptend"'
+        elif src in road.get("ds_al_coda", ()):
+            bar_lines += ' right="dbl"'
         out.append(
-            f'<measure xml:id="{new_id("m")}" n="{0 if pickup else shown_number}"'
-            f'{" metcon=" + chr(34) + "false" + chr(34) if pickup else ""}>'
+            f'<measure xml:id="{bar_id}" n="{0 if pickup else shown_number}"'
+            f'{" metcon=" + chr(34) + "false" + chr(34) if pickup else ""}'
+            f'{bar_lines}>'
             # verovio numbers the first bar of every line but the first; number
             # bar 1 too (after a pickup, that's the second bar).
             f'{"<mNum>1</mNum>" if not pickup and shown_number == 1 else ""}'
@@ -648,7 +737,19 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
             f'<staff n="2"><layer n="1">{"".join(tab)}</layer></staff>'
             f'{"".join(controls)}\0TIES{number}\0</measure>'
         )
-        if not pickup and shown_number in line_breaks and number < len(measures):
+        if line_breaks == "text":
+            # Lines as in the text tab. A line with fewer bars than most gets
+            # hidden filler bars, so its bars keep a normal width instead of
+            # stretching across the page; rowden_style removes the filler.
+            line_end = number == len(measures) or measures[number]["line"] != m["line"]
+            if line_end:
+                for _ in range(max(0, usual_line - line_count[m["line"]])):
+                    out.append(f'<measure xml:id="{new_id("pad")}" right="invis">'
+                               f'<staff n="1"><layer n="1">{PAD_SPACE * 8}</layer></staff>'
+                               f'<staff n="2"><layer n="1">{PAD_SPACE * 8}</layer></staff></measure>')
+                if number < len(measures):
+                    out.append(f'<sb xml:id="{new_id()}"/>')
+        elif not pickup and shown_number in line_breaks and number < len(measures):
             out.append(f'<sb xml:id="{new_id()}"/>')
 
     body = re.sub(r"\0TIES(\d+)\0", lambda t: "".join(ties.get(int(t.group(1)), [])), "".join(out))
@@ -846,7 +947,8 @@ def chord_rows(svg):
     out = []
     for system in re.split(r'(?=<g id="[^"]+" class="system">)', svg):
         # Directions ("poco a poco") share the chord names' row.
-        harms = sorted(text_groups(system, "harm") + text_groups(system, "dir"))
+        harms = sorted(text_groups(system, "harm") + text_groups(system, "dir")
+                       + [g for g in text_groups(system, "repeatMark") if "<text" in system[g[0]:g[1]]])
         labels = text_groups(system, "reh")
         if not harms and not labels:
             out.append(system)
@@ -879,7 +981,8 @@ def chord_rows(svg):
         def span(group):
             x = int(re.search(r'\bx="(-?\d+)"', group).group(1))
             width = CHAR_WIDTH * len("".join(re.findall(r'<tspan font-size="[^"]+">([^<]*)<', group)))
-            lo = x - width / 2 if 'text-anchor="middle"' in group else x
+            lo = (x - width / 2 if 'text-anchor="middle"' in group
+                  else x - width if 'text-anchor="end"' in group else x)
             return lo - CHORD_SIDE, lo + width + CHORD_SIDE
 
         # Labels start at the line's left edge: the bracket.
@@ -924,6 +1027,14 @@ def chord_rows(svg):
             return re.sub(r'(<text [^>]*?\by=")-?\d+(")', rf"\g<1>{y}\g<2>", group, count=1)
 
         edits = {(a, b): set_y(system[a:b]) for a, b in harms}
+        # Directions that run into the next one ("poco a poco" + "let ring"
+        # over one bar) move left to end just before it.
+        dirs = sorted((span(edits[k]), k) for k in edits if 'class="dir"' in edits[k])
+        for (span_a, key_a), (span_b, _) in zip(dirs, dirs[1:]):
+            overlap = round(span_a[1] - span_b[0])
+            if overlap > 0:
+                edits[key_a] = re.sub(r'\bx="(-?\d+)"', lambda x: f'x="{int(x.group(1)) - overlap}"',
+                                      edits[key_a], count=1)
         edits.update({k: set_y(v, label_row) for k, v in placed_labels.items()})
         pieces, last = [], 0
         for (a, b) in sorted(edits):
@@ -933,9 +1044,92 @@ def chord_rows(svg):
     return "".join(out)
 
 
+def remove_groups(svg, start_pattern):
+    """Delete every <g> element whose opening tag matches start_pattern, with all it holds."""
+    while True:
+        m = re.search(start_pattern, svg)
+        if not m:
+            return svg
+        depth, pos = 0, None
+        for tag in re.finditer(r"<g\b[^>]*>|</g>", svg[m.start():]):
+            if tag.group() == "</g>":
+                depth -= 1
+            elif not tag.group().endswith("/>"):   # <g .../> opens and closes at once
+                depth += 1
+            if depth == 0:
+                pos = m.start() + tag.end()
+                break
+        if pos is None:
+            return svg                   # unbalanced: leave it rather than loop
+        svg = svg[:m.start()] + svg[pos:]
+
+
+def add_song_order(svg):
+    """"Song order: Verse | Chorus | ..." (from --form) under the last line of music."""
+    if not SONG_ORDER[0]:
+        return svg
+    systems = list(re.finditer(r'<g id="[^"]+" class="system"[^>]*>', svg))
+    if not systems:
+        return svg
+    last = systems[-1]
+    shift = re.search(r'translate\(0, (-?\d+)\)', last.group())
+    strings = [int(y) for y in re.findall(r'<path d="M-?\d+ (-?\d+) L-?\d+ \1" stroke-width', svg[last.start():])]
+    if not strings:
+        return svg
+    y = max(strings) + (int(shift.group(1)) if shift else 0) + SONG_ORDER_GAP
+    size = 405
+    # Wrap between sections, about as many characters as fit across the page.
+    per_line = int((PAGE_WIDTH - 2 * MARGIN_SIDE) * 10 / (size * 0.47))
+    parts = [p.strip() for p in SONG_ORDER[0].split("|") if p.strip()]
+    rows, row = [], "Song order: "
+    for k, part in enumerate(parts):
+        piece = part + (" | " if k < len(parts) - 1 else "")
+        if len(row) + len(piece) > per_line and row.strip():
+            rows.append(row.rstrip())
+            row = ""
+        row += piece
+    rows.append(row.rstrip())
+    text = ""
+    for k, line in enumerate(rows):
+        line = escape(line)
+        if k == 0:
+            line = line.replace("Song order:", '<tspan font-weight="bold">Song order:</tspan>', 1)
+        text += (f'<text font-size="0px"><tspan x="0" y="{y + k * round(size * 1.3)}" text-anchor="start">'
+                 f'<tspan font-size="{size}px">{line}</tspan></tspan></text>')
+    return svg[:last.start()] + text + svg[last.start():]
+
+
 def rowden_style(svg, first_page=True):
     """Restyle verovio's SVG to look like Tony Rowden's tabs."""
+    svg = remove_groups(svg, r'<g id="pad\d+" class="measure"')
+    # "To Coda" / "D.S. al Coda": move them to end at their bar's closing bar line.
+    for mark_id in END_MARKS:
+        mark = re.search(rf'<g id="{mark_id}" class="repeatMark">\s*<text ([^>]*)>', svg)
+        if not mark:
+            continue
+        bar_start = svg.rfind('class="measure"', 0, mark.start())
+        bar_x = [int(x) for x in re.findall(r'class="barLine">\s*<path d="M(-?\d+) ', svg[bar_start:mark.start()])]
+        if not bar_x:
+            continue
+        attrs = re.sub(r'\s*text-anchor="[^"]*"', "", mark.group(1))
+        attrs = re.sub(r'\bx="-?\d+"', f'x="{max(bar_x) - END_MARK_GAP}"', attrs, count=1)
+        svg = svg[:mark.start(1)] + 'text-anchor="end" ' + attrs + svg[mark.end(1):]
     svg = STAFF_LINES.sub(solid_staff_lines, svg)
+    # Repeat dots on the tab: verovio puts three big dots in the middle spaces;
+    # printed tabs have two, in the 2nd and 4th spaces, about notation size.
+    # Drawn as circles, centred from the bar line's top and bottom (the tab's
+    # outer lines).
+    def tab_repeat_dots(m):
+        top, bottom = int(m.group(2)), int(m.group(3))
+        space = (bottom - top) / 5
+        x, scale = int(m.group(5)), float(m.group(6))
+        cx = round(x + DOT_WIDTH * scale / 2)
+        return m.group(1) + "".join(f'<circle cx="{cx}" cy="{round(top + k * space)}" r="{TAB_DOT_RADIUS}" />'
+                                    for k in (1.5, 3.5))
+    svg = re.sub(r'(<path d="M-?\d+ (-?\d+) L-?\d+ (-?\d+)" stroke-width="\d+" />\s*)'
+                 r'(<use xlink:href="#E044[^"]*" transform="translate\((-?\d+), -?\d+\) scale\(([\d.]+), [\d.]+\)" />\s*)'
+                 r'(?:<use xlink:href="#E044[^"]*" transform="[^"]*" />\s*){2}',
+                 tab_repeat_dots, svg)
     # Verovio draws a tab slur about half a fret number to the right of its
     # notes. Slide it back so it starts right over the centre of its first note.
     for slur_id, note_id in TAB_SLURS.items():
@@ -947,7 +1141,8 @@ def rowden_style(svg, first_page=True):
                               f'<g id="{slur_id}" class="slur" transform="translate({dx}, 0)"', 1)
     # Tied notes keep their parentheses on the tab: "(5)".
     svg = re.sub(r'(<g id="([^"]+)" class="note">\s*<text [^>]*>\s*<tspan [^>]*>)(\d+)(</tspan>)',
-                 lambda m: m.group(1) + (f"({m.group(3)})" if m.group(2) in TIED_TAB_NOTES
+                 lambda m: m.group(1) + ("x" if m.group(2) in DEAD_TAB_NOTES
+                                         else f"({m.group(3)})" if m.group(2) in TIED_TAB_NOTES
                                          else m.group(3)) + m.group(4), svg)
     # Fret numbers: bold Arial (on the tab staff a note is drawn as text, while a
     # note on the notation staff is a glyph, so this only touches the tab).
@@ -977,6 +1172,9 @@ def rowden_style(svg, first_page=True):
         if a and b and b[0] - b[1] - (a[0] + a[1]) > 2 * SLIDE_GAP + 60:
             # in the gap between the two numbers, a little clear of each
             lo, hi = round(a[0] + a[1] + SLIDE_GAP), round(b[0] - b[1] - SLIDE_GAP)
+        if hi - lo > SLIDE_MAX:          # a wide gap ("1-/-3"): keep the slant, centred
+            mid = (lo + hi) // 2
+            lo, hi = mid - SLIDE_MAX // 2, mid + SLIDE_MAX // 2
         rise = SLIDE_RISE * direction
         return (f'<g id="{gid}" class="gliss">\n<path d="M{lo} {y + rise} L{hi} {y - rise}" '
                 f'stroke-width="30" stroke-linecap="round" />')
@@ -1026,6 +1224,9 @@ def rowden_style(svg, first_page=True):
             if TEMPO[0]:
                 lines.append((y, f'<tspan font-family="\'Segoe UI Symbol\', \'DejaVu Sans\', serif">'
                                  f'\u2669</tspan> = {TEMPO[0]}'))
+                if TEMPO_TEXT[0]:   # "♩ = 100 Swing Time": the tempo first, then the words
+                    ly, body = lines[-1]
+                    lines[-1] = (ly, body + " " + escape(TEMPO_TEXT[0]))
                 y -= round(int(size) * 1.3)
             if HEADER_NOTE[0]:
                 lines.append((y, escape(HEADER_NOTE[0])))
@@ -1078,6 +1279,8 @@ def engrave(mei):
     pages = []
     for n in range(1, tk.getPageCount() + 1):
         svg = rowden_style(fix_mojibake(tk.renderToSVG(n)), n == 1)
+        if n == tk.getPageCount():
+            svg = add_song_order(svg)
         # Every page reuses one document id in its glyph ids; make them unique
         # so pages placed in one HTML file don't pick up each other's parts.
         doc_id = re.search(r'<svg[^>]*\bid="([^"]+)"', svg).group(1)
@@ -1085,8 +1288,46 @@ def engrave(mei):
     return pages
 
 
-def render_pdf(mei, pdf_path):
-    """Engrave the score and print it to a PDF with headless Chrome/Edge."""
+# Run in the page by bar_boxes: each bar's box (its staff lines, notation staff to tab) as
+# fractions of its page, written into <pre id="boxes"> for --dump-dom to hand back.
+BOX_SCRIPT = """<script>
+const out = {};
+document.querySelectorAll(".page").forEach((pg, i) => {
+  const R = pg.getBoundingClientRect();
+  pg.querySelectorAll("g.measure").forEach(m => {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    m.querySelectorAll("g.staff > path").forEach(p => {
+      const r = p.getBoundingClientRect();
+      x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+    });
+    // the first bar of a line: start after its clefs, key and time signature
+    m.querySelectorAll("g.clef, g.keySig, g.meterSig").forEach(g => {
+      x0 = Math.max(x0, g.getBoundingClientRect().right + 3);
+    });
+    if (x1 > x0) out[m.id] = [i + 1, ...[(x0 - R.left) / R.width, (y0 - R.top) / R.height,
+                                         (x1 - x0) / R.width, (y1 - y0) / R.height].map(v => +v.toFixed(4))];
+  });
+});
+document.getElementById("boxes").textContent = JSON.stringify(out);
+</script>"""
+
+
+def bar_boxes(html, tmp):
+    """{measure id: [page, x, y, width, height]} (fractions of the page), measured by the browser."""
+    html_file = Path(tmp) / "boxes.html"
+    html_file.write_bytes(html.replace("</body>", "<pre id='boxes'></pre>" + BOX_SCRIPT + "</body>")
+                          .encode("ascii", "xmlcharrefreplace"))
+    done = subprocess.run(
+        [find_browser(), "--headless=new", "--disable-gpu", f"--user-data-dir={Path(tmp) / 'profile'}",
+         "--dump-dom", html_file.as_uri()],
+        check=True, capture_output=True, timeout=120)
+    found = re.search(r"<pre id=\"boxes\">(.*?)</pre>", done.stdout.decode("utf-8", "replace"), re.S)
+    return json.loads(html_lib.unescape(found.group(1))) if found and found.group(1) else {}
+
+
+def render_pdf(mei, pdf_path, boxes=None):
+    """Engrave the score and print it to a PDF with headless Chrome/Edge. With a dict
+    for boxes, also fill it with each bar's place on its page (see bar_boxes)."""
     pages = engrave(mei)
     html = (
         "<!DOCTYPE html><html><head><meta charset='utf-8'><style>"
@@ -1101,6 +1342,8 @@ def render_pdf(mei, pdf_path):
     )
 
     with tempfile.TemporaryDirectory() as tmp:
+        if boxes is not None:
+            boxes.update(bar_boxes(html, tmp))
         html_file = Path(tmp) / "score.html"
         # ASCII with character references, so no encoding guesswork.
         html_file.write_bytes(html.encode("ascii", "xmlcharrefreplace"))
@@ -1130,16 +1373,154 @@ def render_pdf(mei, pdf_path):
     return len(pages)
 
 
+# ==========================
+# Play file (for the tab viewer's player)
+# ==========================
+
+PLAY_BARS = []           # build_mei: one per printed bar: {"id", "src", "len", "label", "texts", "notes"}
+PLAY_END = 8             # sixteenths the last notes ring after the final bar
+RIT = re.compile(r"\b(rit|ritard|ritardando|rall|rallentando|decel|decelerando|poco a poco)\b", re.I)
+RIT_END = 0.7            # a ritardando slows to this share of the tempo by the end of the song
+LET_RING = re.compile(r"\blet ring\b", re.I)
+
+
+def playing_order(bars, road):
+    """Printed bar indexes in the order they are played: repeats taken once, the D.S. back to
+    the segno (repeats not taken again), "To Coda" then jumping to the coda."""
+    by_src = {b["src"]: k for k, b in enumerate(bars)}
+    def first(srcs, default=0):
+        found = sorted(by_src[s] for s in srcs if s in by_src)
+        return found[0] if found else default
+    starts = sorted(by_src[s] for s in road.get("repeat_start", ()) if s in by_src)
+    order, repeated, jumped, k = [], set(), False, 0
+    while k < len(bars) and len(order) < 10 * len(bars):
+        order.append(k)
+        src = bars[k]["src"]
+        if jumped and src in road.get("to_coda", ()):
+            k = first(road.get("coda", ()), k + 1)
+        elif not jumped and src in road.get("repeat_end", ()) and k not in repeated:
+            repeated.add(k)
+            k = max([s for s in starts if s <= k], default=0)
+        elif not jumped and src in road.get("ds_al_coda", ()):
+            jumped = True
+            k = first(road.get("segno", ()), 0)
+        else:
+            k += 1
+    return order
+
+
+def play_data(bars, road, boxes, tempo, swing, n_strings, form=""):
+    """The tab in playing order, for the viewer's player. Times are in sixteenths from the
+    start: notes [start, end, midi, volume, glides?] (glides: [[time, semitones up]], for
+    slides), "dead" notes a short muted pluck; "order": [printed bar, start, length]; "bars":
+    each printed bar's [page, x, y, width, height] on the page images (fractions);
+    "numbers": the printed bar numbers."""
+    order = playing_order(bars, road)
+    seq, at = [], 0
+    timeline = []            # every note at its place in the song
+    rit = None
+    ring_from = None         # "let ring": notes ring until their string plays again
+    for k in order:
+        b = bars[k]
+        seq.append([k, at, b["len"]])
+        for t, words in b["texts"]:
+            if RIT.search(words):
+                rit = at + t
+            if LET_RING.search(words) and ring_from is None:
+                ring_from = at + t
+        onsets = sorted({n["t"] for n in b["notes"]})
+        for n in b["notes"]:
+            bass = n["s"] >= n_strings - 3
+            later = [o for o in onsets if o > n["t"] and
+                     (not bass or any(x["t"] == o and x["s"] >= n_strings - 3 for x in b["notes"]))]
+            # Bass strings ring to the bar's end unless another bass note comes; the top
+            # strings until the next note (as the tab editor's player plays them).
+            timeline.append(dict(n, at=at + n["t"], end=at + (later[0] if later else b["len"])))
+        at += b["len"]
+    total = at
+
+    timeline.sort(key=lambda n: (n["at"], -n["midi"]))
+    sounding, notes = {}, []           # string -> the note ringing on it
+    for n in timeline:
+        if ring_from is not None and n["at"] >= ring_from:
+            n["end"] = total + PLAY_END
+        prev = sounding.get(n["s"])
+        if prev is not None:
+            prev["end"] = min(prev["end"], n["at"])     # a string sounds one note at a time
+        if prev is not None and (n.get("tie") or n.get("slide")) and not n["dead"]:
+            # Tie: the note before rings on. Slide: it rings on and glides to the new pitch.
+            prev["end"] = n["end"]
+            if n.get("slide"):
+                prev.setdefault("glides", []).append([n["at"], n["midi"] - prev["midi"]])
+            continue
+        if n["dead"]:
+            n["end"] = n["at"] + 0.5
+        vel = 0.9 if n["s"] >= n_strings - 3 else 0.75
+        if n.get("legato"):
+            vel *= 0.6                                  # hammer-on, pull-off, slurred note
+        n["vel"] = vel * (0.7 if n["dead"] else 1)
+        notes.append(n)
+        sounding[n["s"]] = n
+    last = max((n["at"] for n in notes), default=0)
+    for n in notes:                                     # the final chord rings on a little
+        if n["end"] >= total - 1e-9 or n["at"] == last:
+            n["end"] = max(n["end"], total + PLAY_END) if not n["dead"] else n["end"]
+
+    def row(n):
+        r = [round(n["at"], 3), round(n["end"], 3), n["midi"], round(n["vel"], 2)]
+        if n.get("glides"):
+            r.append([[round(g, 3), d] for g, d in n["glides"]])
+        if n["dead"]:
+            r += [] if len(r) == 5 else [[]]
+            r.append(1)                                 # a dead note
+        return r
+
+    # Check the playing order against the song order, if one is given.
+    if form:
+        norm = lambda x: re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()
+        played = [norm(bars[k]["label"]) for k in order if bars[k]["label"]]
+        wanted = [norm(x) for x in form.split("|") if x.strip()]
+        if played == wanted:
+            print("Player: playing order matches the song order.")
+        else:
+            print("Player: playing order differs from the song order:\n  played: "
+                  + " | ".join(played) + "\n  form:   " + " | ".join(wanted))
+
+    return {
+        "tempo": tempo or 100,
+        "swing": bool(swing),
+        "total": total,
+        "end": total + PLAY_END,
+        "rit": [rit, total, RIT_END] if rit is not None else None,
+        "bars": [boxes.get(b["id"]) for b in bars],
+        "numbers": [b["n"] for b in bars],           # printed bar numbers
+        "order": seq,
+        "notes": [row(n) for n in notes],
+    }
+
+
 TITLE_FOR_METADATA = [""]
 HEADER_LIFT = 300        # how far the header block is raised (SVG units)
 HEADER_NOTE = ["*Rhythms are approximations"]   # top left, set by --note
 TEMPO = [None]           # quarter notes per minute, from a "BPM = 110" line or --bpm
-TEMPO_LINE = re.compile(r"^\s*(?:BPM|tempo)\s*[=:]?\s*(\d+)\s*(?:bpm)?\s*$", re.I)
+TEMPO_TEXT = [""]        # words with the tempo ("Swing" from "100 BPM Swing"), printed after it
+# "BPM = 110", "Tempo: 110", "110 BPM", "100 BPM Swing Time": the number, then any words.
+TEMPO_LINE = re.compile(r"^\s*(?:(?:BPM|tempo)\s*[=:]?\s*(\d+)(?:\s*bpm)?|(\d+)\s*bpm)\b[\s,.;:-]*(.*?)\s*$", re.I)
 TIED_TAB_NOTES = set()   # ids of tab notes written "(5)" in the text
+TAB_DOT_RADIUS = 40      # repeat dots on the tab (about the notation staff's dots)
+DOT_WIDTH = 100          # width of verovio's repeat-dot glyph at scale 1 (SVG units)
+END_MARKS = set()        # ids of repeat marks ending at their bar line ("D.S. al Coda")
+END_MARK_GAP = 60        # between such a mark and the bar line
+SONG_ORDER = [""]        # "Verse | Chorus | ...", from --form
+SONG_ORDER_GAP = 1100    # from the last line's bottom string down to the song order's baseline
+PAD_SPACE = '<space dur="8"/>'   # what a hidden filler bar holds (8 of these: one 4/4 bar)
+DEAD = "x"               # read_frets' fret for a dead note
+DEAD_TAB_NOTES = set()   # ids of tab notes shown as "x"
 TAB_SLURS = {}           # tab slur id -> id of the tab note it starts on
 TAB_SLIDES = {}          # tab slide (gliss) id -> (1 up / -1 down, start tab note id, end tab note id)
 SLIDE_RISE = 70          # half the height of a slide line on the tab (SVG units)
 SLIDE_GAP = 45           # space between a slide line and the fret numbers at its ends
+SLIDE_MAX = 260          # longest a slide line gets (SVG units), so it stays slanted
 BARLINE_HARMS = set()    # chord names centred on the bar line that starts their bar
 
 
@@ -1153,6 +1534,59 @@ def title_from_filename(stem):
             artist, title = stem.split(sep, 1)
             return title.strip(), artist.strip()
     return stem.replace("_", " ").strip(), ""
+
+
+def bar_ranges(text):
+    """"1-15, 18-21" -> [(1, 15), (18, 21)]; a single "13" is (13, 13)."""
+    ranges = []
+    for part in str(text).replace(" ", "").split(","):
+        if part:
+            a, _, b = part.partition("-")
+            ranges.append((int(a), int(b or a)))
+    return ranges
+
+
+def bar_numbers(text):
+    return {n for a, b in bar_ranges(text) for n in range(a, b + 1)}
+
+
+SETTINGS_FILE = Path(__file__).with_name("tab_settings.json")
+
+
+def settings_key(name):
+    """How a tab's name is matched in tab_settings.json: case, curly quotes
+    and spacing don't matter ("I'm only sleeping" = "I’m Only Sleeping")."""
+    return " ".join(name.replace("\u2019", "'").lower().split())
+
+
+def apply_settings(ap, args):
+    """Fill in options from this tab's entry in tab_settings.json (keyed by the
+    text file's name without .txt). Options given on the command line win."""
+    if not SETTINGS_FILE.exists():
+        return
+    import json
+    entries = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    entry = next((v for k, v in entries.items()
+                  if not k.startswith("_") and settings_key(k) == settings_key(args.input.stem)), None)
+    if not entry:
+        return
+    used = []
+    for key, value in entry.items():
+        if key.startswith("_"):          # "_comment" and the like
+            continue
+        dest = key.replace("-", "_")
+        if dest not in vars(args) or dest in ("input", "mei"):
+            raise SystemExit(f"{SETTINGS_FILE.name}: unknown setting {key!r} for {args.input.stem!r}")
+        if getattr(args, dest) != ap.get_default(dest):
+            continue                     # given on the command line
+        if isinstance(value, list):
+            value = ",".join(map(str, value))
+        if dest == "output":
+            value = args.input.parent / value
+        setattr(args, dest, value)
+        used.append(key)
+    if used:
+        print(f"Settings from {SETTINGS_FILE.name}: {', '.join(used)}")
 
 
 def main():
@@ -1170,12 +1604,25 @@ def main():
     ap.add_argument("--note", default=HEADER_NOTE[0],
                     help='note at the top left (default: "%(default)s"; "" for none)')
     ap.add_argument("--bpm", type=int,
-                    help='tempo shown as "♩ = N" at the top left (default: a "BPM = N" first line; 0 for none)')
+                    help='tempo shown as "(quarter note) = N" at the top left (default: a "BPM = N" first line; 0 for none)')
     ap.add_argument("--line-breaks", default="",
                     help='start a new line after these bars, e.g. "2" or "2,6,10" '
-                         "(the rest are laid out automatically)")
+                         '(the rest are laid out automatically), or "text": lines as in the text tab')
+    # Road map, in bar numbers as the bars come in the text (1 = its first bar).
+    ap.add_argument("--repeat", default="", help='repeat signs around bars, e.g. "1-15" or "1-4,9-12"')
+    ap.add_argument("--segno", default="", help="bar(s) starting with a segno sign")
+    ap.add_argument("--to-coda", default="", help='bar(s) ending with "To Coda"')
+    ap.add_argument("--ds-al-coda", default="", help='bar(s) ending with "D.S. al Coda"')
+    ap.add_argument("--coda", default="", help="bar(s) starting with a coda sign")
+    ap.add_argument("--omit-bars", default="", help='bars of the text to leave out, e.g. "22-25"')
+    ap.add_argument("--form", default="",
+                    help='song order, sections separated by "|", e.g. "Verse | Chorus | Verse | Outro": '
+                         'printed under the music unless the road map options show it')
     ap.add_argument("--mei", action="store_true", help="also save the intermediate .mei score")
+    ap.add_argument("--no-play", dest="play", action="store_false",
+                    help='skip the player file ("<name>.play.json", written next to the PDF)')
     args = ap.parse_args()
+    apply_settings(ap, args)
 
     text = args.input.read_text(encoding="utf-8-sig", errors="replace")
     # "BPM = 110" as the first line: the tempo, printed as "♩ = 110" at the top left.
@@ -1183,7 +1630,8 @@ def main():
     bpm = TEMPO_LINE.match(first)
     if bpm:
         text = rest
-    TEMPO[0] = args.bpm if args.bpm is not None else (int(bpm.group(1)) if bpm else None)
+    TEMPO[0] = args.bpm if args.bpm is not None else (int(bpm.group(1) or bpm.group(2)) if bpm else None)
+    TEMPO_TEXT[0] = bpm.group(3) if bpm else ""
     guessed_title, guessed_artist = title_from_filename(args.input.stem)
     title = args.title or guessed_title
     artist = args.artist if args.artist is not None else guessed_artist
@@ -1202,6 +1650,16 @@ def main():
     tuning_midi = placed
 
     measures = parse_text(text, len(tuning_midi))
+    for n, m in enumerate(measures, start=1):
+        m["src"] = n                     # bar number in the text, for the road map
+    try:
+        road = {key: bar_numbers(getattr(args, key)) for key in ("segno", "to_coda", "ds_al_coda", "coda")}
+        road["repeat_start"] = {r[0] for r in bar_ranges(args.repeat)}
+        road["repeat_end"] = {r[1] for r in bar_ranges(args.repeat)}
+        omit = bar_numbers(args.omit_bars)
+    except ValueError:
+        raise SystemExit('Bar options take bar numbers or ranges, e.g. "13" or "1-15,18-21"')
+    measures = [m for m in measures if m["src"] not in omit]
     # Empty bars after the last note (blank staff left at the end) aren't printed.
     while measures and not any(ch.isdigit() for s in measures[-1]["strings"] for ch in s):
         measures.pop()
@@ -1210,18 +1668,35 @@ def main():
 
     sig = KEY_BY_NAME[args.key] if args.key else guess_key(measures)
     try:
-        line_breaks = {int(n) for n in args.line_breaks.replace(",", " ").split()}
+        line_breaks = ("text" if args.line_breaks.strip().lower() == "text"
+                       else {int(n) for n in args.line_breaks.replace(",", " ").split()})
     except ValueError:
-        raise SystemExit('--line-breaks takes bar numbers, e.g. "2,6"')
+        raise SystemExit('--line-breaks takes bar numbers, e.g. "2,6", or "text"')
     mei = build_mei(measures, title, artist, args.credit, tuning_midi, sig, args.frets,
-                    line_breaks)
+                    line_breaks, road)
 
-    out = args.output or args.input.with_suffix(".pdf")
+    # Default name "Artist – Title.pdf" (as the tabs folder names them), next to the input.
+    name = f"{artist} – {title}" if artist else title
+    out = args.output or args.input.with_name(re.sub(r'[\\/:*?"<>|]+', "", name) + ".pdf")
     if args.mei:
         out.with_suffix(".mei").write_text(mei, encoding="utf-8")
     TITLE_FOR_METADATA[0] = title
     HEADER_NOTE[0] = args.note
-    pages = render_pdf(mei, str(out))
+    # The song order is printed only when no repeat signs or jumps already show it; the
+    # player checks its playing order against it either way.
+    SONG_ORDER[0] = "" if any(road.values()) else args.form
+    boxes = {} if args.play else None
+    pages = render_pdf(mei, str(out), boxes)
+    if args.play:
+        # The player's file, next to the PDF: generate_tabs.py copies it to the site.
+        data = play_data(PLAY_BARS, road, boxes, TEMPO[0], re.search(r"swing", TEMPO_TEXT[0], re.I),
+                         len(tuning_midi), args.form)
+        missing = sum(b is None for b in data["bars"])
+        if missing:
+            print(f"Player: {missing} bar(s) not found on the pages; they won't be highlighted.")
+        play_file = out.with_suffix(".play.json")
+        play_file.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
+        print(f"Player file -> {play_file}")
 
     key_name = next(k for k, v in KEY_BY_NAME.items() if v == sig)
     print(f"{title}: {len(measures)} measures, key {key_name} major, {pages} page(s) -> {out}")

@@ -18,6 +18,10 @@ Each song folder also gets "<Title-With-Dashes>.pdf" (e.g. Here-Comes-The-Sun.pd
 image per page, at the original page size), which the viewer's PDF button
 opens for downloading or printing.
 
+A PDF made by text_tab_to_pdf.py has "<name>.play.json" next to it, the player's
+notes and bar positions. It is copied to data/play/<folder>/<song-slug>.json in
+this repo (served with the site) and the tab's entry gets "play": that path.
+
 Pages whose images already exist and are newer than their PDF are skipped,
 so re-running after adding a few tabs is quick.
 
@@ -54,6 +58,9 @@ tabs_base_url = (
 )
 
 json_path = Path(__file__).resolve().parent / "tabs.json"
+
+# Player files (copied from "<name>.play.json" next to a PDF), served with the site.
+play_folder = Path(__file__).resolve().parent / "play"
 
 # Source folders shown only when the viewer's "Show all tabs" is on.
 extra_folders = {"additional_tabs"}
@@ -243,6 +250,15 @@ def main():
         if folder in extra_folders:
             entry["extra"] = True
 
+        play_src = pdf.with_suffix(".play.json")
+        if play_src.exists():
+            play_file = play_folder / (folder or "unsorted") / f"{unique}.json"
+            play_file.parent.mkdir(parents=True, exist_ok=True)
+            data = play_src.read_bytes()
+            if not play_file.exists() or play_file.read_bytes() != data:
+                play_file.write_bytes(data)
+            entry["play"] = play_file.relative_to(json_path.parent.parent).as_posix()
+
         tabs.append(entry)
 
         # Drop page images left over from a version with more pages.
@@ -268,6 +284,16 @@ def main():
                 removed += 1
         if not any(top.iterdir()):
             top.rmdir()
+
+    # Player files whose tab is gone or no longer has one.
+    keep_play = {json_path.parent.parent / t["play"] for t in tabs if "play" in t}
+    if play_folder.exists():
+        for f in play_folder.rglob("*.json"):
+            if f not in keep_play:
+                f.unlink()
+        for d in sorted(play_folder.rglob("*"), reverse=True):
+            if d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
 
     data = {"base": tabs_base_url, "tabs": tabs}
 

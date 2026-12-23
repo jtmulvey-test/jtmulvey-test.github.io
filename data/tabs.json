@@ -11,7 +11,8 @@
           "file": "1.png",
           "ratio": 0.70667
         }
-      ]
+      ],
+      "play": "data/play/original_arrangements/big-rock-candy-mountain.json"
     },
     {
       "title": "Creedence Clearwater Revival – Have You Ever Seen the Rain",
@@ -27,7 +28,25 @@
           "file": "2.png",
           "ratio": 0.70667
         }
-      ]
+      ],
+      "play": "data/play/original_arrangements/creedence-clearwater-revival-have-you-ever-seen-the-rain.json"
+    },
+    {
+      "title": "The Beatles – I'm Only Sleeping",
+      "folder": "original_arrangements",
+      "path": "original_arrangements/the-beatles-im-only-sleeping",
+      "pdf": "The-Beatles-I'm-Only-Sleeping.pdf",
+      "pages": [
+        {
+          "file": "1.png",
+          "ratio": 0.70667
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.70667
+        }
+      ],
+      "play": "data/play/original_arrangements/the-beatles-im-only-sleeping.json"
     },
     {
       "title": "The White Stripes – We Are Going To Be Friends",
@@ -39,7 +58,8 @@
           "file": "1.png",
           "ratio": 0.70667
         }
-      ]
+      ],
+      "play": "data/play/original_arrangements/the-white-stripes-we-are-going-to-be-friends.json"
     },
     {
       "title": "A Day in the Life",
