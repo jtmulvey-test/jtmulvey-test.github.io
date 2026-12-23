@@ -1447,17 +1447,19 @@ def play_data(bars, road, boxes, tempo, swing, n_strings, form=""):
         prev = sounding.get(n["s"])
         if prev is not None:
             prev["end"] = min(prev["end"], n["at"])     # a string sounds one note at a time
-        if prev is not None and (n.get("tie") or n.get("slide")) and not n["dead"]:
-            # Tie: the note before rings on. Slide: it rings on and glides to the new pitch.
-            prev["end"] = n["end"]
-            if n.get("slide"):
-                prev.setdefault("glides", []).append([n["at"], n["midi"] - prev["midi"]])
+        if prev is not None and n.get("tie") and not n["dead"]:
+            prev["end"] = n["end"]                      # tie: the note before rings on
             continue
+        if prev is not None and n.get("slide") and not n["dead"] and not prev["dead"]:
+            # Slide: the note before glides to the new pitch, which is then played (softer).
+            prev.setdefault("glides", []).append([n["at"], n["midi"] - prev["midi"]])
         if n["dead"]:
             n["end"] = n["at"] + 0.5
         vel = 0.9 if n["s"] >= n_strings - 3 else 0.75
         if n.get("legato"):
             vel *= 0.6                                  # hammer-on, pull-off, slurred note
+        elif n.get("slide"):
+            vel *= 0.75                                 # the note a slide arrives on
         n["vel"] = vel * (0.7 if n["dead"] else 1)
         notes.append(n)
         sounding[n["s"]] = n

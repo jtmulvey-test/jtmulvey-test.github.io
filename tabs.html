@@ -1712,6 +1712,41 @@ function plPluck(midi) {   // Karplus-Strong plucked string, softened
   }
   return buf;
 }
+// A dead note ("x": strings muted by the fretting hand, struck like a hi-hat): a short burst
+// of band-passed noise for the scratch of the strings on the frets, plus the string's own note,
+// heavily muffled and cut off at once, for the thump of the body.
+let plNoise = null;
+function plChck(t, buf, vel, scratch = true) {
+  const out = [];
+  if (scratch) {
+    if (!plNoise) {
+      plNoise = plCtx.createBuffer(1, Math.floor(plCtx.sampleRate * 0.2), plCtx.sampleRate);
+      const d = plNoise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const n = plCtx.createBufferSource(), bp = plCtx.createBiquadFilter(), g = plCtx.createGain();
+    n.buffer = plNoise;
+    bp.type = "bandpass";
+    bp.frequency.value = 2600;
+    bp.Q.value = 0.8;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, vel * 1.1), t + 0.002);
+    g.gain.setTargetAtTime(0, t + 0.004, 0.014);
+    n.connect(bp).connect(g).connect(plOut);
+    n.start(t); n.stop(t + 0.15);
+    out.push({ src: n, g, stopAt: t + 0.15 });
+  }
+  const src = plCtx.createBufferSource(), lp = plCtx.createBiquadFilter(), g = plCtx.createGain();
+  src.buffer = buf;
+  lp.type = "lowpass";
+  lp.frequency.value = 650;
+  g.gain.setValueAtTime(vel * 0.7, t);
+  g.gain.setTargetAtTime(0, t + 0.006, 0.016);
+  src.connect(lp).connect(g).connect(plOut);
+  src.start(t); src.stop(t + 0.15);
+  out.push({ src, g, stopAt: t + 0.15 });
+  return out;
+}
 function plClick(t, accent) {
   const o = plCtx.createOscillator(), g = plCtx.createGain();
   o.frequency.value = accent ? 2000 : 1500;
@@ -1848,25 +1883,24 @@ function plTick() {
     if (plTime(run, at, run.lap) >= now + PL_LOOKAHEAD) break;
     run.i++;
     const t = Math.max(now, plTime(run, at, run.lap));
+    if (dead) {   // a dead note: a percussive "chck" (one scratch for all the strings struck at once)
+      run.sources.push(...plChck(t, run.buf.get(midi), vel, run.chckAt !== t));
+      run.chckAt = t;
+      continue;
+    }
     const src = plCtx.createBufferSource(), g = plCtx.createGain();
     src.buffer = run.buf.get(midi);
     g.gain.setValueAtTime(vel, t);
-    let stop;
-    if (dead) {   // a dead note: just the pluck, muted at once
-      g.gain.setTargetAtTime(0, t + 0.025, 0.012);
-      stop = t + 0.15;
-    } else {
-      const e = Math.max(t + 0.05, plTime(run, end, run.lap));
-      g.gain.setTargetAtTime(0, e, 0.05);   // a finger damping the string
-      stop = e + 0.4;
-      // Slides: the string glides to each new pitch in a short sweep.
-      let rate = 1;
-      for (const [gp, semis] of glides || []) {
-        const gt = plTime(run, gp, run.lap);
-        src.playbackRate.setValueAtTime(rate, Math.max(t, gt - 0.07));
-        rate = 2 ** (semis / 12);
-        src.playbackRate.linearRampToValueAtTime(rate, Math.max(t + 0.001, gt));
-      }
+    const e = Math.max(t + 0.05, plTime(run, end, run.lap)), stop = e + 0.4;
+    g.gain.setTargetAtTime(0, e, 0.05);   // a finger damping the string
+    // Slides: the string glides to each new pitch in a short sweep (the note it arrives on
+    // is played after it).
+    let rate = 1;
+    for (const [gp, semis] of glides || []) {
+      const gt = plTime(run, gp, run.lap);
+      src.playbackRate.setValueAtTime(rate, Math.max(t, gt - 0.07));
+      rate = 2 ** (semis / 12);
+      src.playbackRate.linearRampToValueAtTime(rate, Math.max(t + 0.001, gt));
     }
     src.connect(g).connect(plOut);
     src.start(t);
