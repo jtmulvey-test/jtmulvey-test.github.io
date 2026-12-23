@@ -760,8 +760,8 @@ const cloudCopiesOf = (d) => docs.filter(x => x.cloudOf === d.id);
 
 // Example tabs (doc.example = the key; true on docs from before there were two = "friends").
 const EXAMPLES = [
-  { key: "friends", el: "exampleTab", title: "Example - The White Stripes – We Are Going To Be Friends",
-    oldTitles: ["The White Stripes – We Are Going To Be Friends - example"] },
+  { key: "friends", el: "exampleTab", title: "Example - The White Stripes – We're Going to Be Friends",
+    oldTitles: ["The White Stripes – We Are Going To Be Friends - example", "Example - The White Stripes – We Are Going To Be Friends"] },
   { key: "sleeping", el: "exampleSleeping", title: "Example - The Beatles – I'm Only Sleeping", oldTitles: [] },
 ];
 const exampleKey = (d) => d.example === true ? "friends" : d.example || null;

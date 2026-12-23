@@ -453,7 +453,7 @@ class Ids:
 def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, line_breaks=(), road=None):
     """road: repeat signs and jumps, keyed by the bars' numbers in the text ("src"):
     {"repeat_start": set, "repeat_end": set, "segno": set, "to_coda": set,
-     "ds_al_coda": set, "coda": set}."""
+     "ds_al_coda": set, "coda": set, "fine": set, "ds_al_fine": set}."""
     road = road or {}
     new_id = Ids()
     n_strings = len(tuning_midi)
@@ -680,16 +680,27 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
         # "D.S. al Coda" at its end (right-aligned there by rowden_style).
         src = m.get("src")
         if src in road.get("segno", ()):
-            controls.append(f'<repeatMark xml:id="{new_id()}" staff="1" tstamp="0" func="segno"/>')
+            # as text, laid out tiny like the end marks below, so it doesn't stack up over the
+            # bar's label and chord name and make the line taller
+            segno_id = new_id()
+            TINY_MARKS.add(segno_id)
+            SEGNOS.add(segno_id)
+            controls.append(f'<repeatMark xml:id="{segno_id}" staff="1" tstamp="0" func="segno">'
+                            f'<rend fontsize="{END_MARK_LAYOUT}%"><symbol glyph.auth="smufl" glyph.num="U+E047"/></rend></repeatMark>')
         for key, func, words in (("to_coda", "coda", 'To Coda <symbol glyph.auth="smufl" glyph.num="U+E048"/>'),
-                                 ("ds_al_coda", "dalSegno", "D.S. al Coda")):
+                                 ("ds_al_coda", "dalSegno", "D.S. al Coda"),
+                                 ("fine", "fine", "Fine"),
+                                 ("ds_al_fine", "dalSegno", "D.S. al Fine")):
             if src in road.get(key, ()):
                 mark_id = new_id()
                 END_MARKS.add(mark_id)
+                TINY_MARKS.add(mark_id)
                 # placed at the bar's start (text past the bar line would make
-                # verovio push the bar to the next line); moved by rowden_style
+                # verovio push the bar to the next line) and laid out tiny (or it
+                # would clash with the chord name there and make the line taller);
+                # moved and sized by rowden_style
                 controls.append(f'<repeatMark xml:id="{mark_id}" staff="1" tstamp="1" func="{func}">'
-                                f'{words}</repeatMark>')
+                                f'<rend fontsize="{END_MARK_LAYOUT}%">{words}</rend></repeatMark>')
 
         for col, name in m["chords"]:
             if name == previous_chord and col == 0 and not m["label"]:
@@ -720,12 +731,13 @@ def build_mei(measures, title, artist, credit, tuning_midi, sig, frets_mode, lin
                 f'<rend fontweight="bold" fontstyle="normal">{label}</rend></reh>'
             )
 
-        # Repeat barlines; a double bar after "D.S. al Coda".
+        # Repeat barlines; a double bar after "D.S. al Coda", "D.S. al Fine" and "Fine" (the
+        # final bar line on the last bar).
         bar_lines = ' left="rptstart"' if src in road.get("repeat_start", ()) else ""
         if src in road.get("repeat_end", ()):
             bar_lines += ' right="rptend"'
-        elif src in road.get("ds_al_coda", ()):
-            bar_lines += ' right="dbl"'
+        elif any(src in road.get(k, ()) for k in ("ds_al_coda", "ds_al_fine", "fine")):
+            bar_lines += ' right="end"' if number == len(measures) else ' right="dbl"'
         out.append(
             f'<measure xml:id="{bar_id}" n="{0 if pickup else shown_number}"'
             f'{" metcon=" + chr(34) + "false" + chr(34) if pickup else ""}'
@@ -946,9 +958,11 @@ def chord_rows(svg):
     the row clear of the bar number too."""
     out = []
     for system in re.split(r'(?=<g id="[^"]+" class="system">)', svg):
-        # Directions ("poco a poco") share the chord names' row.
+        # Directions ("poco a poco") and "To Coda" etc. share the chord names' row; the
+        # segno stays where verovio put it, just above the staff at its bar's start.
         harms = sorted(text_groups(system, "harm") + text_groups(system, "dir")
-                       + [g for g in text_groups(system, "repeatMark") if "<text" in system[g[0]:g[1]]])
+                       + [g for g in text_groups(system, "repeatMark") if "<text" in system[g[0]:g[1]]
+                          and re.match(r'<g id="([^"]+)"', system[g[0]:]).group(1) not in SEGNOS])
         labels = text_groups(system, "reh")
         if not harms and not labels:
             out.append(system)
@@ -1108,12 +1122,23 @@ def rowden_style(svg, first_page=True):
         if not mark:
             continue
         bar_start = svg.rfind('class="measure"', 0, mark.start())
-        bar_x = [int(x) for x in re.findall(r'class="barLine">\s*<path d="M(-?\d+) ', svg[bar_start:mark.start()])]
+        bar_end = svg.find('class="measure"', mark.end())
+        bar_x = [int(x) for x in re.findall(r'class="barLine">\s*<path d="M(-?\d+) ',
+                                            svg[bar_start:bar_end if bar_end > 0 else len(svg)])]
         if not bar_x:
             continue
         attrs = re.sub(r'\s*text-anchor="[^"]*"', "", mark.group(1))
         attrs = re.sub(r'\bx="-?\d+"', f'x="{max(bar_x) - END_MARK_GAP}"', attrs, count=1)
         svg = svg[:mark.start(1)] + 'text-anchor="end" ' + attrs + svg[mark.end(1):]
+    # Marks laid out tiny: back to full size (the font sizes in their groups, scaled up).
+    for mark_id in TINY_MARKS:
+        start = svg.find(f'<g id="{mark_id}" class="repeatMark">')
+        if start < 0:
+            continue
+        end = svg.find("</g>", start)
+        group = re.sub(r'font-size="(\d+)px"', lambda f: f'font-size="{round(int(f.group(1)) * 100 / END_MARK_LAYOUT)}px"',
+                       svg[start:end])
+        svg = svg[:start] + group + svg[end:]
     svg = STAFF_LINES.sub(solid_staff_lines, svg)
     # Repeat dots on the tab: verovio puts three big dots in the middle spaces;
     # printed tabs have two, in the 2nd and 4th spaces, about notation size.
@@ -1250,6 +1275,9 @@ def rowden_style(svg, first_page=True):
                        'font-family="\'Times New Roman\', Times, serif"', 1)
 
 
+SPACING_SYSTEM = (6, 4, 2)   # verovio's room between lines: the usual, then tighter ones to try
+
+
 def engrave(mei):
     """Lay the score out on A4 pages; return one SVG string per page."""
     verovio.enableLog(verovio.LOG_ERROR)   # skip harmless layout warnings
@@ -1268,7 +1296,7 @@ def engrave(mei):
         # breaks from --line-breaks, however short the line before them is.
         "breaks": "smart",
         "breaksSmartSb": 0,
-        "spacingSystem": 6,
+        "spacingSystem": SPACING_SYSTEM[0],
         "minLastJustification": 0,
         "spacingStaff": 8,
         "svgViewBox": True,
@@ -1276,6 +1304,17 @@ def engrave(mei):
     })
     if not tk.loadData(mei):
         raise SystemExit("verovio could not read the generated score:\n" + tk.getLog())
+    # A tab that only just spills onto another page (a sign or label making a line a little
+    # taller): lay it out with less room between lines and keep that if it saves a page
+    # (even_label_space spaces the labelled lines out again afterwards).
+    for tighter in SPACING_SYSTEM[1:]:
+        if tk.getPageCount() == 1:
+            break
+        tk2 = verovio.toolkit()
+        tk2.setOptions(dict(tk.getOptions(), spacingSystem=tighter))
+        tk2.loadData(mei)
+        if tk2.getPageCount() < tk.getPageCount():
+            tk = tk2
     pages = []
     for n in range(1, tk.getPageCount() + 1):
         svg = rowden_style(fix_mojibake(tk.renderToSVG(n)), n == 1)
@@ -1386,7 +1425,7 @@ LET_RING = re.compile(r"\blet ring\b", re.I)
 
 def playing_order(bars, road):
     """Printed bar indexes in the order they are played: repeats taken once, the D.S. back to
-    the segno (repeats not taken again), "To Coda" then jumping to the coda."""
+    the segno (repeats not taken again), then "To Coda" jumping to the coda, or "Fine" the end."""
     by_src = {b["src"]: k for k, b in enumerate(bars)}
     def first(srcs, default=0):
         found = sorted(by_src[s] for s in srcs if s in by_src)
@@ -1396,12 +1435,14 @@ def playing_order(bars, road):
     while k < len(bars) and len(order) < 10 * len(bars):
         order.append(k)
         src = bars[k]["src"]
+        if jumped and src in road.get("fine", ()):
+            break                                   # D.S. al Fine: the end
         if jumped and src in road.get("to_coda", ()):
             k = first(road.get("coda", ()), k + 1)
         elif not jumped and src in road.get("repeat_end", ()) and k not in repeated:
             repeated.add(k)
             k = max([s for s in starts if s <= k], default=0)
-        elif not jumped and src in road.get("ds_al_coda", ()):
+        elif not jumped and (src in road.get("ds_al_coda", ()) or src in road.get("ds_al_fine", ())):
             jumped = True
             k = first(road.get("segno", ()), 0)
         else:
@@ -1513,6 +1554,9 @@ TAB_DOT_RADIUS = 40      # repeat dots on the tab (about the notation staff's do
 DOT_WIDTH = 100          # width of verovio's repeat-dot glyph at scale 1 (SVG units)
 END_MARKS = set()        # ids of repeat marks ending at their bar line ("D.S. al Coda")
 END_MARK_GAP = 60        # between such a mark and the bar line
+END_MARK_LAYOUT = 10     # such marks (and the segno) are laid out at this % of their size, then scaled back
+TINY_MARKS = set()       # ids of the marks laid out that way
+SEGNOS = set()           # ids of segno signs
 SONG_ORDER = [""]        # "Verse | Chorus | ...", from --form
 SONG_ORDER_GAP = 1100    # from the last line's bottom string down to the song order's baseline
 PAD_SPACE = '<space dur="8"/>'   # what a hidden filler bar holds (8 of these: one 4/4 bar)
@@ -1615,6 +1659,8 @@ def main():
     ap.add_argument("--segno", default="", help="bar(s) starting with a segno sign")
     ap.add_argument("--to-coda", default="", help='bar(s) ending with "To Coda"')
     ap.add_argument("--ds-al-coda", default="", help='bar(s) ending with "D.S. al Coda"')
+    ap.add_argument("--fine", default="", help='bar(s) ending with "Fine" (where a D.S. al Fine ends)')
+    ap.add_argument("--ds-al-fine", default="", help='bar(s) ending with "D.S. al Fine"')
     ap.add_argument("--coda", default="", help="bar(s) starting with a coda sign")
     ap.add_argument("--omit-bars", default="", help='bars of the text to leave out, e.g. "22-25"')
     ap.add_argument("--form", default="",
@@ -1632,6 +1678,16 @@ def main():
     bpm = TEMPO_LINE.match(first)
     if bpm:
         text = rest
+    # A song order at the bottom ("Intro | Verse | Verse", may run over several lines): the
+    # --form, unless one is given.
+    lines = text.rstrip().splitlines()
+    last_staff = max((i for i, l in enumerate(lines) if STAFF_LINE.match(l)), default=len(lines))
+    order = [l for l in lines[last_staff + 1:] if l.strip()]
+    if order and any("|" in l for l in order) and not any(is_chord_line(l) for l in order):
+        lines = lines[:last_staff + 1]
+        text = "\n".join(lines)
+        if not args.form:
+            args.form = " | ".join(x.strip() for x in "|".join(order).split("|") if x.strip())
     TEMPO[0] = args.bpm if args.bpm is not None else (int(bpm.group(1) or bpm.group(2)) if bpm else None)
     TEMPO_TEXT[0] = bpm.group(3) if bpm else ""
     guessed_title, guessed_artist = title_from_filename(args.input.stem)
@@ -1655,7 +1711,7 @@ def main():
     for n, m in enumerate(measures, start=1):
         m["src"] = n                     # bar number in the text, for the road map
     try:
-        road = {key: bar_numbers(getattr(args, key)) for key in ("segno", "to_coda", "ds_al_coda", "coda")}
+        road = {key: bar_numbers(getattr(args, key)) for key in ("segno", "to_coda", "ds_al_coda", "coda", "fine", "ds_al_fine")}
         road["repeat_start"] = {r[0] for r in bar_ranges(args.repeat)}
         road["repeat_end"] = {r[1] for r in bar_ranges(args.repeat)}
         omit = bar_numbers(args.omit_bars)

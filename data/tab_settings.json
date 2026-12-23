@@ -2,16 +2,25 @@
   "_comment": "Options for text_tab_to_pdf.py, per tab. Key: the .txt file name without .txt (case and curly quotes ignored). Each setting is a command-line option without the leading dashes; options given on the command line win. output: PDF file name (next to the .txt), when it should differ from 'Artist – Title.pdf'.",
 
   "The White Stripes – We Are Going To Be Friends": {
-    "line-breaks": "2"
+    "title": "We're Going to Be Friends",
+    "line-breaks": "2",
+    "_road_map": "Intro | Verse | Bridge | Verse (song order in the text): D.S. back to the Verse after the Bridge, ending at Fine.",
+    "segno": "3",
+    "fine": "10",
+    "ds-al-fine": "18"
   },
   "Big Rock Candy Mountain": {
     "artist": "Harry McClintock (Haywire Mac)",
-    "output": "Big Rock Candy Mountain.pdf"
+    "output": "Big Rock Candy Mountain.pdf",
+    "_road_map": "Intro | Verse | Verse (song order in the text): the Verse between repeat signs.",
+    "repeat": "2-11"
   },
   "Have you ever seen the rain": {
     "title": "Have You Ever Seen the Rain",
     "artist": "Creedence Clearwater Revival",
-    "line-breaks": "4,8,12,16,20,24,28"
+    "line-breaks": "4,8,12,16,20,24,28",
+    "_road_map": "Verse 1 | Verse 2 | Chorus | Optional Chorus Variation, twice, then Outro (song order in the text): bars 1-28 between repeat signs.",
+    "repeat": "1-28"
   },
   "I'm only sleeping": {
     "title": "I'm Only Sleeping",

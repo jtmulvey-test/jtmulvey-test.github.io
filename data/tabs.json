@@ -49,17 +49,17 @@
       "play": "data/play/original_arrangements/the-beatles-im-only-sleeping.json"
     },
     {
-      "title": "The White Stripes – We Are Going To Be Friends",
+      "title": "The White Stripes – We're Going to Be Friends",
       "folder": "original_arrangements",
-      "path": "original_arrangements/the-white-stripes-we-are-going-to-be-friends",
-      "pdf": "The-White-Stripes-We-Are-Going-To-Be-Friends.pdf",
+      "path": "original_arrangements/the-white-stripes-were-going-to-be-friends",
+      "pdf": "The-White-Stripes-We're-Going-To-Be-Friends.pdf",
       "pages": [
         {
           "file": "1.png",
           "ratio": 0.70667
         }
       ],
-      "play": "data/play/original_arrangements/the-white-stripes-we-are-going-to-be-friends.json"
+      "play": "data/play/original_arrangements/the-white-stripes-were-going-to-be-friends.json"
     },
     {
       "title": "A Day in the Life",

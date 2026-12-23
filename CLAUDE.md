@@ -65,10 +65,16 @@ official title, spelling and capitals fixed. Tell Justin what you looked up so h
 filler bars (removed from the SVG) so it ends early instead of stretching across the page.
 `form: "Verse | Chorus | ..."` prints "Song order: ..." under the last line of music (the tab itself isn't expanded),
 unless the road map below is set (it shows the order; `form` then only checks the player's playing order).
+Justin may put the song order at the bottom of the text tab ("Intro | Verse | Verse", any number of lines after the last
+staff): it is read as `form` (not printed as music).
 Road map, so the PDF reads in playing order (bar numbers as the bars come in the text): `repeat: "1-15"` (repeat signs),
-`segno`, `coda` (bars starting with 𝄋 / 𝄌; the coda's label becomes "𝄌 Outro"), `to-coda`, `ds-al-coda` (bars ending
-with "To Coda 𝄌" / "D.S. al Coda", then a double bar), `omit-bars: "22-25"` (text bars the road map makes redundant).
-Work out the road map from the song order Justin gives and say which text bars it drops.
+`segno`, `coda` (bars starting with 𝄋 / 𝄌; the coda's label becomes "𝄌 Outro"), `to-coda`, `ds-al-coda`, `fine`,
+`ds-al-fine` (bars ending with "To Coda 𝄌" / "D.S. al Coda" / "Fine" / "D.S. al Fine", then a double or final bar),
+`omit-bars: "22-25"` (text bars the road map makes redundant).
+Work out the road map from the song order (Justin's, or the one in the text) and say which text bars it drops; note
+it in the tab's `_road_map` setting. The converter prints whether the playing order matches.
+These marks and the segno are laid out tiny by verovio and resized afterwards, so they don't make lines taller; a tab
+that just spills onto another page is laid out again with less room between lines (`SPACING_SYSTEM`).
 The PDF defaults to `<Artist> – <Title>.pdf` next to the .txt (`output` overrides, e.g. Big Rock Candy Mountain).
 It also writes `<same name>.play.json` (`--no-play` skips it) for the viewer's player: the notes unrolled in playing
 order (repeats once, D.S. without repeats, To Coda -> coda), ties held, slides glide, h/p and slurred notes softer,
