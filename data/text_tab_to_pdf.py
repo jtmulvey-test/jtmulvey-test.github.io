@@ -277,9 +277,14 @@ def parse_text(text, n_strings):
             # the first text the section label.
             # (words one space apart belong together; two or more spaces separate)
             parts = [(m.start(), m.group()) for m in re.finditer(r"\S+(?: \S+)*", raw)]
-            label = parts[0][1].rstrip(":").strip()
-            pending_label = label or None
-            pending_texts = parts[1:]
+            if pending_label and not any(w.endswith(":") for _, w in parts):
+                # a line under a section label ("Outro:" / "poco a poco   let ring"):
+                # directions, over the bars they are written above
+                pending_texts += parts
+            else:
+                label = parts[0][1].rstrip(":").strip()
+                pending_label = label or None
+                pending_texts = parts[1:]
         i += 1
 
     return measures

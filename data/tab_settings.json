@@ -4,10 +4,11 @@
   "The White Stripes – We Are Going To Be Friends": {
     "title": "We're Going to Be Friends",
     "line-breaks": "2",
-    "_road_map": "Intro | Verse | Bridge | Verse (song order in the text): D.S. back to the Verse after the Bridge, ending at Fine.",
+    "_road_map": "Intro | Verse | Bridge | Verse | Outro (song order in the text): D.S. back to the Verse after the Bridge, To Coda at its end, the Outro is the coda.",
     "segno": "3",
-    "fine": "10",
-    "ds-al-fine": "18"
+    "to-coda": "10",
+    "ds-al-coda": "18",
+    "coda": "19"
   },
   "Big Rock Candy Mountain": {
     "artist": "Harry McClintock (Haywire Mac)",

@@ -411,18 +411,22 @@
   #fsSide { top: 10px; }
   #fsMetro { bottom: 12px; }
   .app.focus.focus-side .fs-btn { left: calc(var(--sidebar-w) + 12px); }
-  /* The popped-out metronome: the same controls, stacked in a narrow floating card. */
-  .app.focus.metro-pop .metro { display: flex !important; position: fixed; z-index: 10; left: 12px; bottom: 62px;
+  /* The popped-out metronome: the same controls, stacked in a narrow floating card (+ on top).
+     With the tab list open it sits in its usual place in the list instead. */
+  .app.focus.metro-pop:not(.focus-side) .metro { display: flex !important; position: fixed; z-index: 10; left: 12px; bottom: 62px;
     width: 104px; margin: 0; padding: 14px 10px 12px; flex-direction: column; flex-wrap: nowrap; gap: 10px;
     text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,.55); transition: left .15s ease; }
-  .app.focus.focus-side.metro-pop .metro { left: calc(var(--sidebar-w) + 12px); }
-  .app.focus.metro-pop .metro button.tap { margin: 0; width: 100%; }
-  .app.focus.metro-pop .metro input#bpm { width: 76px; }
-  .app.focus.metro-pop .metro .brk { display: none; }
-  .app.focus.metro-pop .metro .bpm-step { flex: none; width: 76px; max-width: none; }
-  .app.focus.metro-pop .metro #btnMetro { margin: 0; width: 44px; height: 44px; }
-  .app.focus.metro-pop .metro .vol { flex: none; flex-direction: column; gap: 6px; width: 100%; margin: 0; }
-  .app.focus.metro-pop .metro .vol input { width: 100%; flex: none; }
+  .app.focus.focus-side.metro-pop .metro { display: flex !important; }
+  .app.focus.metro-pop:not(.focus-side) .metro button.tap { margin: 0; width: 100%; }
+  .app.focus.metro-pop:not(.focus-side) .metro input#bpm { width: 76px; }
+  .app.focus.metro-pop:not(.focus-side) .metro .brk { display: none; }
+  .app.focus.metro-pop:not(.focus-side) .metro .bpm-step { flex: none; width: 76px; max-width: none; }
+  .app.focus.metro-pop:not(.focus-side) .metro #btnMetro { margin: 0; width: 44px; height: 44px; }
+  .app.focus.metro-pop:not(.focus-side) .metro .vol { flex: none; flex-direction: column; gap: 6px; width: 100%; margin: 0; }
+  .app.focus.metro-pop:not(.focus-side) .metro .vol input { width: 100%; flex: none; }
+  .app.focus.metro-pop:not(.focus-side) .metro #bpmUp { order: 1; }
+  .app.focus.metro-pop:not(.focus-side) .metro #bpm { order: 2; }
+  .app.focus.metro-pop:not(.focus-side) .metro #bpmDown { order: 3; }
 
   /* Narrow screens: the sidebar overlays the tab instead of squeezing it. */
   .scrim, #barMetro, .collapse, .fab { display: none; }

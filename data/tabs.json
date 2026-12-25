@@ -57,6 +57,10 @@
         {
           "file": "1.png",
           "ratio": 0.70667
+        },
+        {
+          "file": "2.png",
+          "ratio": 0.70667
         }
       ],
       "play": "data/play/original_arrangements/the-white-stripes-were-going-to-be-friends.json"
