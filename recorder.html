@@ -431,7 +431,7 @@ const $ = id => document.getElementById(id);
 const MOBILE = matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");
 const setDrawer = open => $("app").classList.toggle("drawer", open);
 const BLOCK = 256;          // samples per waveform peak block
-const RULER = 24;           // px: time ruler at the top of the timeline
+let RULER = 24;             // px: time ruler at the top of the timeline (none on phones)
 const XFADE = 0.006;        // s: crossfade at each cut
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const LS = {
@@ -849,6 +849,7 @@ function minmax(t, a, b) {
   return [lo, hi];
 }
 function draw() {
+  RULER = MOBILE.matches ? 0 : 24;
   const { g, W, H, dpr } = setupCanvas(cv);
   // phones: no backdrop or ruler strip, the clips sit straight on the panel
   g.fillStyle = MOBILE.matches ? "#1d2024" : "#191b1f"; g.fillRect(0, 0, W, H);
@@ -2033,13 +2034,13 @@ cv.addEventListener("pointerdown", e => {
     return;
   }
   if (h && h.type === "edge") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
-  if (e.pointerType === "touch") {   // a finger drag scrolls; hold still a moment first to select instead
-    const d = { mode: "pan", x0: x, start0: view.start, moved: false, samples: [[performance.now(), x]] };
+  if (e.pointerType === "touch") {   // a finger drag scrolls; a long press selects the clip under it
+    const d = { mode: "pan", x0: x, start0: view.start, moved: false, samples: [[performance.now(), x]] }, y = e.offsetY;
     d.lp = setTimeout(() => {
       if (drag !== d || d.moved) return;
-      drag = { mode: "sel", anchor: t, x0: x, moved: false, prevSel: sel, held: true };
+      drag = { mode: "none" };
       if (navigator.vibrate) navigator.vibrate(12);
-      toast("Drag to select", 1200);
+      doubleAt(x, y); updateUI();
     }, 450);
     drag = d; return;
   }
@@ -2104,7 +2105,6 @@ function endDrag(e) {
     d.mode = "sel";   // a tap: as below
   }
   if (d.mode === "sel") {
-    if (d.held && !d.moved) { updateUI(); return; }   // held, then let go without dragging: nothing
     if (!d.moved && e.pointerType === "touch") {   // a tap: seek; a second tap close by: double-tap
       const now = performance.now();
       if (lastTap && now - lastTap.t < 350 && Math.abs(lastTap.x - e.offsetX) < 30) { lastTap = null; doubleAt(e.offsetX, e.offsetY); updateUI(); return; }

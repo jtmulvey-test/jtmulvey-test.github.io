@@ -43,9 +43,9 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
   the format can hold several takes); Open file loads it (takes already there skipped).
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
-  (moved out of the timeline by `placeTools`), timeline (no ruler times, time above it), knobs and the |< ● ▶ bar at the
+  (moved out of the timeline by `placeTools`), timeline (no ruler, time above it), knobs and the |< ● ▶ bar at the
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
-  Touch on the timeline: drag scrolls (flick glides), hold then drag selects, tap seeks, double-tap selects a clip,
+  Touch on the timeline: drag scrolls (flick glides), long press or double-tap selects the clip, tap seeks,
   pinch zooms. Headless Chrome runs no requestAnimationFrame under --virtual-time-budget: stub it with setTimeout in tests. Drive connect/restore and the export menu are desktop-only.
   Headless Chrome won't go below ~500 px wide: check phone layouts in a 390 px iframe. Tested against a mocked Drive. Tested headless with
   `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
