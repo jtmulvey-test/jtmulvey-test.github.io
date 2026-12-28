@@ -186,7 +186,6 @@
   .knob .ptr { stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
   .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; }
   .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; margin-top: 1px; }
-  .knob.studio .kl { color: var(--accent); }
   .sound-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-left: auto; }
   .chk { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; cursor: pointer; }
   .chk input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
@@ -215,7 +214,7 @@
      in a bar pinned to the bottom with the time above them; the tools and knobs scroll sideways;
      pinch the timeline to zoom, double-tap to select a clip. No backup or export here (yet).
      Keep the query in step with MOBILE in the script. */
-  .hamb, .scrim { display: none; }
+  .hamb, .scrim, .m-time { display: none; }
   @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
     :root { --sidebar-w: min(82vw, 320px); }
     .app { flex-direction: row; }
@@ -230,48 +229,61 @@
     .item { padding: 9px 4px 9px 16px; }
     .item .del { opacity: 1; width: 42px; height: 42px; }
 
-    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(176px + env(safe-area-inset-bottom)); gap: 10px; }
+    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(100px + env(safe-area-inset-bottom)); gap: 10px; }
     .top { gap: 4px; }
     .hamb { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
     .hamb:active { background: var(--hover); }
+    .m-time { display: block; margin: auto 0 -4px; padding: 0 12px; text-align: right; font-size: 15px;
+      color: var(--muted); font-variant-numeric: tabular-nums; }
+    body.recording .m-time { color: #e5484d; }
     #title { font-size: 18px; padding: 6px 8px; }
-    #btnCloud, .exp, .help { display: none; }
+    /* back up and download as round icon buttons (download uses the last format chosen on desktop: WAV by default) */
+    #btnCloud, .exp .btn.primary { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+      justify-content: center; font-size: 0; gap: 0; }
+    #btnCloud svg, #btnExport svg { width: 20px; height: 20px; }
+    #btnExpMenu, #expMenu, .help { display: none; }
 
-    .transport { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; border-radius: 24px 24px 0 0;
-      padding: 10px 18px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0,0,0,.45);
+    .transport { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5;
+      border-radius: 18px; padding: 10px 18px;   /* a panel like the others, floating over the page bottom */
       display: grid; grid-template-columns: 1fr auto auto auto 1fr;
-      grid-template-areas: "meter meter meter meter meter" "time time time time time" ". start rec play .";
-      column-gap: 28px; row-gap: 8px; align-items: center; justify-items: center; }
+      grid-template-areas: ". start rec play .";
+      column-gap: 36px; align-items: center; justify-items: center; }
     .transport .input { display: contents; }
     #btnLevel, #clip, #device, #btnMon, #btnLoop, .vol { display: none; }
-    .meter { grid-area: meter; width: 100%; height: 4px; border-radius: 2px; }
-    .meter b { background-size: calc(100vw - 36px) 100%; }
+    .meter { position: absolute; top: 4px; left: 24px; right: 24px; width: auto; height: 3px; border-radius: 2px; }
+    .meter b { background-size: calc(100vw - 68px) 100%; }
     .meter.off { visibility: hidden; }
-    .time { grid-area: time; font-size: 26px; min-width: 0; padding: 0; }
-    #btnStart { grid-area: start; width: 54px; height: 54px; }
-    .recbtn { grid-area: rec; width: 78px; height: 78px; }
-    .recbtn i { width: 34px; height: 34px; }
-    .recbtn.on i { width: 26px; height: 26px; border-radius: 6px; }
-    #btnPlay { grid-area: play; width: 54px; height: 54px; }
+    .transport .time { display: none; }
+    #btnStart { grid-area: start; width: 44px; height: 44px; }
+    .recbtn { grid-area: rec; width: 60px; height: 60px; }
+    .recbtn i { width: 28px; height: 28px; }
+    .recbtn.on i { width: 20px; height: 20px; border-radius: 5px; }
+    #btnPlay { grid-area: play; width: 44px; height: 44px; }
 
     .card { border-radius: 18px; padding: 10px; }
     .tools { flex-wrap: nowrap; overflow-x: auto; margin: 0 -10px 8px; padding: 0 10px; scrollbar-width: none; }
+    .tools-card { padding: 8px 10px; }
+    .tools-card .tools { margin: 0 -10px; }
+    #ov { border-radius: 0; }
+    .status:has(#selInfo:empty) { display: none; }
+    .tl { margin: 0 0 auto; }   /* with the time above it, centred between the buttons and the knobs */
     .tools::-webkit-scrollbar { display: none; }
     .tools .btn { flex: none; height: 40px; }
     .tools .btn.icon { width: 40px; }
-    .tools .grow, #btnZoomIn, #btnZoomOut { display: none; }
+    .tools .grow, #btnZoomIn, #btnZoomOut, #btnMark, #btnFit, #btnOrig, #btnMark + .sep, #btnKeep, #lenInfo, #btnBypass { display: none; }
+    .sound-side:has(.nstat:empty) { display: none; }
     #cv { height: max(190px, 36vh); }
     #ov { height: 34px; }
     .status { font-size: 12px; }
     .sound { flex-direction: column; align-items: stretch; gap: 8px; }
     .knobs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -10px; padding: 0 6px; scrollbar-width: none; }
     .knobs::-webkit-scrollbar { display: none; }
-    .knob { flex: none; width: 78px; }
-    .knob svg { width: 62px; height: 62px; }
+    .knob { flex: 1 1 0; min-width: 64px; width: auto; }   /* the five share the width evenly */
+    .knob svg { width: 56px; height: 56px; }
     .sound-side { flex-direction: row; align-items: center; margin: 0; }
     .sound-side .chk { display: none; }
-    #toast { bottom: calc(190px + env(safe-area-inset-bottom)); }
+    #toast { bottom: calc(104px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -351,6 +363,8 @@
       </div>
     </section>
 
+    <section class="card tools-card" id="toolsCard" hidden></section>   <!-- phones: the edit buttons, in a panel of their own -->
+    <div class="m-time" id="mTime" aria-live="off"></div>   <!-- phones: the time, over the timeline -->
     <section class="card tl" id="tl">
       <div class="tools">
         <button class="btn sm icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo">
@@ -836,8 +850,9 @@ function minmax(t, a, b) {
 }
 function draw() {
   const { g, W, H, dpr } = setupCanvas(cv);
-  g.fillStyle = "#191b1f"; g.fillRect(0, 0, W, H);
-  g.fillStyle = "#212429"; g.fillRect(0, 0, W, RULER);
+  // phones: no backdrop or ruler strip, the clips sit straight on the panel
+  g.fillStyle = MOBILE.matches ? "#1d2024" : "#191b1f"; g.fillRect(0, 0, W, H);
+  if (!MOBILE.matches) { g.fillStyle = "#212429"; g.fillRect(0, 0, W, RULER); }
   const t = rec ? rec.track : track;
   if (!t || !t.length) {
     g.fillStyle = "#8b929a"; g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
@@ -893,7 +908,8 @@ function draw() {
   }
   g.restore();
 
-  // ruler
+  // ruler (phones: no ticks or times, only the markers, cuts and playhead above the clips)
+  if (!MOBILE.matches) {
   const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
   const st = steps.find(s => s * pps >= 80) || 600, minor = st / (st === 15 || st === 30 ? 3 : 5);
   const dec = st < 0.1 ? 2 : st < 1 ? 1 : 0;
@@ -904,6 +920,7 @@ function draw() {
     const x = Math.round(tToX(s)); if (s < 0) continue;
     g.fillStyle = "#5c636c"; g.fillRect(x, RULER - 9, 1, 9);
     g.fillStyle = "#8b929a"; g.fillText(fmt(s + 1e-9, dec), x + 4, 14);
+  }
   }
 
   if (!rec && take) {
@@ -977,7 +994,7 @@ function drawMarker(g, x, H) {
 }
 function drawOverview() {
   const { g, W, H, dpr } = setupCanvas(ov);
-  g.fillStyle = "#191b1f"; g.fillRect(0, 0, W, H);
+  g.fillStyle = MOBILE.matches ? "#1d2024" : "#191b1f"; g.fillRect(0, 0, W, H);
   const t = rec ? rec.track : track;
   if (!t || !t.length) return;
   const PX = Math.ceil(W * dpr), n = t.length, mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
@@ -1935,7 +1952,10 @@ function updateUI() {
 let lastTime = "";
 function updateTime() {
   const s = rec ? fmt(rec.track.length / rec.track.sr) : fmt(playhead);
-  if (s !== lastTime) { $("time").textContent = s; lastTime = s; }
+  if (s !== lastTime) {
+    $("time").textContent = s; lastTime = s;
+    $("mTime").textContent = rec || track ? fmt(rec ? rec.track.length / rec.track.sr : playhead, 1) : "";   // phones
+  }
 }
 function tick() {
   if (playing) {
@@ -2117,6 +2137,14 @@ ov.addEventListener("pointerup", () => { ovDrag = false; });
 const on = (id, f) => $(id).addEventListener("click", f);
 on("btnRec", toggleRec);
 on("btnNew", () => { newTake(); setDrawer(false); });
+// Phones: the edit buttons get a panel of their own above the timeline; elsewhere they sit inside it.
+function placeTools() {
+  const tools = document.querySelector(".tools"), card = $("toolsCard");
+  if (MOBILE.matches) card.appendChild(tools); else $("tl").prepend(tools);
+  card.hidden = !MOBILE.matches;
+}
+placeTools();
+MOBILE.addEventListener("change", () => { placeTools(); dirty = true; });
 on("btnMenu", () => setDrawer(!$("app").classList.contains("drawer")));
 $("scrim").addEventListener("click", () => setDrawer(false));
 on("btnPlay", togglePlay);
