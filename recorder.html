@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recorder | JM</title>
 <link rel="icon" type="image/png" href="data/favicon.png">
 <!--
@@ -209,10 +209,75 @@
     .input { margin-left: 0; }
     .sound-side { margin-left: 0; }
   }
+
+  /* ---------- phones ----------
+     Looks like a phone recorder: the takes list slides in from the left (☰); record, |< and play sit
+     in a bar pinned to the bottom with the time above them; the tools and knobs scroll sideways;
+     pinch the timeline to zoom, double-tap to select a clip. No backup or export here (yet).
+     Keep the query in step with MOBILE in the script. */
+  .hamb, .scrim { display: none; }
+  @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+    :root { --sidebar-w: min(82vw, 320px); }
+    .app { flex-direction: row; }
+    aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 9; width: var(--sidebar-w); max-height: none;
+      border: 0; transform: translateX(-102%); transition: transform .2s ease; padding-top: env(safe-area-inset-top); }
+    .app.drawer aside { transform: none; box-shadow: 6px 0 24px rgba(0,0,0,.5); }
+    .scrim { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.5);
+      opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .app.drawer .scrim { opacity: 1; pointer-events: auto; }
+    .drive { display: none; }
+    .side-actions .btn { height: 46px; font-size: 14px; }
+    .item { padding: 9px 4px 9px 16px; }
+    .item .del { opacity: 1; width: 42px; height: 42px; }
+
+    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(176px + env(safe-area-inset-bottom)); gap: 10px; }
+    .top { gap: 4px; }
+    .hamb { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0;
+      border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
+    .hamb:active { background: var(--hover); }
+    #title { font-size: 18px; padding: 6px 8px; }
+    #btnCloud, .exp, .help { display: none; }
+
+    .transport { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; border-radius: 24px 24px 0 0;
+      padding: 10px 18px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0,0,0,.45);
+      display: grid; grid-template-columns: 1fr auto auto auto 1fr;
+      grid-template-areas: "meter meter meter meter meter" "time time time time time" ". start rec play .";
+      column-gap: 28px; row-gap: 8px; align-items: center; justify-items: center; }
+    .transport .input { display: contents; }
+    #btnLevel, #clip, #device, #btnMon, #btnLoop, .vol { display: none; }
+    .meter { grid-area: meter; width: 100%; height: 4px; border-radius: 2px; }
+    .meter b { background-size: calc(100vw - 36px) 100%; }
+    .meter.off { visibility: hidden; }
+    .time { grid-area: time; font-size: 26px; min-width: 0; padding: 0; }
+    #btnStart { grid-area: start; width: 54px; height: 54px; }
+    .recbtn { grid-area: rec; width: 78px; height: 78px; }
+    .recbtn i { width: 34px; height: 34px; }
+    .recbtn.on i { width: 26px; height: 26px; border-radius: 6px; }
+    #btnPlay { grid-area: play; width: 54px; height: 54px; }
+
+    .card { border-radius: 18px; padding: 10px; }
+    .tools { flex-wrap: nowrap; overflow-x: auto; margin: 0 -10px 8px; padding: 0 10px; scrollbar-width: none; }
+    .tools::-webkit-scrollbar { display: none; }
+    .tools .btn { flex: none; height: 40px; }
+    .tools .btn.icon { width: 40px; }
+    .tools .grow, #btnZoomIn, #btnZoomOut { display: none; }
+    #cv { height: max(190px, 36vh); }
+    #ov { height: 34px; }
+    .status { font-size: 12px; }
+    .sound { flex-direction: column; align-items: stretch; gap: 8px; }
+    .knobs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -10px; padding: 0 6px; scrollbar-width: none; }
+    .knobs::-webkit-scrollbar { display: none; }
+    .knob { flex: none; width: 78px; }
+    .knob svg { width: 62px; height: 62px; }
+    .sound-side { flex-direction: row; align-items: center; margin: 0; }
+    .sound-side .chk { display: none; }
+    #toast { bottom: calc(190px + env(safe-area-inset-bottom)); }
+  }
 </style>
 </head>
 <body>
 <div class="app" id="app">
+  <div class="scrim" id="scrim"></div>
   <aside>
     <div class="links">
       <a href="tabs.html">‹ Tab viewer</a>
@@ -243,6 +308,8 @@
 
   <main id="main">
     <div class="top">
+      <button class="hamb" id="btnMenu" aria-label="Recordings">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
       <input id="title" placeholder="No recording open" autocomplete="off" spellcheck="false" disabled aria-label="Recording name">
       <button class="btn" id="btnCloud" disabled></button>
       <div class="exp">
@@ -346,6 +413,9 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+// Phones (keep in step with the @media query for phones in the CSS)
+const MOBILE = matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");
+const setDrawer = open => $("app").classList.toggle("drawer", open);
 const BLOCK = 256;          // samples per waveform peak block
 const RULER = 24;           // px: time ruler at the top of the timeline
 const XFADE = 0.006;        // s: crossfade at each cut
@@ -771,8 +841,8 @@ function draw() {
   const t = rec ? rec.track : track;
   if (!t || !t.length) {
     g.fillStyle = "#8b929a"; g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText(rec ? "Recording…" : take && !take.length ? `Press ● Record (R) to record into "${take.name || "this take"}"`
-      : "Press ● New recording or ● Record (R), or drop an audio file here", W / 2, (H + RULER) / 2);
+    g.fillText(rec ? "Recording…" : take && !take.length ? `${MOBILE.matches ? "Tap ●" : "Press ● Record (R)"} to record into "${take.name || "this take"}"`
+      : MOBILE.matches ? "Tap ● to record" : "Press ● New recording or ● Record (R), or drop an audio file here", W / 2, (H + RULER) / 2);
     return;
   }
   const sr = t.sr, pps = view.pps, t0 = view.start, D = t.length / sr;
@@ -1324,7 +1394,7 @@ function renderList() {
       c.textContent = cs === "saved" ? " · ☁ backed up" : " · ☁ changed";
       it.querySelector("small").appendChild(c);
     }
-    it.addEventListener("click", e => { if (!e.target.closest(".del")) openTake(t.id); });
+    it.addEventListener("click", e => { if (!e.target.closest(".del")) { openTake(t.id); setDrawer(false); } });
     it.querySelector(".del").addEventListener("click", () => deleteTake(t.id));
     L.appendChild(it);
   }
@@ -1884,29 +1954,52 @@ function tick() {
 }
 
 // ---------- timeline mouse ----------
+let slop = 1;   // touch: handles are easier to hit (set from the pointer type)
 function hit(x, y) {
   if (!track || rec || !take) return null;
-  const D = dur();
-  if (y < RULER) {
-    for (const m of markerTimes()) if (x >= tToX(m.t) - 3 && x <= tToX(m.t) + 11) return { type: "marker", t: m.t, s: m.s };
-    for (const z of seamTimes()) if (Math.abs(tToX(z) - x) <= 8) return { type: "seam", t: z };
+  const D = dur(), k = slop, ruler = RULER + (k > 1 ? 10 : 0);
+  if (y < ruler) {
+    for (const m of markerTimes()) if (x >= tToX(m.t) - 3 * k && x <= tToX(m.t) + 11 * k) return { type: "marker", t: m.t, s: m.s };
+    for (const z of seamTimes()) if (Math.abs(tToX(z) - x) <= 8 * k) return { type: "seam", t: z };
   }
   if (viewMode === "edit") {
-    if (Math.abs(x - tToX(0)) <= 8) return { type: "trim0" };
-    if (Math.abs(x - tToX(D)) <= 8) return { type: "trim1" };
+    if (Math.abs(x - tToX(0)) <= 8 * k) return { type: "trim0" };
+    if (Math.abs(x - tToX(D)) <= 8 * k) return { type: "trim1" };
   }
-  if (y >= RULER) for (const v of splitItems()) if (Math.abs(x - tToX(v.t)) <= 5) return { type: "split", s: v.s, t: v.t };
+  if (y >= RULER) for (const v of splitItems()) if (Math.abs(x - tToX(v.t)) <= 5 * k) return { type: "split", s: v.s, t: v.t };
   if (sel) {
-    if (Math.abs(x - tToX(sel.a)) <= 5) return { type: "edge", keep: sel.b };
-    if (Math.abs(x - tToX(sel.b)) <= 5) return { type: "edge", keep: sel.a };
+    if (Math.abs(x - tToX(sel.a)) <= 5 * k) return { type: "edge", keep: sel.b };
+    if (Math.abs(x - tToX(sel.b)) <= 5 * k) return { type: "edge", keep: sel.a };
   }
   return null;
+}
+// Two fingers on the timeline: pinch to zoom, move to scroll. Whatever one finger had
+// started is undone. Double-tap does what a double-click does.
+const touches = new Map();
+let lastTap = null, lastPointer = "mouse";
+function startPinch() {
+  if (drag && drag.mode === "split" && drag.moved) Object.assign(take, JSON.parse(drag.before));
+  if (drag && drag.prevSel !== undefined) sel = drag.prevSel;
+  const [a, b] = [...touches.values()], cx = (a.x + b.x) / 2;
+  drag = { mode: "pinch", d0: Math.max(20, Math.abs(a.x - b.x)), pps0: view.pps, tc: xToT(cx) };
+  dirty = true; updateUI();
+}
+function movePinch() {
+  const [a, b] = [...touches.values()], cx = (a.x + b.x) / 2;
+  view.pps = drag.pps0 * Math.max(20, Math.abs(a.x - b.x)) / drag.d0; clampView();
+  view.start = drag.tc - cx / view.pps; clampView(); dirty = true;
 }
 const mkSel = (a, b) => ({ a: Math.min(a, b), b: Math.max(a, b) });
 cv.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !track || rec) return;
-  const x = e.offsetX, t = clamp(xToT(x), 0, dur()), h = hit(x, e.offsetY);
+  lastPointer = e.pointerType; slop = e.pointerType === "touch" ? 2.2 : 1;
   cv.setPointerCapture(e.pointerId);
+  if (e.pointerType === "touch") {
+    touches.set(e.pointerId, { x: e.offsetX });
+    if (touches.size === 2) { startPinch(); return; }
+    if (touches.size > 2 || (drag && drag.mode === "pinch")) return;
+  }
+  const x = e.offsetX, t = clamp(xToT(x), 0, dur()), h = hit(x, e.offsetY);
   if (h && h.type === "marker") { drag = { mode: "none" }; seek(h.t); return; }
   if (h && h.type === "seam") { drag = { mode: "none" }; previewSeam(h.t); return; }
   if (h && (h.type === "trim0" || h.type === "trim1")) { drag = { mode: "trim", which: h.type, x0: x, t, moved: false }; return; }
@@ -1921,11 +2014,14 @@ cv.addEventListener("pointerdown", e => {
   if (h && h.type === "edge") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
   let anchor = t;
   if (e.shiftKey) anchor = sel ? (Math.abs(t - sel.a) < Math.abs(t - sel.b) ? sel.b : sel.a) : playhead;
-  drag = { mode: "sel", anchor, x0: x, moved: e.shiftKey };
+  drag = { mode: "sel", anchor, x0: x, moved: e.shiftKey, prevSel: sel };
   if (e.shiftKey) { sel = mkSel(anchor, t); updateUI(); }
 });
 cv.addEventListener("pointermove", e => {
+  if (!drag) slop = e.pointerType === "touch" ? 2.2 : 1;
   const x = e.offsetX;
+  if (touches.has(e.pointerId)) touches.get(e.pointerId).x = x;
+  if (drag && drag.mode === "pinch") { if (touches.size >= 2) movePinch(); return; }
   if (!drag) {
     const h = hit(x, e.offsetY);
     cv.style.cursor = !h ? "text" : (h.type === "marker" || h.type === "seam") ? "pointer" : "ew-resize";
@@ -1952,10 +2048,18 @@ cv.addEventListener("pointermove", e => {
   }
 });
 function endDrag(e) {
+  touches.delete(e.pointerId);
   if (!drag) return;
+  if (drag.mode === "pinch") { if (!touches.size) drag = null; return; }
+  if (touches.size) return;
   const d = drag; drag = null;
   const t = clamp(xToT(e.offsetX), 0, dur());
   if (d.mode === "sel") {
+    if (!d.moved && e.pointerType === "touch") {   // a tap: seek; a second tap close by: double-tap
+      const now = performance.now();
+      if (lastTap && now - lastTap.t < 350 && Math.abs(lastTap.x - e.offsetX) < 30) { lastTap = null; doubleAt(e.offsetX, e.offsetY); updateUI(); return; }
+      lastTap = { t: now, x: e.offsetX };
+    }
     if (!d.moved) { sel = null; seek(t); }
     else if (sel && sel.b - sel.a < 0.005) sel = null;
     else if (loop && playing && sel) play(sel.a);
@@ -1973,22 +2077,24 @@ function endDrag(e) {
   updateUI();
 }
 cv.addEventListener("pointerup", endDrag);
-cv.addEventListener("pointercancel", () => {
+cv.addEventListener("pointercancel", e => {
+  touches.delete(e.pointerId);
   if (drag && drag.mode === "split" && drag.moved) Object.assign(take, JSON.parse(drag.before));
   drag = null; dirty = true; updateUI();
 });
-cv.addEventListener("dblclick", e => {
+cv.addEventListener("dblclick", e => { if (lastPointer !== "touch") doubleAt(e.offsetX, e.offsetY); });
+function doubleAt(x, y) {
   if (!track || rec || !take) return;
-  const h = hit(e.offsetX, e.offsetY);
+  const h = hit(x, y);
   if (h && h.type === "marker") { deleteMarker(h.s); return; }
   if (h && h.type === "seam") return;
-  const t = clamp(xToT(e.offsetX), 0, dur());
+  const t = clamp(xToT(x), 0, dur());
   if (viewMode === "orig") {
     const s = Math.round(t * take.sr), r = removedIv().find(([a, b]) => s >= a && s < b);
     if (r) { if (commit(() => { take.kept = normIv(take.kept.concat([r])); })) toast("Put back."); return; }
   }
   sel = pieceAt(t); updateUI();
-});
+}
 cv.addEventListener("wheel", e => {
   if (!track || rec) return;
   e.preventDefault();
@@ -2010,7 +2116,9 @@ ov.addEventListener("pointerup", () => { ovDrag = false; });
 // ---------- buttons and keys ----------
 const on = (id, f) => $(id).addEventListener("click", f);
 on("btnRec", toggleRec);
-on("btnNew", newTake);
+on("btnNew", () => { newTake(); setDrawer(false); });
+on("btnMenu", () => setDrawer(!$("app").classList.contains("drawer")));
+$("scrim").addEventListener("click", () => setDrawer(false));
 on("btnPlay", togglePlay);
 on("btnStart", prevClip);
 on("btnLoop", toggleLoop);
@@ -2030,7 +2138,7 @@ on("btnExport", () => exportMix());   // makes whatever the menu has chosen
 on("btnExpMenu", e => { e.stopPropagation(); $("expMenu").classList.toggle("open"); });
 on("expWav", () => chooseExport("wav")); on("expMp3", () => chooseExport("mp3")); on("expRaw", () => chooseExport("raw")); on("expAll", () => chooseExport("all")); setFormatLabel();
 document.addEventListener("click", e => { if (!e.target.closest(".exp")) closeMenu(); });
-on("btnOpen", () => $("file").click());
+on("btnOpen", () => { setDrawer(false); $("file").click(); });
 
 on("btnCloud", backupCurrent); on("gConnect", connectDrive); on("gAll", backupAll); on("gRestore", restoreFromDrive); on("gDisconnect", disconnectDrive);
 $("file").addEventListener("change", e => { importFile(e.target.files[0]); e.target.value = ""; });
@@ -2059,7 +2167,7 @@ addEventListener("keydown", e => {
     Delete: cutSel, Backspace: cutSel, k: keepSel, K: keepSel, s: splitHere, S: splitHere,
     u: restoreSel, U: restoreSel, l: toggleLoop, L: toggleLoop, o: toggleOrig, O: toggleOrig,
     b: () => toggleBypass(), B: () => toggleBypass(),
-    Escape: () => { closeMenu(); if (sel) { sel = null; updateUI(); } },
+    Escape: () => { closeMenu(); setDrawer(false); if (sel) { sel = null; updateUI(); } },
     Home: () => { seek(0); view.start = 0; clampView(); },
     End: () => seek(dur()),
     "+": () => zoomKey(1.6), "=": () => zoomKey(1.6), "-": () => zoomKey(1 / 1.6), "0": fit,

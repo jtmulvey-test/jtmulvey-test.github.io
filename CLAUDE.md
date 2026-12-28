@@ -41,7 +41,10 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   project; JS origins `https://jtmulvey-test.github.io`, `http://localhost:8000`, `http://127.0.0.1:8000`). Scope `drive.file`, folder "JM Recorder": per take `<name> (<id>).wav` (24-bit, uploaded once) and
   `.json` (overwritten on each backup, no versions; one-time warning).
   Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
-  the format can hold several takes); Open file loads it (takes already there skipped). Tested against a mocked Drive. Tested headless with
+  the format can hold several takes); Open file loads it (takes already there skipped).
+  Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer, transport pinned at the
+  bottom, tools/knobs scroll sideways, pinch-zoom and double-tap on the timeline; no backup/export UI there yet.
+  Headless Chrome won't go below ~500 px wide: check phone layouts in a 390 px iframe. Tested against a mocked Drive. Tested headless with
   `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
 
 ## Tab workflow
