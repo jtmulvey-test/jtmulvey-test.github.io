@@ -1050,7 +1050,7 @@ function drawOverview() {
   const D = n / t.sr, x = view.start / D * W, w = Math.max(4, visDur() / D * W);
   g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x, 0, w, H);
   g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 1; g.strokeRect(x + .5, .5, w - 1, H - 1);
-  g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1, H);
+  if (!MOBILE.matches) { g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1, H); }   // phones: just the window
 }
 
 // ---------- playback ----------
