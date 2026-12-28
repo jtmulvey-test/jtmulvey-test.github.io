@@ -184,6 +184,13 @@
   .knob .val { stroke: var(--accent); }
   .knob .face { fill: #30353b; }
   .knob .ptr { stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
+  /* noise cleanup running: the knob's ring becomes a progress ring */
+  .knob .ptrk { fill: none; stroke: #353a41; stroke-width: 6; display: none; }
+  .knob.busy .ptrk { display: inline; }
+  .knob .prog { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; display: none;
+    transform: rotate(-90deg); transform-origin: 50px 50px; transition: stroke-dashoffset .2s; }
+  .knob.busy .prog { display: inline; }
+  .knob.busy .val, .knob.busy .trk { display: none; }
   .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; }
   .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; margin-top: 1px; }
   .sound-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-left: auto; }
@@ -229,7 +236,7 @@
     .item { padding: 9px 4px 9px 16px; }
     .item .del { opacity: 1; width: 42px; height: 42px; }
 
-    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(94px + env(safe-area-inset-bottom)); gap: 10px; }
+    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(88px + env(safe-area-inset-bottom)); gap: 10px; }
     .top { gap: 4px; }
     .hamb { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
@@ -245,13 +252,13 @@
     #btnExpMenu, #expMenu, .help { display: none; }
 
     .transport { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5;
-      border-radius: 18px; padding: 7px 18px;   /* a panel like the others, floating over the page bottom */
+      border-radius: 18px;   /* a panel like the others, floating over the page bottom */
       display: grid; grid-template-columns: 1fr auto auto auto 1fr;
       grid-template-areas: ". start rec play .";
       column-gap: 36px; align-items: center; justify-items: center; }
     .transport .input { display: contents; }
     #btnLevel, #clip, #device, #btnMon, #btnLoop, .vol { display: none; }
-    .meter { position: absolute; top: 4px; left: 24px; right: 24px; width: auto; height: 3px; border-radius: 2px; }
+    .meter { position: absolute; top: 1px; left: 24px; right: 24px; width: auto; height: 3px; border-radius: 2px; }
     .meter b { background-size: calc(100vw - 68px) 100%; }
     .meter.off { visibility: hidden; }
     .transport .time { display: none; }
@@ -262,6 +269,7 @@
     #btnPlay { grid-area: play; width: 44px; height: 44px; }
 
     .card { border-radius: 18px; padding: 10px; }
+    .card.transport { padding: 4px 18px; }   /* the play bar: just around the buttons */
     .tools { flex-wrap: nowrap; overflow-x: auto; margin: 0 -10px 8px; padding: 0 10px; scrollbar-width: none; }
     .tools-card { padding: 8px 10px; }
     .tools-card .tools { margin: 0 -10px; }
@@ -283,7 +291,7 @@
     .knob svg { width: 56px; height: 56px; }
     .sound-side { flex-direction: row; align-items: center; margin: 0; }
     .sound-side .chk { display: none; }
-    #toast { bottom: calc(98px + env(safe-area-inset-bottom)); }
+    #toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -892,9 +900,26 @@ function draw() {
   if (S) { g.fillStyle = "rgba(224,168,74,.18)"; g.fillRect(tToX(S.a), RULER, (S.b - S.a) * pps, H - RULER); }
   g.fillStyle = "#30353b"; g.fillRect(0, Math.round(mid), W, 1);
 
-  // waveform, one device pixel column at a time
-  const PX = Math.ceil(W * dpr), step = 1 / (pps * dpr);
   let color = "";
+  if (MOBILE.matches) {
+    // phones: rounded bars on a fixed time grid, so they don't shimmer as the waveform scrolls
+    const STRIDE = 4, BAR = 2.5, dt = STRIDE / pps;
+    const k0 = Math.max(0, Math.floor(t0 / dt)), k1 = Math.min(Math.ceil(D / dt), Math.ceil((t0 + W / pps) / dt));
+    for (let k = k0; k < k1; k++) {
+      const ta = k * dt, a = Math.floor(ta * sr), b = Math.min(t.length, Math.max(a + 1, Math.floor((ta + dt) * sr)));
+      if (a >= t.length) break;
+      const [lo, hi] = minmax(t, a, b), pk = Math.max(Math.abs(lo), Math.abs(hi));
+      const tc = ta + dt / 2;
+      let c = rec ? "#e5797c" : "#9aa3ad";
+      if (S && tc >= S.a && tc < S.b) c = "#e0a84a";
+      else if (removed.length && removed.some(([x, y]) => tc >= x && tc < y)) c = "#5a4246";
+      if (c !== color) { g.fillStyle = color = c; }
+      const x = Math.round(tToX(ta) * dpr) / dpr, hh = Math.max(BAR, 2 * pk * amp);
+      g.beginPath(); g.roundRect(x, mid - hh / 2, BAR, hh, BAR / 2); g.fill();
+    }
+  }
+  // waveform, one device pixel column at a time
+  const PX = MOBILE.matches ? 0 : Math.ceil(W * dpr), step = 1 / (pps * dpr);
   for (let px = 0; px < PX; px++) {
     const ta = t0 + px * step; const a = Math.floor(ta * sr);
     if (a >= t.length) break;
@@ -1293,7 +1318,7 @@ function processNoise() {
   if (!take || !take.length) return;
   const amt = take.knobs.noise, tk = take, au = audio;
   if (amt <= 0) {
-    nJob++; killWorker(); $("nstat").textContent = "";
+    nJob++; killWorker(); $("nstat").textContent = ""; noiseProgress(null);
     if (au.proc !== au.raw) { au.proc = au.raw; au.procAmt = 0; rebuild(); }
     return;
   }
@@ -1304,14 +1329,21 @@ function processNoise() {
   nWorker.onmessage = e => {
     if (job !== nJob) return;
     const d = e.data;
-    if (d.progress != null) { $("nstat").textContent = `Cleaning up noise… ${Math.round(d.progress * 100)}%`; return; }
-    au.proc = d.out; au.procAmt = amt; killWorker(); $("nstat").textContent = "";
+    if (d.progress != null) { noiseProgress(d.progress); return; }
+    au.proc = d.out; au.procAmt = amt; killWorker(); noiseProgress(null);
     if (take === tk && !bypass) rebuild();
   };
-  nWorker.onerror = () => { if (job === nJob) { $("nstat").textContent = "Noise cleanup failed."; killWorker(); } };
+  nWorker.onerror = () => { if (job === nJob) { noiseProgress(null); $("nstat").textContent = "Noise cleanup failed."; killWorker(); } };
   const copy = au.raw.slice();
   nWorker.postMessage({ data: copy, amount: amt / 100 }, [copy.buffer]);
-  $("nstat").textContent = "Cleaning up noise… 0%";
+  $("nstat").textContent = ""; noiseProgress(0);
+}
+// The Noise knob's ring fills up while the cleanup runs (null: done).
+function noiseProgress(p) {
+  const el = knobEls.noise; if (!el) return;
+  el.classList.toggle("busy", p != null);
+  el.title = p != null ? `Cleaning up noise… ${Math.round(p * 100)}%` : KNOBS.noise.tip + ". Drag up/down, double-click to reset.";
+  if (p != null) el.querySelector(".prog").setAttribute("stroke-dashoffset", 100 - 100 * p);
 }
 
 // ---------- takes ----------
@@ -1365,7 +1397,7 @@ async function openTake(id) {
   openTakeData(t, a.raw);
 }
 function openTakeData(t, raw) {
-  stopPlayback(false); nJob++; killWorker(); $("nstat").textContent = "";
+  stopPlayback(false); nJob++; killWorker(); $("nstat").textContent = ""; noiseProgress(null);
   t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
   take = t; audio = { raw, proc: t.knobs.noise > 0 ? null : raw, procAmt: t.knobs.noise > 0 ? -1 : 0 };
   LS.set("last", t.id);
@@ -1887,7 +1919,7 @@ function buildKnobs() {
     el.setAttribute("role", "slider"); el.setAttribute("aria-label", d.label);
     el.setAttribute("aria-valuemin", d.min); el.setAttribute("aria-valuemax", d.max);
     el.innerHTML = `<svg viewBox="0 0 100 100"><path class="trk" d="${arc(-135, 135)}"/><path class="val"/>` +
-      `<circle class="face" cx="50" cy="50" r="31"/><line class="ptr"/></svg><div class="kv"></div><div class="kl">${d.label}</div>`;
+      `<circle class="face" cx="50" cy="50" r="31"/><line class="ptr"/><circle class="ptrk" cx="50" cy="50" r="40"/><circle class="prog" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="kv"></div><div class="kl">${d.label}</div>`;
     knobEls[key] = el; box.appendChild(el);
     let dr = null;
     el.addEventListener("pointerdown", e => { if (e.button) return; el.focus(); el.setPointerCapture(e.pointerId); dr = { y: e.clientY, v: K()[key] }; e.preventDefault(); });
@@ -2032,18 +2064,21 @@ cv.addEventListener("pointerdown", e => {
     // the split can move between the clip boundaries on either side of it
     const others = clipPieces(dur()).flat().filter(b => Math.abs(b - h.t) > 1e-6);
     const lo = Math.max(0, ...others.filter(b => b < h.t)), hi = Math.min(dur(), ...others.filter(b => b > h.t));
-    drag = { mode: "split", s: h.s, t0: h.t, x0: x, moved: false, before: snapshot(), lo: lo + 0.02, hi: hi - 0.02,
+    const sd = { mode: "split", s: h.s, t0: h.t, x0: x, moved: false, before: snapshot(), lo: lo + 0.02, hi: hi - 0.02,
       selA: sel && Math.abs(sel.a - h.t) < 1e-4, selB: sel && Math.abs(sel.b - h.t) < 1e-4 };
-    return;
-  }
-  if (h && h.type === "edge") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
+    if (e.pointerType !== "touch") { drag = sd; return; }
+    splitHold = sd;   // touch: a split only moves after a long press on it (below); a plain drag scrolls
+  } else splitHold = null;
+  if (h && h.type === "edge" && e.pointerType !== "touch") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
   if (e.pointerType === "touch") {   // a finger drag scrolls; a long press selects the clip under it
     const d = { mode: "pan", x0: x, start0: view.start, ph0: playhead, moved: false, samples: [[performance.now(), x]], wasPlaying: false },
       y = e.offsetY;
+    const held = splitHold; splitHold = null;
     d.lp = setTimeout(() => {
       if (drag !== d || d.moved) return;
-      drag = { mode: "none" };
       if (navigator.vibrate) navigator.vibrate(12);
+      if (held) { held.x0 = d.x0; drag = held; dirty = true; return; }   // now drag to move the split
+      drag = { mode: "none" };
       doubleAt(x, y); updateUI();
     }, 450);
     drag = d; return;
@@ -2124,7 +2159,7 @@ function endDrag(e) {
     else if (sel && sel.b - sel.a < 0.005) sel = null;
     else if (loop && playing && sel) play(sel.a);
   } else if (d.mode === "split") {
-    if (!d.moved) { sel = null; seek(t); }
+    if (!d.moved) { if (e.pointerType !== "touch") { sel = null; seek(t); } }
     else {
       take.splits.sort((a, b) => a - b);
       if (snapshot() !== d.before) { undoStack.push(d.before); redoStack = []; saveSoon(); }
@@ -2137,6 +2172,7 @@ function endDrag(e) {
   updateUI();
 }
 cv.addEventListener("pointerup", endDrag);
+let splitHold = null;   // touch: the split under the finger, if a long press should pick it up
 // Phones: the playhead stays in the middle and the waveform moves past it (recording: the end of the take).
 const centered = () => MOBILE.matches;
 function centerView(W = cv.clientWidth) {
