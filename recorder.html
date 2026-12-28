@@ -936,7 +936,7 @@ function draw() {
     if (viewMode === "edit") {
       // trim handles: small pills just inside the rounded ends
       g.fillStyle = "#e6e6e6";
-      for (const x of [tToX(0) + 4, tToX(D) - 9]) {
+      if (!MOBILE.matches) for (const x of [tToX(0) + 4, tToX(D) - 9]) {   // phones: none (trim with Split and Cut)
         if (x < -10 || x > W + 10) continue;
         g.beginPath(); g.roundRect(x, mid - 22, 5, 44, 2.5); g.fill();
       }
@@ -1983,7 +1983,7 @@ function hit(x, y) {
     for (const m of markerTimes()) if (x >= tToX(m.t) - 3 * k && x <= tToX(m.t) + 11 * k) return { type: "marker", t: m.t, s: m.s };
     for (const z of seamTimes()) if (Math.abs(tToX(z) - x) <= 8 * k) return { type: "seam", t: z };
   }
-  if (viewMode === "edit") {
+  if (viewMode === "edit" && !MOBILE.matches) {
     if (Math.abs(x - tToX(0)) <= 8 * k) return { type: "trim0" };
     if (Math.abs(x - tToX(D)) <= 8 * k) return { type: "trim1" };
   }
