@@ -127,6 +127,7 @@
   .card { background: var(--panel); border-radius: 20px; padding: 14px 16px; }
 
   .transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .play-mode { display: none; }
   .recbtn { width: 60px; height: 60px; border-radius: 50%; border: 3px solid #3a3f46; background: var(--panel-2);
     display: grid; place-items: center; cursor: pointer; padding: 0; transition: border-color .15s; }
   .recbtn:hover { border-color: #555b63; }
@@ -319,6 +320,13 @@
     #lanesAbove:empty, #lanesBelow:empty { display: none; }
     .lane { display: block; width: 100%; height: 34px; touch-action: none; -webkit-touch-callout: none; user-select: none; }
     .tl.collapsed #cv { display: none; }
+    body.multi #cv { height: max(152px, 28.8vh); }   /* more tracks: the waveform a fifth shorter */
+    /* more tracks: what Play plays, over the play button (a long press on Play switches it) */
+    .play-mode { display: none; }
+    body.multi .play-mode { display: block; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+      font-size: 11.5px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+    body.multi main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+    #btnPlay { -webkit-touch-callout: none; user-select: none; }
     .tl.noaudio:not(.collapsed) #ov { display: none; }   /* nothing to show: the "Tap ● to record" text sits in the middle of the card */
     .tl.collapsed #ov { margin-top: 0; }
     #addTrack { display: block; width: 100%; margin: -2px 0; padding: 2px 0; border: 0; background: none;
@@ -400,6 +408,7 @@
     </div>
 
     <section class="card transport">
+      <div class="play-mode" id="playMode"></div>   <!-- phones, more tracks: what Play plays -->
       <button class="recbtn" id="btnRec" title="Record (R)" aria-label="Record"><i></i></button>
       <div class="time" id="time">0:00.00</div>
       <button class="round" id="btnKnobs" title="Sound settings" aria-label="Sound settings" aria-pressed="false">
@@ -858,7 +867,7 @@ function rebuild() {
   if (!take) { track = null; dirty = true; return; }
   const src = bypass ? audio.raw : (audio.proc || audio.raw);
   track = viewMode === "edit" ? makeTrack(renderEdited(src, take.kept, take.sr), take.sr)
-    : (track && track.data === src ? Object.assign(track, { ab: null }) : makeTrack(src, take.sr));
+    : (track && track.data === src ? Object.assign(track, { ab: null, abAll: null }) : makeTrack(src, take.sr));
   playhead = clamp(playhead, 0, dur());
   if (sel) { sel.b = Math.min(sel.b, dur()); if (sel.b - sel.a < 0.002) sel = null; }
   clampView(); dirty = true;
@@ -1144,9 +1153,10 @@ function getAB() {
   return track.ab;
 }
 function play(from = playhead, until = null, returnTo = null) {
-  if (!track || !track.length || rec) return;
+  const all = until == null && playsAll();
+  if (!track || rec || (!track.length && !(all && othersHaveAudio()))) return;
   stopPlayback(false); ensureCtx();
-  const ab = getAB(), D = ab.duration;
+  const ab = all ? getABAll() : getAB(), D = ab.duration;
   if (from >= D - 0.01 && until == null) from = 0;
   const src = ctx.createBufferSource(); src.buffer = ab; src.connect(chain.input);
   let lp = null;
@@ -1156,7 +1166,7 @@ function play(from = playhead, until = null, returnTo = null) {
     src.start(0, from);
   } else if (until != null) src.start(0, Math.max(0, from), Math.max(0.01, until - from));
   else src.start(0, from);
-  const others = until == null ? otherSources(lp) : [];   // not for a seam preview
+  const others = all ? otherSources(lp) : [];   // more tracks, playing them all (not for a seam preview)
   for (const o of others) o.start(0, from);
   playing = { src, others, t0: ctx.currentTime, pos0: from, loop: lp, D, returnTo };
   src.onended = () => {
@@ -1166,6 +1176,16 @@ function play(from = playhead, until = null, returnTo = null) {
     playing = null; dirty = true; updateUI();
   };
   updateUI();
+}
+// Playing all the tracks: the open one padded to the longest, so playback runs to the end of them all.
+function getABAll() {
+  const L = Math.max(track.length, Math.ceil(ovD() * track.sr), 1);
+  if (!track.abAll || track.abAll.length !== L) {
+    const ab = ctx.createBuffer(1, L, track.sr);
+    if (track.length) ab.copyToChannel(track.data.subarray(0, track.length), 0);
+    track.abAll = ab;
+  }
+  return track.abAll;
 }
 function curPos() {
   if (!playing) return playhead;
@@ -1626,11 +1646,26 @@ function drawLanes() {
     }
   }
 }
+// What Play plays with more tracks: the open track, or (long press on Play) all of them; all of them while
+// the open track's waveform is hidden.
+let playAllPick = false;
+const isMulti = () => !!(proj && take && MOBILE.matches && projIds(proj.root).length > 1);
+const playsAll = () => isMulti() && (playAllPick || proj.collapsed);
+function othersHaveAudio() {
+  return isMulti() && projIds(proj.root).some(id => { const d = id !== take.id && proj.data.get(id); return d && laneTrack(d).length; });
+}
+function togglePlayAll() {
+  if (!isMulti() || rec) return;
+  playAllPick = !playAllPick;
+  if (playing) play(curPos());
+  updateUI();
+}
 // A long press on the open track's strip hides / shows its waveform.
 function toggleCollapsed() {
   if (!take || rec) return;
   if (!proj) proj = { root: rootOf(take), data: new Map(), collapsed: false };
   proj.collapsed = !proj.collapsed; renderLanes(); updateUI();
+  if (playing) play(curPos());   // what Play plays may have changed
 }
 // A long press on another track's strip opens it (waveform shown); the one that was open becomes a strip.
 function selectTrack(id) {
@@ -2288,7 +2323,10 @@ function updateUI() {
   $("btnNew").disabled = !!rec;
   $("btnPlay").innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
   $("btnPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
-  $("btnPlay").disabled = !has; $("btnStart").disabled = !has;
+  const canPlay = has || (!rec && playsAll() && othersHaveAudio());
+  $("btnPlay").disabled = !canPlay; $("btnStart").disabled = !canPlay;
+  document.body.classList.toggle("multi", isMulti());
+  $("playMode").textContent = playsAll() ? "Play All Tracks" : "Play Selected Track";
   $("btnLoop").classList.toggle("on", loop);
   const ed = !!(take && take.length) && !rec;   // has, or everything deleted
   $("btnUndo").disabled = !ed || !undoStack.length; $("btnRedo").disabled = !ed || !redoStack.length;
@@ -2611,7 +2649,16 @@ placeTools();
 MOBILE.addEventListener("change", () => { placeTools(); dirty = true; });
 on("btnMenu", () => setDrawer(!$("app").classList.contains("drawer")));
 $("scrim").addEventListener("click", () => setDrawer(false));
-on("btnPlay", togglePlay);
+on("btnPlay", () => { if (playHeld) { playHeld = false; return; } togglePlay(); });
+// more tracks: a long press on Play switches between the open track and all of them
+let playHeld = false, playHoldT = null;
+$("btnPlay").addEventListener("pointerdown", () => {
+  playHeld = false; clearTimeout(playHoldT);
+  if (isMulti()) playHoldT = setTimeout(() => { playHeld = true; if (navigator.vibrate) navigator.vibrate(12); togglePlayAll(); }, 450);
+});
+$("btnPlay").addEventListener("pointerup", () => clearTimeout(playHoldT));
+$("btnPlay").addEventListener("pointercancel", () => clearTimeout(playHoldT));
+$("btnPlay").addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault(); });
 on("btnStart", prevClip);
 on("btnLoop", toggleLoop);
 on("btnMute", () => { muted = !muted || volume === 0; if (volume === 0) { volume = 50; muted = false; } applyVolume(); });
