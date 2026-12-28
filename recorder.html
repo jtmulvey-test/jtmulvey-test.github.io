@@ -1998,6 +1998,7 @@ function hit(x, y) {
 const touches = new Map();
 let lastTap = null, lastPointer = "mouse";
 function startPinch() {
+  if (drag && drag.lp) clearTimeout(drag.lp);
   if (drag && drag.mode === "split" && drag.moved) Object.assign(take, JSON.parse(drag.before));
   if (drag && drag.prevSel !== undefined) sel = drag.prevSel;
   const [a, b] = [...touches.values()], cx = (a.x + b.x) / 2;
@@ -2012,8 +2013,8 @@ function movePinch() {
 const mkSel = (a, b) => ({ a: Math.min(a, b), b: Math.max(a, b) });
 cv.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !track || rec) return;
-  lastPointer = e.pointerType; slop = e.pointerType === "touch" ? 2.2 : 1;
-  cv.setPointerCapture(e.pointerId);
+  lastPointer = e.pointerType; slop = e.pointerType === "touch" ? 2.2 : 1; glideId = null;
+  try { cv.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === "touch") {
     touches.set(e.pointerId, { x: e.offsetX });
     if (touches.size === 2) { startPinch(); return; }
@@ -2032,6 +2033,16 @@ cv.addEventListener("pointerdown", e => {
     return;
   }
   if (h && h.type === "edge") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
+  if (e.pointerType === "touch") {   // a finger drag scrolls; hold still a moment first to select instead
+    const d = { mode: "pan", x0: x, start0: view.start, moved: false, samples: [[performance.now(), x]] };
+    d.lp = setTimeout(() => {
+      if (drag !== d || d.moved) return;
+      drag = { mode: "sel", anchor: t, x0: x, moved: false, prevSel: sel, held: true };
+      if (navigator.vibrate) navigator.vibrate(12);
+      toast("Drag to select", 1200);
+    }, 450);
+    drag = d; return;
+  }
   let anchor = t;
   if (e.shiftKey) anchor = sel ? (Math.abs(t - sel.a) < Math.abs(t - sel.b) ? sel.b : sel.a) : playhead;
   drag = { mode: "sel", anchor, x0: x, moved: e.shiftKey, prevSel: sel };
@@ -2045,6 +2056,14 @@ cv.addEventListener("pointermove", e => {
   if (!drag) {
     const h = hit(x, e.offsetY);
     cv.style.cursor = !h ? "text" : (h.type === "marker" || h.type === "seam") ? "pointer" : "ew-resize";
+    return;
+  }
+  if (drag.mode === "pan") {
+    if (!drag.moved && Math.abs(x - drag.x0) > 6) { drag.moved = true; clearTimeout(drag.lp); }
+    if (drag.moved) {
+      view.start = drag.start0 - (x - drag.x0) / view.pps; clampView(); dirty = true;
+      drag.samples.push([performance.now(), x]); if (drag.samples.length > 6) drag.samples.shift();
+    }
     return;
   }
   const t = clamp(xToT(x), 0, dur());
@@ -2074,7 +2093,18 @@ function endDrag(e) {
   if (touches.size) return;
   const d = drag; drag = null;
   const t = clamp(xToT(e.offsetX), 0, dur());
+  if (d.mode === "pan") {
+    clearTimeout(d.lp);
+    if (d.moved) {   // let go while moving: keep gliding
+      const sm = d.samples, a = sm[0], b = sm[sm.length - 1], dt = b[0] - a[0];
+      const v = dt > 0 && performance.now() - b[0] < 80 ? (b[1] - a[1]) / dt : 0;   // px per ms
+      if (Math.abs(v) > 0.3) glide(v);
+      return;
+    }
+    d.mode = "sel";   // a tap: as below
+  }
   if (d.mode === "sel") {
+    if (d.held && !d.moved) { updateUI(); return; }   // held, then let go without dragging: nothing
     if (!d.moved && e.pointerType === "touch") {   // a tap: seek; a second tap close by: double-tap
       const now = performance.now();
       if (lastTap && now - lastTap.t < 350 && Math.abs(lastTap.x - e.offsetX) < 30) { lastTap = null; doubleAt(e.offsetX, e.offsetY); updateUI(); return; }
@@ -2097,8 +2127,22 @@ function endDrag(e) {
   updateUI();
 }
 cv.addEventListener("pointerup", endDrag);
+// A flick keeps the timeline scrolling, slowing down; any new touch stops it.
+let glideId = null;
+function glide(v) {
+  const id = glideId = {}; let last = performance.now();
+  const step = now => {
+    if (glideId !== id) return;
+    const dt = clamp(now - last, 0, 40); last = Math.max(last, now);
+    const before = view.start;
+    view.start -= v * dt / view.pps; clampView(); dirty = true; v *= Math.pow(0.994, dt);
+    if (Math.abs(v) > 0.02 && view.start !== before) requestAnimationFrame(step); else glideId = null;
+  };
+  requestAnimationFrame(step);
+}
 cv.addEventListener("pointercancel", e => {
   touches.delete(e.pointerId);
+  if (drag && drag.lp) clearTimeout(drag.lp);
   if (drag && drag.mode === "split" && drag.moved) Object.assign(take, JSON.parse(drag.before));
   drag = null; dirty = true; updateUI();
 });
