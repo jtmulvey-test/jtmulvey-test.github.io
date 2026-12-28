@@ -189,6 +189,7 @@
   .knob .face { fill: #30353b; }
   .knob .ptr { stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
   /* noise cleanup running: the knob's ring becomes a progress ring */
+  .sound-sum { display: none; }
   .knob .ptrk { fill: none; stroke: #353a41; stroke-width: 6; display: none; }
   .knob.busy .ptrk { display: inline; }
   .knob .prog { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; display: none;
@@ -298,7 +299,13 @@
     .sound { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 7px; padding-bottom: 7px; }
     .knobs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -10px; padding: 0 6px; scrollbar-width: none; }
     .knobs::-webkit-scrollbar { display: none; }
-    .knob { flex: 1 1 0; min-width: 64px; width: auto; padding: 3px 0; }   /* the five share the width evenly */
+    .knob { flex: 1 1 0; min-width: 64px; width: auto; padding: 3px 0; }
+    /* starts collapsed to one line; a long press opens it, a long press on it closes it again */
+    .sound { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+    .sound.collapsed .knobs, .sound.collapsed .sound-side { display: none; }
+    .sound.collapsed .sound-sum { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 6px;
+      color: var(--muted); font-size: 13px; overflow: hidden; white-space: nowrap; }
+    .sound-sum b { color: var(--text); font-weight: 500; }   /* the five share the width evenly */
     .knob svg { width: 56px; height: 56px; }
     .sound-side { flex-direction: row; align-items: center; margin: 0; }
     .sound-side .chk { display: none; }
@@ -426,7 +433,8 @@
       <div class="status"><span id="selInfo"></span><span id="lenInfo"></span></div>
     </section>
 
-    <section class="card sound">
+    <section class="card sound" id="sound">
+      <div class="sound-sum" id="soundSum"></div>   <!-- phones: the collapsed panel -->
       <div class="knobs" id="knobs"></div>
       <div class="sound-side">
         <button class="btn" id="btnBypass" title="Hear the recording without any sound settings (B)">
@@ -1934,6 +1942,7 @@ const KNOBS = {
             tip: "Polish: evens out loud and soft notes, cleans up the low mids, adds presence, air and a room" },
 };
 const knobEls = {};
+let soundHeld = false;   // phones: the sound panel was just opened/closed by a long press
 function arc(a0, a1, r = 40) {
   if (Math.abs(a1 - a0) < 0.5) return "";
   const p = a => [50 + r * Math.sin(a * Math.PI / 180), 50 - r * Math.cos(a * Math.PI / 180)];
@@ -1950,8 +1959,36 @@ function drawKnob(key) {
   ptr.setAttribute("x2", 50 + 26 * Math.sin(r)); ptr.setAttribute("y2", 50 - 26 * Math.cos(r));
   el.querySelector(".kv").textContent = d.fmt(v);
   el.setAttribute("aria-valuenow", v); el.setAttribute("aria-valuetext", d.fmt(v));
+  updateSoundSum();
 }
 function setKnobUI() { for (const k in KNOBS) drawKnob(k); }
+function updateSoundSum() {   // the collapsed panel (phones): the settings that are on
+  const k = K(), on = Object.keys(KNOBS).filter(key => k[key] !== KNOB_DEFAULTS[key]);
+  $("soundSum").innerHTML = "<b>Sound</b>" + (on.length ? " · " : " · all off");
+  $("soundSum").append(on.map(key => KNOBS[key].label + " " + KNOBS[key].fmt(k[key])).join(" · "));
+}
+// Phones: hold the sound panel to open it; hold it again to close it.
+(() => {
+  const box = $("sound");
+  if (MOBILE.matches) box.classList.add("collapsed");
+  MOBILE.addEventListener("change", () => box.classList.toggle("collapsed", MOBILE.matches));
+  let lp = null, x0 = 0, y0 = 0;
+  const cancel = () => { clearTimeout(lp); lp = null; };
+  box.addEventListener("pointerdown", e => {
+    if (!MOBILE.matches || e.button) return;
+    x0 = e.clientX; y0 = e.clientY; cancel();
+    lp = setTimeout(() => {
+      lp = null;
+      const open = box.classList.toggle("collapsed");
+      soundHeld = true;   // stops a knob drag that started with this press
+      if (navigator.vibrate) navigator.vibrate(12);
+      dirty = true;
+    }, 500);
+  }, true);
+  box.addEventListener("pointermove", e => { if (lp && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); }, true);
+  for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, () => { cancel(); setTimeout(() => { soundHeld = false; }); }, true);
+  box.addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault(); });
+})();
 let noiseTimer = null;
 function setKnob(key, v, settle) {
   const d = KNOBS[key];
@@ -1977,11 +2014,11 @@ function buildKnobs() {
     let dr = null;
     el.addEventListener("pointerdown", e => { if (e.button) return; el.focus(); el.setPointerCapture(e.pointerId); dr = { y: e.clientY, v: K()[key] }; e.preventDefault(); });
     el.addEventListener("pointermove", e => {
-      if (!dr) return;
+      if (!dr || soundHeld) return;
       const range = d.max - d.min, f = e.shiftKey ? 0.2 : 1;
       setKnob(key, dr.v + (dr.y - e.clientY) * range / 180 * f, false);
     });
-    const end = () => { if (dr) { dr = null; setKnob(key, K()[key], true); } };
+    const end = () => { if (dr) { const moved = K()[key] !== dr.v; dr = null; if (moved || !soundHeld) setKnob(key, K()[key], true); } };
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
     el.addEventListener("dblclick", () => setKnob(key, KNOB_DEFAULTS[key], true));
     el.addEventListener("wheel", e => { e.preventDefault(); setKnob(key, K()[key] - Math.sign(e.deltaY) * d.wheel, 500); }, { passive: false });
@@ -2037,12 +2074,12 @@ function updateUI() {
   dirty = true;
 }
 let lastTime = "";
+let lastMTime = null;
 function updateTime() {
   const s = rec ? fmt(rec.track.length / rec.track.sr) : fmt(playhead);
-  if (s !== lastTime) {
-    $("time").textContent = s; lastTime = s;
-    $("mTime").textContent = rec || track ? fmt(rec ? rec.track.length / rec.track.sr : playhead, 1) : "";   // phones
-  }
+  if (s !== lastTime) { $("time").textContent = s; lastTime = s; }
+  const m = rec || track ? fmt(rec ? rec.track.length / rec.track.sr : playhead, 1) : "";   // phones
+  if (m !== lastMTime) { $("mTime").textContent = m; lastMTime = m; }
 }
 function tick() {
   if (playing) {
