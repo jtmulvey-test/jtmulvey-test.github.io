@@ -67,6 +67,7 @@
   .item:hover .del, .item .del:focus-visible { opacity: 1; }
   .item .del:hover { color: var(--rec); background: var(--hover); }
   .list .empty { color: var(--muted); padding: 14px 16px; }
+  .list .example { margin: 0 16px; }
   .foot { padding: 6px 20px 14px; color: var(--muted); font-size: 12px; }
   .drive { padding: 8px 12px 0; }
   .drive > .btn { width: 100%; justify-content: center; height: 38px; }
@@ -249,6 +250,7 @@
     #btnCloud, .exp .btn.primary { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%;
       justify-content: center; font-size: 0; gap: 0; }
     #btnCloud svg, #btnExport svg { width: 20px; height: 20px; }
+    .exp #btnExport { background: var(--surface); color: var(--text); filter: none; }   /* plain, like the cloud button */
     #btnExpMenu, #expMenu, .help { display: none; }
 
     .transport { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5;
@@ -272,7 +274,13 @@
     .card.transport { padding: 4px 18px; }   /* the play bar: just around the buttons */
     .tools { flex-wrap: nowrap; overflow-x: auto; margin: 0 -10px 8px; padding: 0 10px; scrollbar-width: none; }
     .tools-card { padding: 8px 10px; }
-    .tools-card .tools { margin: 0 -10px; }
+    /* undo / redo as round icons, then Cut and Split sharing the rest of the row */
+    .tools-card .tools { margin: 0; padding: 0; gap: 8px; overflow: visible; }
+    .tools-card .tools .btn { height: 44px; }
+    .tools-card .tools .btn.icon { width: 44px; }
+    .tools-card .tools .btn:not(.icon) { flex: 1 1 0; justify-content: center; font-size: 15px; gap: 8px; }
+    .tools-card .tools .btn:not(.icon) svg { width: 19px; height: 19px; }
+    .tools-card .tools .sep { margin: 0 2px; }
     #ov { border-radius: 0; }
     .status:has(#selInfo:empty) { display: none; }
     .tl { margin: 0 0 auto; }   /* with the time above it, centred between the buttons and the knobs */
@@ -1442,7 +1450,11 @@ async function deleteTake(id) {
 }
 function renderList() {
   const L = $("list"); L.innerHTML = "";
-  if (!takes.length) { L.innerHTML = '<div class="empty">No recordings yet.</div>'; return; }
+  if (!takes.length) {
+    L.innerHTML = '<div class="empty">No recordings yet.</div><button class="btn sm example" id="btnExample">Try an example recording</button>';
+    $("btnExample").onclick = loadExample;
+    return;
+  }
   for (const t of takes) {
     const len = t.kept.reduce((s, [a, b]) => s + b - a, 0) / t.sr;
     const it = document.createElement("div");
@@ -1510,6 +1522,17 @@ async function loadAllFromFile(f) {
     if (!take && takes.length) await openTake(takes[0].id);
     toast(`Loaded ${added} take${added === 1 ? "" : "s"}` + (skipped ? ` (${skipped} already here, skipped)` : "") + ".", 6000);
   } catch (err) { toast("Couldn't load that file: " + err.message, 6000); }
+}
+// A short guitar take with edits and sound settings, to try the editor on (data/recorder/example.jmrec).
+async function loadExample() {
+  if (rec) return;
+  $("btnExample").disabled = true;
+  try {
+    const r = await fetch("data/recorder/example.jmrec");
+    if (!r.ok) throw new Error(r.status);
+    await loadAllFromFile(new File([await r.blob()], "example.jmrec"));
+    setDrawer(false);
+  } catch (err) { toast("Couldn't load the example: " + err.message, 6000); if ($("btnExample")) $("btnExample").disabled = false; }
 }
 async function importFile(f) {
   if (!f || rec) return;
