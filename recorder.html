@@ -172,7 +172,7 @@
   .orig #btnKeep, .orig #btnSplit { display: none; }
   #cv { display: block; width: 100%; height: 260px; border-radius: 12px; touch-action: none; cursor: text; }
   #ov { display: block; width: 100%; height: 38px; border-radius: 8px; margin-top: 8px; cursor: pointer; touch-action: none; }
-  .status { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; margin-top: 8px;
+  .status { display: flex; justify-content: flex-end; color: var(--muted); font-size: 12.5px; margin-top: 8px;
     gap: 12px; flex-wrap: wrap; min-height: 18px; font-variant-numeric: tabular-nums; }
   body.dragging .tl { outline: 2px dashed var(--accent); outline-offset: 3px; }
   body.recording .tools, body.recording #ov { opacity: .35; pointer-events: none; }
@@ -301,7 +301,7 @@
     .tools-card .tools .btn:not(.icon) svg { width: 19px; height: 19px; }
     .tools-card .tools .sep { margin: 0 2px; }
     #ov { border-radius: 0; }
-    .status:has(#selInfo:empty) { display: none; }
+    .status { display: none; }   /* only the length, which phones don't show */
     .tl { margin: auto 0; }   /* centred: as much room above as below (the time floats above it) */
     .tools::-webkit-scrollbar { display: none; }
     .tools .btn { flex: none; height: 40px; }
@@ -428,8 +428,9 @@
         <button class="btn sm" id="btnSplit" title="Split at the playhead (S)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/></svg>
           Split</button>
-        <button class="btn sm icon" id="btnTrash" title="Delete the selection (Delete)" aria-label="Delete the selection">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>
+        <button class="btn sm" id="btnTrash" title="Delete the selection (Delete)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>
+          Delete</button>
         <button class="btn sm" id="btnMark" title="Add a marker at the playhead (M), also while recording">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-3 4.5 3 4.5H5"/></svg>
           Marker</button>
@@ -446,7 +447,7 @@
       </div>
       <canvas id="cv"></canvas>
       <canvas id="ov"></canvas>
-      <div class="status"><span id="selInfo"></span><span id="lenInfo"></span></div>
+      <div class="status"><span id="lenInfo"></span></div>
     </section>
 
     <section class="card sound" id="sound">
@@ -766,8 +767,7 @@ function rangeToSrc(a, b) {
   return viewMode === "edit" ? eRangeToS(Math.round(a * sr), Math.round(b * sr)) : [[Math.round(a * sr), Math.round(b * sr)]];
 }
 function cutRange(a, b) {
-  const nk = subIv(take.kept, rangeToSrc(a, b));
-  if (!nk.length) { toast("That would cut everything."); return false; }
+  const nk = subIv(take.kept, rangeToSrc(a, b));   // may be everything: the take is then empty until undo / Show cuts
   return commit(() => { take.kept = nk; });
 }
 function needSel() { if (!take || rec) return false; if (!sel) { toast("Select a part first: drag across the waveform."); return false; } return true; }
@@ -906,7 +906,8 @@ function draw() {
   const t = rec ? rec.track : track;
   if (!t || !t.length) {
     g.fillStyle = "#8b929a"; g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText(rec ? "Recording…" : take && !take.length ? `${MOBILE.matches ? "Tap ●" : "Press ● Record (R)"} to record into "${take.name || "this take"}"`
+    g.fillText(rec ? "Recording…" : take && take.length ? "Everything is deleted. Undo brings it back."
+      : take && !take.length ? `${MOBILE.matches ? "Tap ●" : "Press ● Record (R)"} to record into "${take.name || "this take"}"`
       : MOBILE.matches ? "Tap ● to record" : "Press ● New recording or ● Record (R), or drop an audio file here", W / 2, (H + RULER) / 2);
     return;
   }
@@ -1921,6 +1922,7 @@ async function exportMix(format = exportFormat) {
   if (format === "raw") return exportRaw();
   if (format === "all") return saveTakeFile();
   if (!take || !take.length || rec) return;
+  if (!take.kept.length) { toast("Nothing left to export: everything is deleted."); return; }
   if (take.knobs.noise > 0 && audio.procAmt !== take.knobs.noise) { toast("Still cleaning up the noise. Try again in a moment."); return; }
   toast("Exporting…", 120000);
   try {
@@ -2071,12 +2073,13 @@ function updateUI() {
   $("btnPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("btnPlay").disabled = !has; $("btnStart").disabled = !has;
   $("btnLoop").classList.toggle("on", loop);
-  $("btnUndo").disabled = !has || !undoStack.length; $("btnRedo").disabled = !has || !redoStack.length;
+  const ed = !!(take && take.length) && !rec;   // has, or everything deleted
+  $("btnUndo").disabled = !ed || !undoStack.length; $("btnRedo").disabled = !ed || !redoStack.length;
   $("btnTrash").disabled = $("btnKeep").disabled = $("btnRestore").disabled = !has || !sel;
   $("btnSplit").disabled = !has;
   $("btnMark").disabled = !has && !rec;
   $("btnZoomOut").disabled = $("btnZoomIn").disabled = $("btnFit").disabled = !has;
-  $("btnOrig").disabled = !has; $("btnOrig").classList.toggle("on", viewMode === "orig");
+  $("btnOrig").disabled = !ed; $("btnOrig").classList.toggle("on", viewMode === "orig");
   $("btnBypass").disabled = !take; $("btnBypass").classList.toggle("on", bypass);
   $("btnExport").disabled = !!rec || !take || !take.length;
   $("btnExpMenu").disabled = !!rec;
@@ -2087,7 +2090,6 @@ function updateUI() {
   $("btnMon").classList.toggle("on", monitorOn);
   $("meter").classList.toggle("off", !mic);
   $("time").classList.toggle("rec", !!rec);
-  $("selInfo").textContent = (has && sel) ? `Selected ${fmt(sel.a)} – ${fmt(sel.b)}  (${(sel.b - sel.a).toFixed(2)} s)` : "";
   let li = "";
   if (rec) li = "Recording… press R or ● to stop, M for a marker";
   else if (take && track) {
