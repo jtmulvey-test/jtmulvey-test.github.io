@@ -1250,6 +1250,7 @@ function workletMain() {
     process(inputs) {
       const inp = inputs[0];
       if (inp && inp.length) {
+        if (!this.started) { this.started = true; this.port.postMessage({ start: currentFrame }); }   // the audio clock at sample 0
         const c0 = inp[0], c1 = inp.length > 1 ? inp[1] : null;
         for (let i = 0; i < c0.length; i++) {
           this.buf[this.n++] = c1 ? (c0[i] + c1[i]) * 0.5 : c0[i];
@@ -1289,11 +1290,23 @@ async function startRec() {
   const sr = ctx.sampleRate, cap = sr * 60;
   const r = { node, sink, markers: [], track: { data: new Float32Array(cap), length: 0, sr, peak: 0, ab: null,
     pmin: new Float32Array(Math.ceil(cap / BLOCK)), pmax: new Float32Array(Math.ceil(cap / BLOCK)) } };
-  node.port.onmessage = e => { if (e.data === "done") { if (r.onDone) r.onDone(); } else recAppend(r, e.data); };
+  node.port.onmessage = e => {
+    if (e.data === "done") { if (r.onDone) r.onDone(); }
+    else if (e.data && e.data.start != null) r.capFrame = e.data.start;
+    else recAppend(r, e.data);
+  };
   mic.node.connect(node);
   r.target = take && !take.length ? take : null;   // an empty take from "New recording" gets this recording
   rec = r; sel = null;
-  r.others = otherSources(null); for (const o of r.others) o.start(0, 0);   // more tracks: play along
+  // more tracks: they play along, starting at a known moment on the audio clock, so the new track can be lined up with them
+  r.others = otherSources(null);
+  if (r.others.length) {
+    r.playT = ctx.currentTime + 0.05;
+    for (const o of r.others) o.start(r.playT, 0);
+    // the delay the browser reports: from the clock to the speaker / headphones, and from the mic to the clock
+    let inLat = 0; try { inLat = mic.stream.getAudioTracks()[0].getSettings().latency || 0; } catch {}
+    r.lat = clamp((ctx.outputLatency || 0) + (ctx.baseLatency || 0) + inLat, 0, 0.5);
+  }
   // once per browser session: recording over an open take starts a new one; say the old one is kept
   if (take && take.length && !sessionStorage.getItem("jm-rec-newtake")) {
     sessionStorage.setItem("jm-rec-newtake", "1"); toast("New take started, old take is saved");
@@ -1314,9 +1327,17 @@ async function stopRec() {
   if (!micNeeded()) closeMic();
   const t = r.track;
   if (t.length < t.sr * 0.25) { toast("Too short to keep."); rebuild(); fit(); updateUI(); return; }
-  const data = t.data.slice(0, t.length);
-  if (r.target && takes.includes(r.target)) await fillTake(r.target, data, t.sr, r.markers);
-  else await createTake(data, t.sr, null, r.markers);
+  let data = t.data.slice(0, t.length), markers = r.markers;
+  if (r.others.length && r.capFrame != null) {
+    // sample 0 of the new track = what the mic heard when the others' start reached your ears, played back in time
+    const shift = Math.round((r.playT + r.lat) * t.sr - r.capFrame);
+    if (shift > 0) data = data.slice(Math.min(shift, data.length - 1));
+    else if (shift < 0) { const d = new Float32Array(data.length - shift); d.set(data, -shift); data = d; }
+    markers = markers.map(m => m - shift).filter(m => m >= 0 && m < data.length);
+    toast(`Lined up with the other tracks (${Math.round(shift / t.sr * 1000)} ms)`);
+  }
+  if (r.target && takes.includes(r.target)) await fillTake(r.target, data, t.sr, markers);
+  else await createTake(data, t.sr, null, markers);
 }
 function toggleRec() { if (rec) stopRec(); else startRec(); }
 async function toggleLevel() {

@@ -51,7 +51,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
   More tracks (phones only, a first try): "+ Add track" under the timeline adds an empty track (a take with `parent`,
   listed in the take's `tracks`, not in the list); ● records into the open empty track while the others play along
-  (no latency compensation). Other tracks are strips; long press on one opens it, long press on the open track's strip
+  (lined up on stop: the others start at a scheduled audio-clock time, the worklet reports the frame of its first
+  sample, and the browser's outputLatency + baseLatency + mic `getSettings().latency` are trimmed too; a toast says how much). Other tracks are strips; long press on one opens it, long press on the open track's strip
   hides / shows its waveform. Playback mixes them (each its own knobs, no noise cleanup); export is still the open track only.
   The sound panel starts hidden on phones: the knob button at the left of the play bar shows/hides it.
   The playhead stays centred on phones (`centerView`); the waveform moves under it, drawn as bars on a fixed time grid. Touch: drag scrolls (flick glides), long press or double-tap selects the clip (on a split: selects the split, gold handle, drag to move, Delete removes it), tap seeks,
