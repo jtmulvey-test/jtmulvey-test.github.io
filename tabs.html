@@ -39,6 +39,8 @@
   .home { display: block; padding: 6px 12px; border-radius: 999px; color: var(--muted);
     text-decoration: none; font-size: 13px; }
   .home:hover { color: var(--text); background: var(--hover); }
+  .home.rec { margin-right: auto; }   /* sits next to Tab editor; Download stays at the right */
+  .home.rec::first-letter { color: #e5484d; }
 
   .search { padding: 10px 2px 6px; }
   .search input { width: 100%; height: 44px; padding: 0 16px 0 44px; border-radius: 999px;
@@ -520,6 +522,7 @@
           stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <a class="home" href="tab-editor.html">✎ Tab editor</a>
+      <a class="home rec" href="recorder.html" title="Record and edit audio">● Record</a>
       <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
       <a class="head-pdf" id="headPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
     </div>

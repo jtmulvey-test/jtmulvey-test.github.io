@@ -31,6 +31,14 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Player card in the sidebar (Alt+P play/pause; loop selection, count-in, Met (metronome), its own BPM): reads the tab like the PDF converter; nylon samples from
   gleitz.github.io/midi-js-soundfonts (3 soundfonts), synth fallback. Bass strings ring to the bar end.
 
+- `recorder.html`: recorder / editor ("● Record" next to Tab editor in the tab viewer). Self-contained, nothing uploaded.
+  Records the mic raw (browser echo cancellation / noise suppression / auto gain off) via an AudioWorklet; takes live in
+  IndexedDB `jm-recorder`. Edits are non-destructive: `kept` source ranges (6 ms crossfades), splits, markers; undo.
+  Knobs: Noise (spectral reduction in a worker, profile from the quietest frames), Lows, Highs, Studio (macro: low cut,
+  EQ, compression, room reverb), applied on playback and on export (WAV, or MP3 via `data/vendor/lame.min.js`:
+  lamejs 1.2.1 from npm, LGPL, credited in the export menu). Tested headless with
+  `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
+
 ## Tab workflow
 
 Folders (next to this repo, in `SPYDER\websites\music_website`):
