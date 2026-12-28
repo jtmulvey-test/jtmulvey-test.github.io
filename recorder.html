@@ -229,7 +229,7 @@
     .item { padding: 9px 4px 9px 16px; }
     .item .del { opacity: 1; width: 42px; height: 42px; }
 
-    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(100px + env(safe-area-inset-bottom)); gap: 10px; }
+    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(94px + env(safe-area-inset-bottom)); gap: 10px; }
     .top { gap: 4px; }
     .hamb { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
@@ -245,7 +245,7 @@
     #btnExpMenu, #expMenu, .help { display: none; }
 
     .transport { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5;
-      border-radius: 18px; padding: 10px 18px;   /* a panel like the others, floating over the page bottom */
+      border-radius: 18px; padding: 7px 18px;   /* a panel like the others, floating over the page bottom */
       display: grid; grid-template-columns: 1fr auto auto auto 1fr;
       grid-template-areas: ". start rec play .";
       column-gap: 36px; align-items: center; justify-items: center; }
@@ -276,14 +276,14 @@
     #cv { height: max(190px, 36vh); }
     #ov { height: 34px; }
     .status { font-size: 12px; }
-    .sound { flex-direction: column; align-items: stretch; gap: 8px; }
+    .sound { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 7px; padding-bottom: 7px; }
     .knobs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -10px; padding: 0 6px; scrollbar-width: none; }
     .knobs::-webkit-scrollbar { display: none; }
-    .knob { flex: 1 1 0; min-width: 64px; width: auto; }   /* the five share the width evenly */
+    .knob { flex: 1 1 0; min-width: 64px; width: auto; padding: 3px 0; }   /* the five share the width evenly */
     .knob svg { width: 56px; height: 56px; }
     .sound-side { flex-direction: row; align-items: center; margin: 0; }
     .sound-side .chk { display: none; }
-    #toast { bottom: calc(104px + env(safe-area-inset-bottom)); }
+    #toast { bottom: calc(98px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -851,6 +851,7 @@ function minmax(t, a, b) {
 function draw() {
   RULER = MOBILE.matches ? 0 : 24;
   const { g, W, H, dpr } = setupCanvas(cv);
+  centerView(W);
   // phones: no backdrop or ruler strip, the clips sit straight on the panel
   g.fillStyle = MOBILE.matches ? "#1d2024" : "#191b1f"; g.fillRect(0, 0, W, H);
   if (!MOBILE.matches) { g.fillStyle = "#212429"; g.fillRect(0, 0, W, RULER); }
@@ -2014,7 +2015,9 @@ function movePinch() {
 const mkSel = (a, b) => ({ a: Math.min(a, b), b: Math.max(a, b) });
 cv.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !track || rec) return;
-  lastPointer = e.pointerType; slop = e.pointerType === "touch" ? 2.2 : 1; glideId = null;
+  lastPointer = e.pointerType; slop = e.pointerType === "touch" ? 2.2 : 1;
+  if (glideId) { glideId = null; if (glideResume) { glideResume = false; play(playhead); } }
+  centerView();   // the view may not have been redrawn since the playhead last moved
   try { cv.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === "touch") {
     touches.set(e.pointerId, { x: e.offsetX });
@@ -2035,7 +2038,8 @@ cv.addEventListener("pointerdown", e => {
   }
   if (h && h.type === "edge") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
   if (e.pointerType === "touch") {   // a finger drag scrolls; a long press selects the clip under it
-    const d = { mode: "pan", x0: x, start0: view.start, moved: false, samples: [[performance.now(), x]] }, y = e.offsetY;
+    const d = { mode: "pan", x0: x, start0: view.start, ph0: playhead, moved: false, samples: [[performance.now(), x]], wasPlaying: false },
+      y = e.offsetY;
     d.lp = setTimeout(() => {
       if (drag !== d || d.moved) return;
       drag = { mode: "none" };
@@ -2060,9 +2064,14 @@ cv.addEventListener("pointermove", e => {
     return;
   }
   if (drag.mode === "pan") {
-    if (!drag.moved && Math.abs(x - drag.x0) > 6) { drag.moved = true; clearTimeout(drag.lp); }
+    if (!drag.moved && Math.abs(x - drag.x0) > 6) {
+      drag.moved = true; clearTimeout(drag.lp);
+      if (centered() && playing) { drag.wasPlaying = true; drag.ph0 = playhead = curPos(); stopPlayback(false); updateUI(); }
+    }
     if (drag.moved) {
-      view.start = drag.start0 - (x - drag.x0) / view.pps; clampView(); dirty = true;
+      if (centered()) playhead = clamp(drag.ph0 - (x - drag.x0) / view.pps, 0, dur());   // the waveform moves under the line
+      else { view.start = drag.start0 - (x - drag.x0) / view.pps; clampView(); }
+      dirty = true;
       drag.samples.push([performance.now(), x]); if (drag.samples.length > 6) drag.samples.shift();
     }
     return;
@@ -2099,8 +2108,9 @@ function endDrag(e) {
     if (d.moved) {   // let go while moving: keep gliding
       const sm = d.samples, a = sm[0], b = sm[sm.length - 1], dt = b[0] - a[0];
       const v = dt > 0 && performance.now() - b[0] < 80 ? (b[1] - a[1]) / dt : 0;   // px per ms
-      if (Math.abs(v) > 0.3) glide(v);
-      return;
+      if (Math.abs(v) > 0.3) glide(v, d.wasPlaying);
+      else if (d.wasPlaying) play(playhead);
+      updateUI(); return;
     }
     d.mode = "sel";   // a tap: as below
   }
@@ -2127,16 +2137,27 @@ function endDrag(e) {
   updateUI();
 }
 cv.addEventListener("pointerup", endDrag);
+// Phones: the playhead stays in the middle and the waveform moves past it (recording: the end of the take).
+const centered = () => MOBILE.matches;
+function centerView(W = cv.clientWidth) {
+  if (!centered()) return;
+  const tr = rec ? rec.track : track;
+  if (tr) view.start = (rec ? tr.length / tr.sr : playhead) - W / view.pps / 2;
+}
 // A flick keeps the timeline scrolling, slowing down; any new touch stops it.
-let glideId = null;
-function glide(v) {
+let glideId = null, glideResume = false;
+function glide(v, resume = false) {
   const id = glideId = {}; let last = performance.now();
+  glideResume = resume;   // playing before the flick: plays on where it stops
   const step = now => {
     if (glideId !== id) return;
     const dt = clamp(now - last, 0, 40); last = Math.max(last, now);
-    const before = view.start;
-    view.start -= v * dt / view.pps; clampView(); dirty = true; v *= Math.pow(0.994, dt);
-    if (Math.abs(v) > 0.02 && view.start !== before) requestAnimationFrame(step); else glideId = null;
+    let moved;
+    if (centered()) { const b = playhead; playhead = clamp(playhead - v * dt / view.pps, 0, dur()); moved = playhead !== b; }
+    else { const b = view.start; view.start -= v * dt / view.pps; clampView(); moved = view.start !== b; }
+    dirty = true; v *= Math.pow(0.994, dt);
+    if (Math.abs(v) > 0.02 && moved) requestAnimationFrame(step);
+    else { glideId = null; if (glideResume) { glideResume = false; play(playhead); } updateUI(); }
   };
   requestAnimationFrame(step);
 }
@@ -2171,11 +2192,19 @@ let ovDrag = false;
 function ovMove(e) {
   if (!track) return;
   const t = e.offsetX / ov.clientWidth * dur();
-  view.start = t - visDur() / 2; clampView(); dirty = true;
+  if (centered()) playhead = clamp(t, 0, dur());   // phones: the line stays put, so the overview moves the playhead
+  else { view.start = t - visDur() / 2; clampView(); }
+  dirty = true;
 }
-ov.addEventListener("pointerdown", e => { if (!track || rec) return; ovDrag = true; ov.setPointerCapture(e.pointerId); ovMove(e); });
+let ovResume = false;
+ov.addEventListener("pointerdown", e => {
+  if (!track || rec) return;
+  ovDrag = true; try { ov.setPointerCapture(e.pointerId); } catch {}
+  ovResume = centered() && !!playing; if (ovResume) stopPlayback(false);
+  ovMove(e);
+});
 ov.addEventListener("pointermove", e => { if (ovDrag) ovMove(e); });
-ov.addEventListener("pointerup", () => { ovDrag = false; });
+ov.addEventListener("pointerup", () => { ovDrag = false; if (ovResume) { ovResume = false; play(playhead); } updateUI(); });
 
 // ---------- buttons and keys ----------
 const on = (id, f) => $(id).addEventListener("click", f);
