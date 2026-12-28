@@ -2058,7 +2058,7 @@ function hit(x, y) {
     if (Math.abs(x - tToX(0)) <= 8 * k) return { type: "trim0" };
     if (Math.abs(x - tToX(D)) <= 8 * k) return { type: "trim1" };
   }
-  if (y >= RULER) for (const v of splitItems()) if (Math.abs(x - tToX(v.t)) <= (k > 1 ? 18 : 5)) return { type: "split", s: v.s, t: v.t };
+  if (y >= RULER) for (const v of splitItems()) if (Math.abs(x - tToX(v.t)) <= (k > 1 ? 24 : 5)) return { type: "split", s: v.s, t: v.t };
   if (sel) {
     if (Math.abs(x - tToX(sel.a)) <= 5 * k) return { type: "edge", keep: sel.b };
     if (Math.abs(x - tToX(sel.b)) <= 5 * k) return { type: "edge", keep: sel.a };
