@@ -915,7 +915,9 @@ function draw() {
     return;
   }
   const sr = t.sr, pps = view.pps, t0 = view.start, D = t.length / sr;
-  const top = RULER + 8, h = H - top - 8, mid = top + h / 2;
+  // phones: the waveform keeps to the middle 80% of the clips' height (10% clear above and below)
+  const boxT = RULER + 5, boxH = H - 5 - boxT;
+  const top = MOBILE.matches ? boxT + boxH * 0.1 : RULER + 8, h = MOBILE.matches ? boxH * 0.8 : H - top - 8, mid = top + h / 2;
   const amp = h / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
   const removed = (!rec && take && viewMode === "orig") ? removedIv().map(([a, b]) => [a / sr, b / sr]) : [];
   const S = (!rec && sel) ? sel : null;
@@ -1039,7 +1041,9 @@ function draw() {
   // playhead
   const px = rec ? tToX(D) : tToX(playhead);
   if (px >= -2 && px <= W + 2) {
-    g.fillStyle = rec ? "#e5484d" : "#f2f2f2"; g.fillRect(Math.round(px) - 1, RULER, 2, H - RULER);
+    g.fillStyle = rec ? "#e5484d" : "#f2f2f2";
+    if (MOBILE.matches) g.fillRect(Math.round(px) - 1, top, 2, h);   // phones: the line spans the waveform's 10-90% band
+    else g.fillRect(Math.round(px) - 1, RULER, 2, H - RULER);
     g.beginPath(); g.moveTo(px - 6, RULER - 8); g.lineTo(px + 6, RULER - 8); g.lineTo(px, RULER); g.fill();
   }
 }
