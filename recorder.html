@@ -948,7 +948,7 @@ function draw() {
   const t = rec ? rec.track : track;
   if (!t || !t.length) {
     g.fillStyle = "#8b929a"; g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText(rec ? "Recording…" : take && take.length ? "Everything is deleted. Undo brings it back."
+    g.fillText(rec ? "Recording…" : take && take.length ? (MOBILE.matches ? "All deleted · tap ● to record, or undo" : "Everything is deleted. Undo brings it back, or press ● Record (R) to record into it.")
       : take && !take.length ? `${MOBILE.matches ? "Tap ●" : "Press ● Record (R)"} to record into "${take.name || "this take"}"`
       : MOBILE.matches ? "Tap ● to record" : "Press ● New recording or ● Record (R), or drop an audio file here", W / 2, (H + RULER) / 2);
     return;
@@ -1316,7 +1316,8 @@ async function startRec() {
     else recAppend(r, e.data);
   };
   mic.node.connect(node);
-  r.target = take && !take.length ? take : null;   // an empty take from "New recording" gets this recording
+  // an empty take ("New recording", a new track) or one with everything deleted gets this recording
+  r.target = take && (!take.length || !take.kept.length) ? take : null;
   rec = r; sel = null;
   // more tracks: they play along, starting at a known moment on the audio clock, so the new track can be lined up with them
   r.others = otherSources(null);
@@ -1328,7 +1329,7 @@ async function startRec() {
     r.lat = clamp((ctx.outputLatency || 0) + (ctx.baseLatency || 0) + inLat, 0, 0.5);
   }
   // once per browser session: recording over an open take starts a new one; say the old one is kept
-  if (take && take.length && !sessionStorage.getItem("jm-rec-newtake")) {
+  if (!r.target && take && take.length && !sessionStorage.getItem("jm-rec-newtake")) {
     sessionStorage.setItem("jm-rec-newtake", "1"); toast("New take started, old take is saved");
   }
   view.pps = cvW() / (MOBILE.matches ? 8 : 20); view.start = 0;

@@ -44,7 +44,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
   the format can hold several takes); Open file loads it (takes already there skipped).
   Edit buttons: Keep only, Restore, Split, then a trash button (deletes the selection, like Delete; there is no Cut button).
-  Deleting everything is allowed: the take is empty until Undo or Show cuts (export refuses). No selection text under the timeline.
+  Deleting everything is allowed: the take is empty until Undo or Show cuts (export refuses); ● then records into it
+  (replacing its audio), as into an empty take or new track. No selection text under the timeline.
   Long press on a phone knob shows a short tip (`short` in `KNOBS`). Recording over an open take toasts once per session.
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
