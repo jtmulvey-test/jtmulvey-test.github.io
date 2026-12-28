@@ -274,7 +274,7 @@
     #btnStart { grid-area: start; width: 44px; height: 44px; }
     /* at the left end of the bar, centred top to bottom */
     #btnKnobs { display: grid; position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
-      width: 52px; height: 68px; border-radius: 16px; background: none; color: var(--muted); }   /* grey when closed */   /* narrow enough to stay clear of |< on small phones */
+      width: 52px; height: 68px; border-radius: 16px; background: none; color: #717478; }   /* closed: the grey of a greyed-out Cut (white at 38% on its button) */   /* narrow enough to stay clear of |< on small phones */
     #btnKnobs svg { width: 40.5px; height: 40.5px; }
     #btnKnobs[aria-pressed="true"] { color: var(--text); }   /* open: white */
     .recbtn { grid-area: rec; width: 60px; height: 60px; }
@@ -1974,7 +1974,6 @@ const KNOBS = {
             tip: "Polish: evens out loud and soft notes, cleans up the low mids, adds presence, air and a room" },
 };
 const knobEls = {};
-let soundHeld = false;   // phones: the sound panel was just opened/closed by a long press
 function arc(a0, a1, r = 40) {
   if (Math.abs(a1 - a0) < 0.5) return "";
   const p = a => [50 + r * Math.sin(a * Math.PI / 180), 50 - r * Math.cos(a * Math.PI / 180)];
@@ -1999,7 +1998,7 @@ function updateSoundSum() {   // the collapsed panel (phones): the settings that
   $("soundSum").innerHTML = "<b>Sound</b>" + (on.length ? " · " : " · all off");
   $("soundSum").append(on.map(key => KNOBS[key].label + " " + KNOBS[key].fmt(k[key])).join(" · "));
 }
-// Phones: the knob button in the play bar opens and closes the sound panel; so does holding the panel.
+// Phones: the knob button in the play bar opens and closes the sound panel.
 function setSoundOpen(open) {
   $("sound").classList.toggle("collapsed", !open);
   $("btnKnobs").setAttribute("aria-pressed", open);
@@ -2010,22 +2009,7 @@ function setSoundOpen(open) {
   if (MOBILE.matches) setSoundOpen(false);
   MOBILE.addEventListener("change", () => setSoundOpen(!MOBILE.matches));
   $("btnKnobs").addEventListener("click", () => setSoundOpen($("sound").classList.contains("collapsed")));
-  let lp = null, x0 = 0, y0 = 0;
-  const cancel = () => { clearTimeout(lp); lp = null; };
-  box.addEventListener("pointerdown", e => {
-    if (!MOBILE.matches || e.button) return;
-    x0 = e.clientX; y0 = e.clientY; cancel();
-    lp = setTimeout(() => {
-      lp = null;
-      setSoundOpen(box.classList.contains("collapsed"));
-      soundHeld = true;   // stops a knob drag that started with this press
-      if (navigator.vibrate) navigator.vibrate(12);
-      dirty = true;
-    }, 500);
-  }, true);
-  box.addEventListener("pointermove", e => { if (lp && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); }, true);
-  for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, () => { cancel(); setTimeout(() => { soundHeld = false; }); }, true);
-  box.addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault(); });
+  box.addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault(); });   // no long-press menu
 })();
 let noiseTimer = null;
 function setKnob(key, v, settle) {
@@ -2052,11 +2036,11 @@ function buildKnobs() {
     let dr = null;
     el.addEventListener("pointerdown", e => { if (e.button) return; el.focus(); el.setPointerCapture(e.pointerId); dr = { y: e.clientY, v: K()[key] }; e.preventDefault(); });
     el.addEventListener("pointermove", e => {
-      if (!dr || soundHeld) return;
+      if (!dr) return;
       const range = d.max - d.min, f = e.shiftKey ? 0.2 : 1;
       setKnob(key, dr.v + (dr.y - e.clientY) * range / 180 * f, false);
     });
-    const end = () => { if (dr) { const moved = K()[key] !== dr.v; dr = null; if (moved || !soundHeld) setKnob(key, K()[key], true); } };
+    const end = () => { if (dr) { dr = null; setKnob(key, K()[key], true); } };
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
     el.addEventListener("dblclick", () => setKnob(key, KNOB_DEFAULTS[key], true));
     el.addEventListener("wheel", e => { e.preventDefault(); setKnob(key, K()[key] - Math.sign(e.deltaY) * d.wheel, 500); }, { passive: false });

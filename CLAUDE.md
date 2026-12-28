@@ -46,7 +46,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
-  The sound panel starts hidden on phones: the knob button at the left of the play bar shows/hides it (a long press on it also hides it).
+  The sound panel starts hidden on phones: the knob button at the left of the play bar shows/hides it.
   The playhead stays centred on phones (`centerView`); the waveform moves under it, drawn as bars on a fixed time grid. Touch: drag scrolls (flick glides), long press or double-tap selects the clip (on a split: selects it, gold handle + trash button next to Split; drag to move), tap seeks,
   pinch zooms. Headless Chrome runs no requestAnimationFrame under --virtual-time-budget: stub it with setTimeout in tests. Drive connect/restore and the export menu are desktop-only.
   Headless Chrome won't go below ~500 px wide: check phone layouts in a 390 px iframe. Tested against a mocked Drive. Tested headless with
