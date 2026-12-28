@@ -195,7 +195,7 @@
   .knob .prog { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; display: none;
     transform: rotate(-90deg); transform-origin: 50px 50px; transition: stroke-dashoffset .2s; }
   .knob.busy .prog { display: inline; }
-  .knob.busy .val, .knob.busy .trk { display: none; }
+  .knob.busy .val, .knob.busy .trk, .knob.busy .face, .knob.busy .ptr { display: none; }   /* just the ring while it runs */
   .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; }
   .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; margin-top: 1px; }
   .sound-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-left: auto; }
@@ -273,7 +273,7 @@
     #btnKnobs { display: grid; position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
       width: 52px; height: 68px; border-radius: 16px; background: none; }   /* narrow enough to stay clear of |< on small phones */
     #btnKnobs svg { width: 40.5px; height: 40.5px; }
-    #btnKnobs[aria-pressed="true"] .in { stroke: var(--accent); }   /* open: just the inner dial turns gold */
+    #btnKnobs[aria-pressed="true"] { color: var(--accent); }   /* open: the whole icon turns gold */
     .recbtn { grid-area: rec; width: 60px; height: 60px; }
     .recbtn i { width: 28px; height: 28px; }
     .recbtn.on i { width: 20px; height: 20px; border-radius: 5px; }
