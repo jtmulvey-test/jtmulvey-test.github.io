@@ -255,7 +255,10 @@
       justify-content: center; font-size: 0; gap: 0; }
     #btnCloud svg, #btnExport svg { width: 20px; height: 20px; }
     .exp #btnExport { background: var(--surface); color: var(--text); filter: none; }   /* plain, like the cloud button */
-    #btnExpMenu, #expMenu, .help { display: none; }
+    #btnExpMenu, .help { display: none; }
+    /* the download button opens the export menu; picking one downloads it */
+    .menu { top: 50px; min-width: 0; width: min(330px, calc(100vw - 20px)); }
+    .menu button { padding-top: 11px; padding-bottom: 11px; }
 
     .transport { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5;
       border-radius: 18px;   /* a panel like the others, floating over the page bottom */
@@ -271,7 +274,7 @@
     #btnStart { grid-area: start; width: 44px; height: 44px; }
     /* at the left end of the bar, centred top to bottom */
     #btnKnobs { display: grid; position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
-      width: 52px; height: 68px; border-radius: 16px; background: none; }   /* narrow enough to stay clear of |< on small phones */
+      width: 52px; height: 68px; border-radius: 16px; background: none; color: var(--muted); }   /* grey when closed */   /* narrow enough to stay clear of |< on small phones */
     #btnKnobs svg { width: 40.5px; height: 40.5px; }
     #btnKnobs[aria-pressed="true"] { color: var(--accent); }   /* open: the whole icon turns gold */
     .recbtn { grid-area: rec; width: 60px; height: 60px; }
@@ -2399,9 +2402,14 @@ on("btnSplit", splitHere); on("btnDelSplit", deleteSelSplit); on("btnMark", addM
 on("btnZoomIn", () => zoomKey(1.6)); on("btnZoomOut", () => zoomKey(1 / 1.6)); on("btnFit", fit);
 on("btnOrig", toggleOrig);
 on("btnBypass", () => toggleBypass());
-on("btnExport", () => exportMix());   // makes whatever the menu has chosen
+on("btnExport", e => {   // makes whatever the menu has chosen; phones: asks first
+  if (MOBILE.matches) { e.stopPropagation(); $("expMenu").classList.toggle("open"); }
+  else exportMix();
+});
 on("btnExpMenu", e => { e.stopPropagation(); $("expMenu").classList.toggle("open"); });
-on("expWav", () => chooseExport("wav")); on("expMp3", () => chooseExport("mp3")); on("expRaw", () => chooseExport("raw")); on("expAll", () => chooseExport("all")); setFormatLabel();
+for (const [id, f] of [["expWav", "wav"], ["expMp3", "mp3"], ["expRaw", "raw"], ["expAll", "all"]])
+  on(id, () => { chooseExport(f); if (MOBILE.matches) exportMix(f); });   // desktop: just picks the format
+setFormatLabel();
 document.addEventListener("click", e => { if (!e.target.closest(".exp")) closeMenu(); });
 on("btnOpen", () => { setDrawer(false); $("file").click(); });
 
