@@ -246,7 +246,8 @@
     .hamb { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
     .hamb:active { background: var(--hover); }
-    .m-time { display: block; margin: auto 0 -4px; padding: 0 12px; text-align: right; font-size: 15px;
+    .tl { position: relative; }
+    .m-time { display: block; position: absolute; right: 12px; bottom: calc(100% + 4px); font-size: 15px;
       color: var(--muted); font-variant-numeric: tabular-nums; }
     body.recording .m-time { color: #e5484d; }
     #title { font-size: 18px; padding: 6px 8px; }
@@ -295,7 +296,7 @@
     .tools-card .tools .sep { margin: 0 2px; }
     #ov { border-radius: 0; }
     .status:has(#selInfo:empty) { display: none; }
-    .tl { margin: 0 0 auto; }   /* with the time above it, centred between the buttons and the knobs */
+    .tl { margin: auto 0; }   /* centred: as much room above as below (the time floats above it) */
     .tools::-webkit-scrollbar { display: none; }
     .tools .btn { flex: none; height: 40px; }
     .tools .btn.icon { width: 40px; }
@@ -404,8 +405,8 @@
     </section>
 
     <section class="card tools-card" id="toolsCard" hidden></section>   <!-- phones: the edit buttons, in a panel of their own -->
-    <div class="m-time" id="mTime" aria-live="off"></div>   <!-- phones: the time, over the timeline -->
     <section class="card tl" id="tl">
+      <div class="m-time" id="mTime" aria-live="off"></div>   <!-- phones: the time, just above the timeline -->
       <div class="tools">
         <button class="btn sm icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
