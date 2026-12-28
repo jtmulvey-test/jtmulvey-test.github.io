@@ -176,6 +176,8 @@
     gap: 12px; flex-wrap: wrap; min-height: 18px; font-variant-numeric: tabular-nums; }
   body.dragging .tl { outline: 2px dashed var(--accent); outline-offset: 3px; }
   body.recording .tools, body.recording #ov { opacity: .35; pointer-events: none; }
+  .tracks { display: contents; }
+  #lanesAbove, #lanesBelow, #addTrack { display: none; }   /* more tracks: phones only for now */
 
   .sound { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
   .knobs { display: flex; gap: 14px; flex-wrap: wrap; }
@@ -302,14 +304,27 @@
     .tools-card .tools .sep { margin: 0 2px; }
     #ov { border-radius: 0; }
     .status { display: none; }   /* only the length, which phones don't show */
-    .tl { margin: auto 0; }   /* centred: as much room above as below (the time floats above it) */
+    /* the tracks, centred: as much room above as below (the time floats above them) */
+    .tracks { display: flex; flex-direction: column; gap: 8px; margin: auto 0; position: relative; }
     .tools::-webkit-scrollbar { display: none; }
     .tools .btn { flex: none; height: 40px; }
     .tools .btn.icon { width: 40px; }
     .tools .grow, #btnZoomIn, #btnZoomOut, #btnMark, #btnFit, #btnOrig, #btnMark + .sep, #btnKeep, #lenInfo, #btnBypass { display: none; }
     .sound-side:has(.nstat:empty) { display: none; }
     #cv { height: max(190px, 36vh); }
-    #ov { height: 34px; }
+    #ov { height: 34px; -webkit-touch-callout: none; user-select: none; }
+    /* more tracks: the other tracks are strips like the one under the waveform; a long press on a strip
+       opens that track (the open one's strip: hides / shows its waveform) */
+    #lanesAbove, #lanesBelow { display: flex; flex-direction: column; gap: 8px; }
+    #lanesAbove:empty, #lanesBelow:empty { display: none; }
+    .lane { display: block; width: 100%; height: 34px; touch-action: none; -webkit-touch-callout: none; user-select: none; }
+    .tl.collapsed #cv { display: none; }
+    .tl.noaudio:not(.collapsed) #ov { display: none; }   /* nothing to show: the "Tap ● to record" text sits in the middle of the card */
+    .tl.collapsed #ov { margin-top: 0; }
+    #addTrack { display: block; width: 100%; margin: -2px 0; padding: 2px 0; border: 0; background: none;
+      color: var(--muted); opacity: .5; font: inherit; font-size: 13px; text-align: center; cursor: pointer; }
+    #addTrack[hidden] { display: none; }
+    body.recording #addTrack, body.recording .lane { pointer-events: none; }
     .status { font-size: 12px; }
     .sound { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 7px; padding-bottom: 7px; }
     .knobs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -10px; padding: 0 6px; scrollbar-width: none; }
@@ -411,8 +426,10 @@
     </section>
 
     <section class="card tools-card" id="toolsCard" hidden></section>   <!-- phones: the edit buttons, in a panel of their own -->
+    <div class="tracks" id="tracks">   <!-- phones: each track a card of its own; elsewhere it adds nothing -->
+    <div class="m-time" id="mTime" aria-live="off"></div>   <!-- phones: the time, just above the tracks -->
+    <div id="lanesAbove"></div>
     <section class="card tl" id="tl">
-      <div class="m-time" id="mTime" aria-live="off"></div>   <!-- phones: the time, just above the timeline -->
       <div class="tools">
         <button class="btn sm icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
@@ -449,6 +466,9 @@
       <canvas id="ov"></canvas>
       <div class="status"><span id="lenInfo"></span></div>
     </section>
+    <div id="lanesBelow"></div>
+    <button id="addTrack" hidden>+ Add track</button>   <!-- under the last track -->
+    </div>
 
     <section class="card sound" id="sound">
       <div class="sound-sum" id="soundSum"></div>   <!-- phones: the collapsed panel -->
@@ -617,6 +637,7 @@ const VOL_SVG = (waves) => '<svg viewBox="0 0 24 24" fill="none" stroke="current
 function applyVolume() {
   const v = muted ? 0 : volume;
   if (chain) chain.vol.gain.setTargetAtTime((v / 100) ** 2, ctx.currentTime, 0.02);   // squared: feels even across the slider
+  if (proj) for (const d of proj.data.values()) if (d.chain) d.chain.vol.gain.setTargetAtTime((v / 100) ** 2, ctx.currentTime, 0.02);
   $("volume").value = volume; $("volume").style.setProperty("--p", volume + "%");
   $("vol").classList.toggle("muted", muted);
   $("btnMute").innerHTML = VOL_SVG(v === 0 ? '<path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/>'
@@ -772,6 +793,7 @@ function cutRange(a, b) {
 }
 function needSel() { if (!take || rec) return false; if (!sel) { toast("Select a part first: drag across the waveform."); return false; } return true; }
 function cutSel() {
+  if (liveSelSplit() != null) { deleteSelSplit(); return; }   // phones: a split picked by a long press
   if (!needSel()) return;
   const a = sel.a;
   if (cutRange(sel.a, sel.b)) { sel = null; if (viewMode === "edit") seek(a); updateUI(); }
@@ -788,6 +810,17 @@ function restoreSel() {
   if (commit(() => { take.kept = normIv(take.kept.concat([[sel.a * sr, sel.b * sr]])); })) { toast("Put back."); sel = null; updateUI(); }
 }
 const phSrc = () => viewMode === "edit" ? e2s(Math.round(playhead * take.sr)) : Math.round(playhead * take.sr);
+// Phones: a split picked by a long press stays selected (gold handle; drag it to move it; Delete removes it) until a tap elsewhere.
+let selSplit = null;   // its recording sample
+function liveSelSplit() {
+  if (selSplit != null && (!take || rec || !take.splits.includes(selSplit))) selSplit = null;
+  return selSplit;
+}
+function deleteSelSplit() {
+  if (liveSelSplit() == null) return;
+  const s = selSplit; selSplit = null;
+  commit(() => { take.splits = take.splits.filter(x => x !== s); });
+}
 function splitHere() {
   if (!take || rec) return;
   const s = phSrc();
@@ -1021,6 +1054,21 @@ function draw() {
     for (const s of rec.markers) drawMarker(g, tToX(s / sr), H);
   }
 
+  // a split picked up by a long press (touch): a gold line with a round handle, until it's let go
+  const showS = !rec && take ? (drag && drag.mode === "split" && lastPointer === "touch" ? drag.s : liveSelSplit()) : null;
+  if (showS != null) {
+    const v = splitItems().find(v => v.s === showS);
+    if (v) {
+      const x = tToX(v.t), cy = Math.round(mid);
+      g.fillStyle = "#e0a84a"; g.fillRect(Math.round(x) - 1, CT, 2, CH);
+      g.beginPath(); g.arc(x, cy, 13, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#1d2024"; g.lineWidth = 2; g.lineCap = "round"; g.lineJoin = "round";
+      g.beginPath(); g.moveTo(x - 6, cy); g.lineTo(x + 6, cy);
+      g.moveTo(x - 3, cy - 3); g.lineTo(x - 6, cy); g.lineTo(x - 3, cy + 3);
+      g.moveTo(x + 3, cy - 3); g.lineTo(x + 6, cy); g.lineTo(x + 3, cy + 3); g.stroke();
+    }
+  }
+
   // playhead
   const px = rec ? tToX(D) : tToX(playhead);
   if (px >= -2 && px <= W + 2) {
@@ -1071,7 +1119,8 @@ function drawOverview() {
   g.fillStyle = MOBILE.matches ? "#1d2024" : "#191b1f"; g.fillRect(0, 0, W, H);
   const t = rec ? rec.track : track;
   if (!t || !t.length) return;
-  const PX = Math.ceil(W * dpr), n = t.length, mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
+  const D = rec ? t.length / t.sr : ovD(), n = t.length, mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
+  const PX = Math.ceil(W * dpr * Math.min(1, n / t.sr / D));   // with more tracks: the longest fills the width
   g.fillStyle = rec ? "#a85558" : "#5f666f";
   for (let px = 0; px < PX; px++) {
     const a = Math.floor(px / PX * n), b = Math.max(a + 1, Math.floor((px + 1) / PX * n));
@@ -1079,7 +1128,8 @@ function drawOverview() {
     g.fillRect(px / dpr, mid - hi * amp, 1 / dpr, Math.max(1 / dpr, (hi - lo) * amp));
   }
   if (rec) return;
-  const D = n / t.sr, x = view.start / D * W, w = Math.max(4, visDur() / D * W);
+  if ($("tl").classList.contains("collapsed")) { g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1.5, H); return; }   // no waveform: just where the playhead is
+  const x = view.start / D * W, w = Math.max(4, visDur() / D * W);
   g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x, 0, w, H);
   g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 1; g.strokeRect(x + .5, .5, w - 1, H - 1);
   if (!MOBILE.matches) { g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1, H); }   // phones: just the window
@@ -1106,9 +1156,12 @@ function play(from = playhead, until = null, returnTo = null) {
     src.start(0, from);
   } else if (until != null) src.start(0, Math.max(0, from), Math.max(0.01, until - from));
   else src.start(0, from);
-  playing = { src, t0: ctx.currentTime, pos0: from, loop: lp, D, returnTo };
+  const others = until == null ? otherSources(lp) : [];   // not for a seam preview
+  for (const o of others) o.start(0, from);
+  playing = { src, others, t0: ctx.currentTime, pos0: from, loop: lp, D, returnTo };
   src.onended = () => {
     if (!playing || playing.src !== src) return;
+    stopSources(others);
     playhead = playing.returnTo != null ? playing.returnTo : Math.min(curPos(), D);
     playing = null; dirty = true; updateUI();
   };
@@ -1125,6 +1178,7 @@ function stopPlayback(keepPos = true) {
   if (!playing) return;
   if (keepPos) playhead = playing.returnTo != null ? playing.returnTo : curPos();
   playing.src.onended = null; try { playing.src.stop(); } catch {}
+  stopSources(playing.others);
   playing = null; dirty = true;
 }
 function togglePlay() {
@@ -1239,6 +1293,7 @@ async function startRec() {
   mic.node.connect(node);
   r.target = take && !take.length ? take : null;   // an empty take from "New recording" gets this recording
   rec = r; sel = null;
+  r.others = otherSources(null); for (const o of r.others) o.start(0, 0);   // more tracks: play along
   // once per browser session: recording over an open take starts a new one; say the old one is kept
   if (take && take.length && !sessionStorage.getItem("jm-rec-newtake")) {
     sessionStorage.setItem("jm-rec-newtake", "1"); toast("New take started, old take is saved");
@@ -1250,6 +1305,7 @@ async function startRec() {
 async function stopRec() {
   if (!rec || rec.stopping) return;
   const r = rec; r.stopping = true;
+  stopSources(r.others);
   await new Promise(res => { r.onDone = res; r.node.port.postMessage("flush"); setTimeout(res, 600); });
   try { mic && mic.node.disconnect(r.node); } catch {}
   r.node.port.onmessage = null; r.node.disconnect(); r.sink.disconnect();
@@ -1454,23 +1510,163 @@ function openTakeData(t, raw) {
   stopPlayback(false); nJob++; killWorker(); $("nstat").textContent = ""; noiseProgress(null);
   t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
   take = t; audio = { raw, proc: t.knobs.noise > 0 ? null : raw, procAmt: t.knobs.noise > 0 ? -1 : 0 };
-  LS.set("last", t.id);
+  LS.set("last", rootOf(t).id);
   undoStack = []; redoStack = []; sel = null; playhead = 0; bypass = false;
   viewMode = "edit"; $("tl").classList.remove("orig");
-  $("title").value = t.name;
+  $("title").value = rootOf(t).name;
   setKnobUI(); applyKnobs(false);
   track = null; rebuild(); fit();
+  syncProject(t, raw);
   renderList(); updateUI();
   processNoise();
 }
+// ---------- more tracks (phones) ----------
+// The take in the list is track 1; its `tracks` lists the ids of the others: takes of their own with `parent`
+// set, not listed. The open track is the usual take (waveform, edits, recording); the others are strips
+// above and below it, and play along (each with its own knobs, no noise cleanup) when it plays or records.
+let proj = null;   // { root, data: Map id -> { t, raw, tr, ab, chain }, collapsed }
+const rootOf = t => t && t.parent ? takes.find(x => x.id === t.parent) || t : t;
+const projIds = root => [root.id, ...(root.tracks || [])].filter(id => takes.some(x => x.id === id));
+function laneTrack(d) { return d.tr ||= makeTrack(renderEdited(d.raw, d.t.kept, d.t.sr), d.t.sr); }
+function resetLane(d) {   // its edits or knobs may have changed while it was open
+  if (!d) return;
+  d.tr = null; d.ab = null;
+  if (d.chain) { try { d.chain.vol.disconnect(); } catch {} d.chain = null; }
+}
+async function syncProject(t, raw) {
+  const root = rootOf(t);
+  if (!proj || proj.root !== root) { if (proj) for (const d of proj.data.values()) resetLane(d); proj = { root, data: new Map(), collapsed: false }; }
+  resetLane(proj.data.get(t.id)); proj.data.set(t.id, { t, raw, tr: null });
+  renderLanes();
+  for (const id of projIds(root)) {
+    if (proj.data.has(id)) continue;
+    const m = takes.find(x => x.id === id);
+    let a = null;
+    if (m.length) try { a = await tx("audio", "readonly", s => s.get(id)); } catch {}
+    if (proj && proj.root === root && !proj.data.has(id)) { proj.data.set(id, { t: m, raw: a ? a.raw : new Float32Array(0), tr: null }); dirty = true; }
+  }
+}
+// the length the strips share: the longest track
+function ovD() {
+  let D = dur();
+  if (proj && MOBILE.matches) for (const id of projIds(proj.root)) {
+    const d = id !== (take && take.id) && proj.data.get(id);
+    if (d) { const tr = laneTrack(d); D = Math.max(D, tr.length / tr.sr); }
+  }
+  return D || 1;
+}
+function renderLanes() {
+  const A = $("lanesAbove"), B = $("lanesBelow"); A.innerHTML = ""; B.innerHTML = "";
+  $("tl").classList.toggle("collapsed", !!(proj && proj.collapsed && take));
+  $("addTrack").hidden = !take;
+  dirty = true;
+  if (!proj || !take) return;
+  const ids = projIds(proj.root), i0 = ids.indexOf(take.id);
+  ids.forEach((id, i) => {
+    if (id === take.id) return;
+    const card = document.createElement("section"); card.className = "card lane-card";
+    const c = document.createElement("canvas"); c.className = "lane"; c.dataset.id = id;
+    c.setAttribute("aria-label", (takes.find(x => x.id === id) || {}).name || "Track");
+    card.appendChild(c); (i < i0 ? A : B).appendChild(card);
+    let lp = null, x0 = 0;
+    c.addEventListener("pointerdown", e => {
+      if (rec) return;
+      x0 = e.clientX; clearTimeout(lp);
+      lp = setTimeout(() => { lp = null; if (navigator.vibrate) navigator.vibrate(12); selectTrack(id); }, 450);
+    });
+    c.addEventListener("pointermove", e => { if (lp && Math.abs(e.clientX - x0) > 6) { clearTimeout(lp); lp = null; } });
+    const end = () => { clearTimeout(lp); lp = null; };
+    c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+    c.addEventListener("contextmenu", e => e.preventDefault());
+  });
+}
+function drawLanes() {
+  if (!proj || !MOBILE.matches) return;
+  const D = ovD();
+  for (const c of document.querySelectorAll(".lane")) {
+    const { g, W, H, dpr } = setupCanvas(c);
+    g.fillStyle = "#1d2024"; g.fillRect(0, 0, W, H);
+    const d = proj.data.get(c.dataset.id); if (!d) continue;
+    const t = laneTrack(d), n = t.length;
+    if (!n) {   // empty: a faint line and its name
+      g.fillStyle = "#353a41"; g.fillRect(0, Math.round(H / 2), W, 1);
+      g.fillStyle = "#6b7178"; g.font = "12px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      const tx = (d.t.name || "Track") + " · empty", tw = g.measureText(tx).width + 16;
+      g.fillStyle = "#1d2024"; g.fillRect(W / 2 - tw / 2, 0, tw, H);
+      g.fillStyle = "#6b7178"; g.fillText(tx, W / 2, H / 2);
+      continue;
+    }
+    const PX = Math.ceil(W * dpr * Math.min(1, n / t.sr / D)), mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
+    g.fillStyle = "#4b5159";
+    for (let px = 0; px < PX; px++) {
+      const a = Math.floor(px / PX * n), b = Math.max(a + 1, Math.floor((px + 1) / PX * n));
+      const [lo, hi] = minmax(t, a, b);
+      g.fillRect(px / dpr, mid - hi * amp, 1 / dpr, Math.max(1 / dpr, (hi - lo) * amp));
+    }
+  }
+}
+// A long press on the open track's strip hides / shows its waveform.
+function toggleCollapsed() {
+  if (!take || rec) return;
+  if (!proj) proj = { root: rootOf(take), data: new Map(), collapsed: false };
+  proj.collapsed = !proj.collapsed; renderLanes(); updateUI();
+}
+// A long press on another track's strip opens it (waveform shown); the one that was open becomes a strip.
+function selectTrack(id) {
+  if (rec || !proj || !take || id === take.id) return;
+  const d = proj.data.get(id); if (!d) return;
+  saveNow();
+  resetLane(proj.data.get(take.id));
+  const ph = playhead, was = !!playing;
+  proj.collapsed = false;
+  openTakeData(d.t, d.raw);
+  playhead = clamp(ph, 0, dur()); dirty = true;
+  if (was) play(playhead);
+}
+function addTrack() {
+  if (rec || !take) return;
+  saveNow();
+  const root = rootOf(take);
+  const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), parent: root.id,
+    name: "Track " + (projIds(root).length + 1), created: Date.now(), sr: take.sr, length: 0, kept: [], splits: [], markers: [],
+    knobs: Object.assign({}, KNOB_DEFAULTS) };
+  root.tracks = (root.tracks || []).concat(t.id);
+  tx("meta", "readwrite", s => { s.put(t); return s.put(root); }).catch(err => toast("Couldn't save it in this browser: " + err.message));
+  takes.push(t);
+  if (proj) { resetLane(proj.data.get(take.id)); proj.collapsed = false; }
+  openTakeData(t, new Float32Array(0));
+}
+// The other tracks' sources for playback (not started), padded to the longest so a loop keeps them in step.
+function otherSources(lp) {
+  if (!proj || !take || !MOBILE.matches) return [];
+  const out = [], D = ovD();
+  for (const id of projIds(proj.root)) {
+    if (id === take.id) continue;
+    const d = proj.data.get(id); if (!d) continue;
+    const tr = laneTrack(d); if (!tr.length) continue;
+    const L = Math.max(tr.length, Math.ceil(D * tr.sr));
+    if (!d.ab || d.ab.length !== L) { d.ab = ctx.createBuffer(1, L, tr.sr); d.ab.copyToChannel(tr.data.subarray(0, tr.length), 0); }
+    if (!d.chain) {
+      d.chain = buildChain(ctx); setChain(d.chain, Object.assign({}, KNOB_DEFAULTS, d.t.knobs), false, true, ctx);
+      d.chain.vol.gain.value = muted ? 0 : (volume / 100) ** 2;
+    }
+    const s = ctx.createBufferSource(); s.buffer = d.ab; s.connect(d.chain.input);
+    if (lp) { s.loop = true; s.loopStart = lp.a; s.loopEnd = lp.b; }
+    out.push(s);
+  }
+  return out;
+}
+function stopSources(list) { for (const s of list || []) { try { s.stop(); } catch {} } }
 async function deleteTake(id) {
   const t = takes.find(x => x.id === id); if (!t) return;
   if (rec) return;
   if (!confirm(`Delete "${t.name}" from this browser? ` + (t.cloud && t.cloud.metaId ? "Its backup in Google Drive stays there." : "This can't be undone."))) return;
-  try { await tx("meta", "readwrite", s => s.delete(id)); await tx("audio", "readwrite", s => s.delete(id)); }
+  const gone = [id, ...(t.tracks || [])];   // its other tracks go with it
+  try { for (const g of gone) { await tx("meta", "readwrite", s => s.delete(g)); await tx("audio", "readwrite", s => s.delete(g)); } }
   catch (err) { toast("Couldn't delete it: " + err.message); return; }
-  takes = takes.filter(x => x.id !== id);
-  if (take && take.id === id) {
+  takes = takes.filter(x => !gone.includes(x.id));
+  if (take && gone.includes(take.id)) {
+    proj = null; renderLanes();
     clearTimeout(saveTimer); saveTimer = null;
     stopPlayback(false); nJob++; killWorker();
     take = null; audio = null; track = null; sel = null; playhead = 0;
@@ -1483,7 +1679,7 @@ const EXAMPLE_ID = "example";
 function renderList() {
   const L = $("list"), X = $("exampleList"); L.innerHTML = ""; X.innerHTML = "";
   // the example take has a section of its own under the list: the take once loaded, else a button to load it
-  const ex = takes.find(t => t.id === EXAMPLE_ID), mine = takes.filter(t => t.id !== EXAMPLE_ID);
+  const ex = takes.find(t => t.id === EXAMPLE_ID), mine = takes.filter(t => t.id !== EXAMPLE_ID && !t.parent);   // tracks 2+ aren't listed
   if (ex) X.appendChild(takeItem(ex));
   else {
     X.innerHTML = '<button class="btn sm" id="btnExample">Load the example recording</button>';
@@ -1496,7 +1692,7 @@ function takeItem(t) {
   {
     const len = t.kept.reduce((s, [a, b]) => s + b - a, 0) / t.sr;
     const it = document.createElement("div");
-    it.className = "item" + (take && take.id === t.id ? " active" : "");
+    it.className = "item" + (take && rootOf(take).id === t.id ? " active" : "");
     it.innerHTML = '<div class="txt"><span class="nm"></span><small></small></div>' +
       '<button class="del" title="Delete this recording" aria-label="Delete"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>';
     it.querySelector(".nm").textContent = t.name || "Untitled";
@@ -2075,8 +2271,9 @@ function updateUI() {
   $("btnLoop").classList.toggle("on", loop);
   const ed = !!(take && take.length) && !rec;   // has, or everything deleted
   $("btnUndo").disabled = !ed || !undoStack.length; $("btnRedo").disabled = !ed || !redoStack.length;
-  $("btnTrash").disabled = $("btnKeep").disabled = $("btnRestore").disabled = !has || !sel;
+  $("btnKeep").disabled = $("btnRestore").disabled = !has || !sel;
   $("btnSplit").disabled = !has;
+  $("btnTrash").disabled = !has || (!sel && liveSelSplit() == null);
   $("btnMark").disabled = !has && !rec;
   $("btnZoomOut").disabled = $("btnZoomIn").disabled = $("btnFit").disabled = !has;
   $("btnOrig").disabled = !ed; $("btnOrig").classList.toggle("on", viewMode === "orig");
@@ -2084,6 +2281,8 @@ function updateUI() {
   $("btnExport").disabled = !!rec || !take || !take.length;
   $("btnExpMenu").disabled = !!rec;
   $("title").disabled = !take;
+  $("addTrack").hidden = !take;
+  $("tl").classList.toggle("noaudio", !has && !rec);
   updateCloudUI();
   $("device").disabled = !!rec;
   $("btnLevel").classList.toggle("on", levelOn);
@@ -2121,7 +2320,7 @@ function tick() {
     const D = rec.track.length / rec.track.sr, vis = visDur();
     view.start = Math.max(0, D - vis * 0.85); dirty = true;
   }
-  if (dirty) { dirty = false; draw(); drawOverview(); }
+  if (dirty) { dirty = false; draw(); drawOverview(); drawLanes(); }
   updateTime(); meter();
   requestAnimationFrame(tick);
 }
@@ -2185,16 +2384,20 @@ cv.addEventListener("pointerdown", e => {
     const lo = Math.max(0, ...others.filter(b => b < h.t)), hi = Math.min(dur(), ...others.filter(b => b > h.t));
     const sd = { mode: "split", s: h.s, t0: h.t, x0: x, moved: false, before: snapshot(), lo: lo + 0.02, hi: hi - 0.02,
       selA: sel && Math.abs(sel.a - h.t) < 1e-4, selB: sel && Math.abs(sel.b - h.t) < 1e-4 };
-    if (e.pointerType !== "touch") { drag = sd; return; }   // touch: a split is like the rest of the waveform (below)
-  }
+    if (e.pointerType !== "touch") { drag = sd; return; }
+    if (h.s === liveSelSplit()) { drag = sd; return; }   // the selected split moves straight away
+    splitHold = sd;   // touch: a split only moves after a long press on it (below); a plain drag scrolls
+  } else splitHold = null;
   if (h && h.type === "edge" && e.pointerType !== "touch") { drag = { mode: "sel", anchor: h.keep, x0: x, moved: true }; return; }
   if (e.pointerType === "touch") {   // a finger drag scrolls; a long press selects the clip under it
     const d = { mode: "pan", x0: x, start0: view.start, ph0: playhead, moved: false, samples: [[performance.now(), x]], wasPlaying: false },
       y = e.offsetY;
+    const held = splitHold; splitHold = null;
     d.lp = setTimeout(() => {
       if (drag !== d || d.moved) return;
       if (navigator.vibrate) navigator.vibrate(12);
-      drag = { mode: "none" };
+      if (held) { held.x0 = d.x0; drag = held; selSplit = held.s; sel = null; dirty = true; updateUI(); return; }   // selected: drag to move it
+      drag = { mode: "none" }; selSplit = null;
       doubleAt(x, y); updateUI();
     }, 450);
     drag = d; return;
@@ -2241,7 +2444,7 @@ cv.addEventListener("pointermove", e => {
     const ns = viewMode === "edit" ? e2s(Math.round(nt * sr)) : Math.round(nt * sr);
     const i = take.splits.indexOf(drag.s);
     if (i < 0) return;
-    take.splits[i] = ns; drag.s = ns;
+    take.splits[i] = ns; if (selSplit === drag.s) selSplit = ns; drag.s = ns;
     if (drag.selA) sel.a = nt;          // a selected clip keeps hugging the split
     if (drag.selB) sel.b = nt;
     dirty = true; updateUI();
@@ -2266,6 +2469,7 @@ function endDrag(e) {
     d.mode = "sel";   // a tap: as below
   }
   if (d.mode === "sel") {
+    if (!d.moved && e.pointerType === "touch") selSplit = null;   // a tap elsewhere lets go of the selected split
     if (!d.moved && e.pointerType === "touch") {   // a tap: seek; a second tap close by: double-tap
       const now = performance.now();
       if (lastTap && now - lastTap.t < 350 && Math.abs(lastTap.x - e.offsetX) < 30) { lastTap = null; doubleAt(e.offsetX, e.offsetY); updateUI(); return; }
@@ -2288,6 +2492,7 @@ function endDrag(e) {
   updateUI();
 }
 cv.addEventListener("pointerup", endDrag);
+let splitHold = null;   // touch: the split under the finger, if a long press should pick it up
 // Phones: the playhead stays in the middle and the waveform moves past it (recording: the end of the take).
 const centered = () => MOBILE.matches;
 function centerView(W = cv.clientWidth) {
@@ -2342,24 +2547,38 @@ cv.addEventListener("wheel", e => {
 let ovDrag = false;
 function ovMove(e) {
   if (!track) return;
-  const t = e.offsetX / ov.clientWidth * dur();
+  const t = e.offsetX / ov.clientWidth * ovD();
   if (centered()) playhead = clamp(t, 0, dur());   // phones: the line stays put, so the overview moves the playhead
   else { view.start = t - visDur() / 2; clampView(); }
   dirty = true;
 }
 let ovResume = false;
+let ovHold = null;   // touch: { x, lp } until the finger moves or lifts; a long press hides / shows the waveform
 ov.addEventListener("pointerdown", e => {
-  if (!track || rec) return;
+  if (rec) return;
+  if (e.pointerType === "touch" && MOBILE.matches) {
+    ovHold = { x: e.offsetX, lp: setTimeout(() => { ovHold = null; ovDrag = false; if (navigator.vibrate) navigator.vibrate(12); toggleCollapsed(); }, 450) };
+  }
+  if (!track || !track.length) return;
   ovDrag = true; try { ov.setPointerCapture(e.pointerId); } catch {}
   ovResume = centered() && !!playing; if (ovResume) stopPlayback(false);
-  ovMove(e);
+  if (!ovHold) ovMove(e);
 });
-ov.addEventListener("pointermove", e => { if (ovDrag) ovMove(e); });
-ov.addEventListener("pointerup", () => { ovDrag = false; if (ovResume) { ovResume = false; play(playhead); } updateUI(); });
+ov.addEventListener("pointermove", e => {
+  if (ovHold && Math.abs(e.offsetX - ovHold.x) > 6) { clearTimeout(ovHold.lp); ovHold = null; }
+  if (ovDrag && !ovHold) ovMove(e);
+});
+const ovEnd = e => {
+  if (ovHold) { clearTimeout(ovHold.lp); ovHold = null; if (ovDrag && e.type === "pointerup") ovMove(e); }   // a tap seeks
+  ovDrag = false; if (ovResume) { ovResume = false; play(playhead); } updateUI();
+};
+ov.addEventListener("pointerup", ovEnd); ov.addEventListener("pointercancel", ovEnd);
+ov.addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault(); });
 
 // ---------- buttons and keys ----------
 const on = (id, f) => $(id).addEventListener("click", f);
 on("btnRec", toggleRec);
+on("addTrack", addTrack);
 on("btnNew", () => { newTake(); setDrawer(false); });
 // Phones: the edit buttons get a panel of their own above the timeline; elsewhere they sit inside it.
 function placeTools() {
@@ -2407,7 +2626,9 @@ $("normalize").checked = LS.get("normalize", true);
 $("normalize").addEventListener("change", () => LS.set("normalize", $("normalize").checked));
 $("title").addEventListener("input", () => {
   if (!take) return;
-  take.name = $("title").value; saveSoon(); renderList();
+  const r = rootOf(take); r.name = $("title").value;   // with more tracks: the take's name (track 1's)
+  if (r !== take) tx("meta", "readwrite", s => s.put(r)).catch(() => {});
+  saveSoon(); renderList();
 });
 $("title").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Escape") $("title").blur(); });
 

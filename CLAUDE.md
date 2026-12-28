@@ -49,8 +49,12 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
+  More tracks (phones only, a first try): "+ Add track" under the timeline adds an empty track (a take with `parent`,
+  listed in the take's `tracks`, not in the list); ● records into the open empty track while the others play along
+  (no latency compensation). Other tracks are strips; long press on one opens it, long press on the open track's strip
+  hides / shows its waveform. Playback mixes them (each its own knobs, no noise cleanup); export is still the open track only.
   The sound panel starts hidden on phones: the knob button at the left of the play bar shows/hides it.
-  The playhead stays centred on phones (`centerView`); the waveform moves under it, drawn as bars on a fixed time grid. Touch: drag scrolls (flick glides), long press or double-tap selects the clip (splits can't be moved by touch), tap seeks,
+  The playhead stays centred on phones (`centerView`); the waveform moves under it, drawn as bars on a fixed time grid. Touch: drag scrolls (flick glides), long press or double-tap selects the clip (on a split: selects the split, gold handle, drag to move, Delete removes it), tap seeks,
   pinch zooms. Headless Chrome runs no requestAnimationFrame under --virtual-time-budget: stub it with setTimeout in tests. Drive connect/restore and the export menu are desktop-only.
   Headless Chrome won't go below ~500 px wide: check phone layouts in a 390 px iframe. Tested against a mocked Drive. Tested headless with
   `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
