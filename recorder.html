@@ -67,7 +67,10 @@
   .item:hover .del, .item .del:focus-visible { opacity: 1; }
   .item .del:hover { color: var(--rec); background: var(--hover); }
   .list .empty { color: var(--muted); padding: 14px 16px; }
-  .list .example { margin: 0 16px; }
+  .examples { flex: none; padding: 0 10px 10px; }
+  .side-label { margin: 0 14px 4px; padding-top: 10px; border-top: 1px solid var(--rule); color: var(--muted);
+    font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
+  #exampleList .btn { margin: 4px 6px 0; }
   .foot { padding: 6px 20px 14px; color: var(--muted); font-size: 12px; }
   .drive { padding: 8px 12px 0; }
   .drive > .btn { width: 100%; justify-content: center; height: 38px; }
@@ -320,6 +323,10 @@
     </div>
     <div class="side-divider"></div>
     <div class="list" id="list"></div>
+    <div class="examples">
+      <div class="side-label">Example</div>
+      <div id="exampleList"></div>
+    </div>
     <div class="drive">
       <button class="btn" id="gConnect" title="Back up takes to a &quot;JM Recorder&quot; folder in your Google Drive">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a4 4 0 0 1-.5 8.5z"/></svg>
@@ -1448,14 +1455,21 @@ async function deleteTake(id) {
   }
   renderList(); showUsage();
 }
+const EXAMPLE_ID = "example";
 function renderList() {
-  const L = $("list"); L.innerHTML = "";
-  if (!takes.length) {
-    L.innerHTML = '<div class="empty">No recordings yet.</div><button class="btn sm example" id="btnExample">Try an example recording</button>';
+  const L = $("list"), X = $("exampleList"); L.innerHTML = ""; X.innerHTML = "";
+  // the example take has a section of its own under the list: the take once loaded, else a button to load it
+  const ex = takes.find(t => t.id === EXAMPLE_ID), mine = takes.filter(t => t.id !== EXAMPLE_ID);
+  if (ex) X.appendChild(takeItem(ex));
+  else {
+    X.innerHTML = '<button class="btn sm" id="btnExample">Load the example recording</button>';
     $("btnExample").onclick = loadExample;
-    return;
   }
-  for (const t of takes) {
+  if (!mine.length) L.innerHTML = '<div class="empty">No recordings yet.</div>';
+  for (const t of mine) L.appendChild(takeItem(t));
+}
+function takeItem(t) {
+  {
     const len = t.kept.reduce((s, [a, b]) => s + b - a, 0) / t.sr;
     const it = document.createElement("div");
     it.className = "item" + (take && take.id === t.id ? " active" : "");
@@ -1474,7 +1488,7 @@ function renderList() {
     }
     it.addEventListener("click", e => { if (!e.target.closest(".del")) { openTake(t.id); setDrawer(false); } });
     it.querySelector(".del").addEventListener("click", () => deleteTake(t.id));
-    L.appendChild(it);
+    return it;
   }
 }
 // ---------- a take as one full file (.jmrec) ----------
@@ -1531,6 +1545,7 @@ async function loadExample() {
     const r = await fetch("data/recorder/example.jmrec");
     if (!r.ok) throw new Error(r.status);
     await loadAllFromFile(new File([await r.blob()], "example.jmrec"));
+    if (takes.some(t => t.id === EXAMPLE_ID) && (!take || take.id !== EXAMPLE_ID)) await openTake(EXAMPLE_ID);
     setDrawer(false);
   } catch (err) { toast("Couldn't load the example: " + err.message, 6000); if ($("btnExample")) $("btnExample").disabled = false; }
 }

@@ -40,7 +40,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Google Drive backup: `GOOGLE_CLIENT_ID` in recorder.html (OAuth "Web application" client in Justin's Google Cloud
   project; JS origins `https://jtmulvey-test.github.io`, `http://localhost:8000`, `http://127.0.0.1:8000`). Scope `drive.file`, folder "JM Recorder": per take `<name> (<id>).wav` (24-bit, uploaded once) and
   `.json` (overwritten on each backup, no versions; one-time warning).
-  Empty takes list: "Try an example recording" loads `data/recorder/example.jmrec` (Justin's take, renamed, id "example").
+  Sidebar "Example" section (under the takes): "Load the example recording" loads `data/recorder/example.jmrec` (Justin's take, renamed, id "example").
   Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
   the format can hold several takes); Open file loads it (takes already there skipped).
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
