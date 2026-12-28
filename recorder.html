@@ -903,8 +903,10 @@ function draw() {
   let color = "";
   if (MOBILE.matches) {
     // phones: rounded bars on a fixed time grid, so they don't shimmer as the waveform scrolls
-    const STRIDE = 4, BAR = 2.5, dt = STRIDE / pps;
-    const k0 = Math.max(0, Math.floor(t0 / dt)), k1 = Math.min(Math.ceil(D / dt), Math.ceil((t0 + W / pps) / dt));
+    // Everything in whole device pixels: the bars move together as one block and every gap stays the same.
+    const SD = Math.max(3, Math.round(4 * dpr)), BD = Math.max(2, Math.round(2.5 * dpr)), BAR = BD / dpr;
+    const dt = SD / (pps * dpr), off = Math.round(t0 * pps * dpr);   // offset of the view, in device pixels
+    const k0 = Math.max(0, Math.floor(off / SD)), k1 = Math.min(Math.ceil(D / dt), Math.ceil((off + W * dpr) / SD) + 1);
     for (let k = k0; k < k1; k++) {
       const ta = k * dt, a = Math.floor(ta * sr), b = Math.min(t.length, Math.max(a + 1, Math.floor((ta + dt) * sr)));
       if (a >= t.length) break;
@@ -914,8 +916,8 @@ function draw() {
       if (S && tc >= S.a && tc < S.b) c = "#e0a84a";
       else if (removed.length && removed.some(([x, y]) => tc >= x && tc < y)) c = "#5a4246";
       if (c !== color) { g.fillStyle = color = c; }
-      const x = Math.round(tToX(ta) * dpr) / dpr, hh = Math.max(BAR, 2 * pk * amp);
-      g.beginPath(); g.roundRect(x, mid - hh / 2, BAR, hh, BAR / 2); g.fill();
+      const x = (k * SD - off) / dpr, hh = Math.max(BD, 2 * Math.round(pk * amp * dpr)) / dpr;
+      g.beginPath(); g.roundRect(x, Math.round(mid * dpr) / dpr - hh / 2, BAR, hh, BAR / 2); g.fill();
     }
   }
   // waveform, one device pixel column at a time
@@ -976,6 +978,19 @@ function draw() {
     for (const s of rec.markers) drawMarker(g, tToX(s / sr), H);
   }
 
+  // a split picked up by a long press (touch): a gold line with a round handle, until it's let go
+  if (!rec && take && drag && drag.mode === "split" && lastPointer === "touch") {
+    const v = splitItems().find(v => v.s === drag.s);
+    if (v) {
+      const x = tToX(v.t), cy = Math.round(mid);
+      g.fillStyle = "#e0a84a"; g.fillRect(Math.round(x) - 1, CT, 2, CH);
+      g.beginPath(); g.arc(x, cy, 13, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#1d2024"; g.lineWidth = 2; g.lineCap = "round"; g.lineJoin = "round";
+      g.beginPath(); g.moveTo(x - 6, cy); g.lineTo(x + 6, cy);
+      g.moveTo(x - 3, cy - 3); g.lineTo(x - 6, cy); g.lineTo(x - 3, cy + 3);
+      g.moveTo(x + 3, cy - 3); g.lineTo(x + 6, cy); g.lineTo(x + 3, cy + 3); g.stroke();
+    }
+  }
   // playhead
   const px = rec ? tToX(D) : tToX(playhead);
   if (px >= -2 && px <= W + 2) {
@@ -2020,7 +2035,7 @@ function hit(x, y) {
     if (Math.abs(x - tToX(0)) <= 8 * k) return { type: "trim0" };
     if (Math.abs(x - tToX(D)) <= 8 * k) return { type: "trim1" };
   }
-  if (y >= RULER) for (const v of splitItems()) if (Math.abs(x - tToX(v.t)) <= 5 * k) return { type: "split", s: v.s, t: v.t };
+  if (y >= RULER) for (const v of splitItems()) if (Math.abs(x - tToX(v.t)) <= (k > 1 ? 18 : 5)) return { type: "split", s: v.s, t: v.t };
   if (sel) {
     if (Math.abs(x - tToX(sel.a)) <= 5 * k) return { type: "edge", keep: sel.b };
     if (Math.abs(x - tToX(sel.b)) <= 5 * k) return { type: "edge", keep: sel.a };
@@ -2121,7 +2136,7 @@ cv.addEventListener("pointermove", e => {
   } else if (drag.mode === "split") {
     if (!drag.moved && Math.abs(x - drag.x0) > 2) drag.moved = true;
     if (!drag.moved || drag.hi <= drag.lo) return;
-    const nt = clamp(t, drag.lo, drag.hi), sr = take.sr;
+    const nt = clamp(drag.t0 + (x - drag.x0) / view.pps, drag.lo, drag.hi), sr = take.sr;   // moves by as much as the pointer
     const ns = viewMode === "edit" ? e2s(Math.round(nt * sr)) : Math.round(nt * sr);
     const i = take.splits.indexOf(drag.s);
     if (i < 0) return;
