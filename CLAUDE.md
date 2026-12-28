@@ -53,7 +53,10 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   More tracks (phones only, a first try): "+ Add track" under the timeline adds an empty track (a take with `parent`,
   listed in the take's `tracks`, not in the list); ● records into the open empty track while the others play along
   (lined up on stop: the others start at a scheduled audio-clock time, the worklet reports the frame of its first
-  sample, and the browser's outputLatency + baseLatency + mic `getSettings().latency` are trimmed too; a toast says how much). Other tracks are strips; long press on one opens it, long press on the open track's strip
+  sample, and the browser's outputLatency + baseLatency + mic `getSettings().latency` are trimmed too; a toast says how much). Calibration: an empty track with others to play along to shows a
+  Calibrate panel over its waveform, needed once per visit before ● works there (sessionStorage `jm-calib`): 5 clicks
+  0.7 s apart straight to the output, the mic's first loud point after each (`calibMeasure`, median); the ms are kept
+  (LS `calib`) and used instead of the reported latency.. Other tracks are strips; long press on one opens it, long press on the open track's strip
   hides / shows its waveform. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
   "Play Selected Track" (default) or, after a long press on Play, "Play All Tracks" (also while the open track's
   waveform is hidden). Playing all mixes them (each its own knobs, no noise cleanup); export is still the open track only.

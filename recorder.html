@@ -128,6 +128,7 @@
 
   .transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .play-mode { display: none; }
+  .calib { display: none; }
   .recbtn { width: 60px; height: 60px; border-radius: 50%; border: 3px solid #3a3f46; background: var(--panel-2);
     display: grid; place-items: center; cursor: pointer; padding: 0; transition: border-color .15s; }
   .recbtn:hover { border-color: #555b63; }
@@ -320,7 +321,13 @@
     #lanesAbove:empty, #lanesBelow:empty { display: none; }
     .lane { display: block; width: 100%; height: 34px; touch-action: none; -webkit-touch-callout: none; user-select: none; }
     .tl.collapsed #cv { display: none; }
-    body.multi #cv { height: max(152px, 28.8vh); }   /* more tracks: the waveform a fifth shorter */
+    body.multi #cv { height: max(152px, 28.8vh); }
+    /* an empty track with others to play along to: measure the delay before recording */
+    .calib:not([hidden]) { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center;
+      justify-content: center; gap: 12px; padding: 16px 28px; text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+    .calib b { color: var(--text); font-weight: 500; }
+    .calib .btn { height: 40px; padding: 0 20px; font-size: 14.5px; }
+    .calib .link { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 12.5px; padding: 4px; }   /* more tracks: the waveform a fifth shorter */
     /* more tracks: what Play plays, over the play button (a long press on Play switches it) */
     .play-mode { display: none; }
     body.multi .play-mode { display: block; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
@@ -472,6 +479,7 @@
           Show cuts</button>
       </div>
       <canvas id="cv"></canvas>
+      <div class="calib" id="calib" hidden></div>   <!-- phones: an empty track's delay check before recording -->
       <canvas id="ov"></canvas>
       <div class="status"><span id="lenInfo"></span></div>
     </section>
@@ -947,6 +955,7 @@ function draw() {
   if (!MOBILE.matches) { g.fillStyle = "#212429"; g.fillRect(0, 0, W, RULER); }
   const t = rec ? rec.track : track;
   if (!t || !t.length) {
+    if (!rec && !$("calib").hidden) return;   // the calibration panel says what to do
     g.fillStyle = "#8b929a"; g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
     g.fillText(rec ? "Recording…" : take && take.length ? (MOBILE.matches ? "All deleted · tap ● to record, or undo" : "Everything is deleted. Undo brings it back, or press ● Record (R) to record into it.")
       : take && !take.length ? `${MOBILE.matches ? "Tap ●" : "Press ● Record (R)"} to record into "${take.name || "this take"}"`
@@ -1299,7 +1308,8 @@ function recAppend(r, chunk) {
   peaksRange(t, b0, Math.ceil(need / BLOCK));
 }
 async function startRec() {
-  if (rec) return;
+  if (rec || calibRunning) return;
+  if (calibPanel() && !calibDone()) { toast("Calibrate first: tap Calibrate in the track panel."); return; }
   stopPlayback(true);
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { toast("This browser can't record on this page."); return; }
   try { await openMic(); } catch (err) { micError(err); updateUI(); return; }
@@ -1327,6 +1337,7 @@ async function startRec() {
     // the delay the browser reports: from the clock to the speaker / headphones, and from the mic to the clock
     let inLat = 0; try { inLat = mic.stream.getAudioTracks()[0].getSettings().latency || 0; } catch {}
     r.lat = clamp((ctx.outputLatency || 0) + (ctx.baseLatency || 0) + inLat, 0, 0.5);
+    const c = LS.get("calib", null); if (c && c.ms > 0) r.lat = c.ms / 1000;   // measured beats reported
   }
   // once per browser session: recording over an open take starts a new one; say the old one is kept
   if (!r.target && take && take.length && !sessionStorage.getItem("jm-rec-newtake")) {
@@ -1357,7 +1368,8 @@ async function stopRec() {
     markers = markers.map(m => m - shift).filter(m => m >= 0 && m < data.length);
     toast(`Lined up with the other tracks (${Math.round(shift / t.sr * 1000)} ms)`);
   }
-  if (r.target && takes.includes(r.target)) await fillTake(r.target, data, t.sr, markers);
+  const tgt = r.target && takes.find(x => x.id === r.target.id);
+  if (tgt) await fillTake(tgt, data, t.sr, markers);
   else await createTake(data, t.sr, null, markers);
 }
 function toggleRec() { if (rec) stopRec(); else startRec(); }
@@ -1660,6 +1672,80 @@ function togglePlayAll() {
   playAllPick = !playAllPick;
   if (playing) play(curPos());
   updateUI();
+}
+// ---------- calibration (phones, more tracks) ----------
+// Before recording into an empty track with others to play along to, the phone plays a few clicks and listens
+// for them: the time from the audio clock to the mic hearing them is the delay a new track is lined up by.
+// Needed once per visit (the speaker / headphones may have changed); the last result is kept on this device.
+let calibRunning = false;
+const calibDone = () => !!sessionStorage.getItem("jm-calib") && !!LS.get("calib", null);
+const calibPanel = () => !!(MOBILE.matches && isMulti() && take && (!take.length || !take.kept.length) && othersHaveAudio());
+function updateCalib() {
+  const el = $("calib"), show = calibPanel() && !rec;
+  el.hidden = !show; if (!show) return;
+  const key = (calibRunning ? "run" : calibDone() ? "done" : "need") + ((LS.get("calib", null) || {}).ms || "");
+  if (el.dataset.k === key) return;
+  el.dataset.k = key;
+  if (calibRunning) el.innerHTML = "<b>Listening…</b><span>Keep quiet for a few seconds.</span>";
+  else if (calibDone()) {
+    el.innerHTML = `<b>Delay ${LS.get("calib").ms} ms</b><span>Tap ● to record. The other tracks play along.</span><button class="link" id="btnCalib">Calibrate again</button>`;
+  } else {
+    el.innerHTML = "<span>Before recording, measure the delay so this track lines up with the others. " +
+      "Turn the volume up (with headphones, hold them to the mic), then:</span><button class=\"btn primary\" id=\"btnCalib\">Calibrate</button>";
+  }
+  const b = $("btnCalib"); if (b) b.onclick = calibrate;
+}
+async function calibrate() {
+  if (rec || calibRunning) return;
+  stopPlayback(true);
+  try { await openMic(); await loadWorklet(); } catch (err) { micError(err); updateUI(); return; }
+  calibRunning = true; updateUI();
+  const sr = ctx.sampleRate, node = new AudioWorkletNode(ctx, "jm-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+  const sink = ctx.createGain(); sink.gain.value = 0; node.connect(sink).connect(ctx.destination);
+  const chunks = []; let capFrame = null, done = null;
+  node.port.onmessage = e => {
+    if (e.data === "done") { if (done) done(); }
+    else if (e.data && e.data.start != null) capFrame = e.data.start;
+    else chunks.push(e.data);
+  };
+  mic.node.connect(node);
+  // five short 3 kHz clicks, 0.7 s apart, straight to the output
+  const N = 5, GAP = 0.7, t0 = ctx.currentTime + 0.6, len = Math.round(sr * 0.004);
+  const click = ctx.createBuffer(1, len, sr), cd = click.getChannelData(0);
+  for (let i = 0; i < len; i++) cd[i] = Math.sin(2 * Math.PI * 3000 * i / sr) * Math.sin(Math.PI * i / len) * 0.9;
+  for (let k = 0; k < N; k++) { const b = ctx.createBufferSource(); b.buffer = click; b.connect(ctx.destination); b.start(t0 + k * GAP); }
+  await new Promise(res => setTimeout(res, (0.6 + N * GAP + 0.2) * 1000));
+  await new Promise(res => { done = res; node.port.postMessage("flush"); setTimeout(res, 600); });
+  try { mic && mic.node.disconnect(node); } catch {}
+  node.port.onmessage = null; node.disconnect(); sink.disconnect();
+  if (!micNeeded()) closeMic();
+  calibRunning = false;
+  const ms = calibMeasure(chunks, capFrame, sr, t0, N, GAP);
+  if (ms == null) toast("Couldn't hear the clicks clearly. Turn the volume up, keep quiet and try again.", 6000);
+  else { LS.set("calib", { ms, at: Date.now() }); sessionStorage.setItem("jm-calib", "1"); toast(`Delay measured: ${ms} ms`); }
+  updateUI();
+}
+// The delay to each click: where the mic first gets loud within the 0.6 s after it was played (the median of them).
+function calibMeasure(chunks, capFrame, sr, t0, N, GAP) {
+  if (capFrame == null) return null;
+  let n = 0; for (const c of chunks) n += c.length;
+  const x = new Float32Array(n); let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; }
+  const at = t => Math.round(t * sr - capFrame);   // audio-clock time -> captured sample
+  let ns = 0, nn = 0;
+  for (let i = Math.max(0, at(t0 - 0.4)); i < Math.min(n, at(t0)); i++) { ns += x[i] * x[i]; nn++; }
+  const noise = nn ? Math.sqrt(ns / nn) : 0, out = [];
+  for (let k = 0; k < N; k++) {
+    const a = at(t0 + k * GAP), b = Math.min(n, a + Math.round(0.6 * sr));
+    if (a < 0 || a >= n) continue;
+    let m = 0; for (let i = a; i < b; i++) m = Math.max(m, Math.abs(x[i]));
+    if (m < Math.max(noise * 6, 0.01)) continue;
+    for (let i = a; i < b; i++) if (Math.abs(x[i]) >= m * 0.35) { out.push((i - a) / sr); break; }
+  }
+  if (out.length < 3) return null;
+  out.sort((p, q) => p - q);
+  const med = out[Math.floor(out.length / 2)], near = out.filter(v => Math.abs(v - med) < 0.006);
+  if (near.length < 3) return null;
+  return Math.round(near.reduce((p, q) => p + q, 0) / near.length * 1000);
 }
 // A long press on the open track's strip hides / shows its waveform.
 function toggleCollapsed() {
@@ -2328,6 +2414,7 @@ function updateUI() {
   $("btnPlay").disabled = !canPlay; $("btnStart").disabled = !canPlay;
   document.body.classList.toggle("multi", isMulti());
   $("playMode").textContent = playsAll() ? "Play All Tracks" : "Play Selected Track";
+  updateCalib();
   $("btnLoop").classList.toggle("on", loop);
   const ed = !!(take && take.length) && !rec;   // has, or everything deleted
   $("btnUndo").disabled = !ed || !undoStack.length; $("btnRedo").disabled = !ed || !redoStack.length;
