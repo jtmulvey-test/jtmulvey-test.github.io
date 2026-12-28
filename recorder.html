@@ -189,7 +189,7 @@
   .knob .face { fill: #30353b; }
   .knob .ptr { stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
   /* noise cleanup running: the knob's ring becomes a progress ring */
-  .sound-sum { display: none; }
+  .sound-sum, #btnKnobs { display: none; }
   .knob .ptrk { fill: none; stroke: #353a41; stroke-width: 6; display: none; }
   .knob.busy .ptrk { display: inline; }
   .knob .prog { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; display: none;
@@ -269,6 +269,11 @@
     .meter.off { visibility: hidden; }
     .transport .time { display: none; }
     #btnStart { grid-area: start; width: 44px; height: 44px; }
+    /* at the left end of the bar, centred top to bottom */
+    #btnKnobs { display: grid; position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+      width: 52px; height: 68px; border-radius: 16px; background: none; }   /* narrow enough to stay clear of |< on small phones */
+    #btnKnobs svg { width: 45px; height: 45px; }
+    #btnKnobs[aria-pressed="true"] { color: var(--accent); }
     .recbtn { grid-area: rec; width: 60px; height: 60px; }
     .recbtn i { width: 28px; height: 28px; }
     .recbtn.on i { width: 20px; height: 20px; border-radius: 5px; }
@@ -302,7 +307,7 @@
     .knob { flex: 1 1 0; min-width: 64px; width: auto; padding: 3px 0; }
     /* starts collapsed to one line; a long press opens it, a long press on it closes it again */
     .sound { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-    .sound.collapsed .knobs, .sound.collapsed .sound-side { display: none; }
+    .sound.collapsed { display: none; }   /* closed: gone (the knob button in the play bar opens it) */
     .sound.collapsed .sound-sum { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 6px;
       color: var(--muted); font-size: 13px; overflow: hidden; white-space: nowrap; }
     .sound-sum b { color: var(--text); font-weight: 500; }   /* the five share the width evenly */
@@ -372,6 +377,8 @@
     <section class="card transport">
       <button class="recbtn" id="btnRec" title="Record (R)" aria-label="Record"><i></i></button>
       <div class="time" id="time">0:00.00</div>
+      <button class="round" id="btnKnobs" title="Sound settings" aria-label="Sound settings" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5.3 18.7A9.5 9.5 0 1 1 18.7 18.7"/><circle cx="12" cy="12" r="5.2"/><path d="M12 12L9.3 9.3"/></svg></button>
       <button class="round" id="btnStart" title="Back to the start of the selection, or of the track (double-click: start of the track)" aria-label="Back to the start">
         <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.8v12.4a.8.8 0 0 1-1.2.7L9 12.7a.8.8 0 0 1 0-1.4l8.8-6.2a.8.8 0 0 1 1.2.7z"/></svg></button>
       <button class="round" id="btnPlay" title="Play / pause (Space)" aria-label="Play"></button>
@@ -1967,11 +1974,17 @@ function updateSoundSum() {   // the collapsed panel (phones): the settings that
   $("soundSum").innerHTML = "<b>Sound</b>" + (on.length ? " · " : " · all off");
   $("soundSum").append(on.map(key => KNOBS[key].label + " " + KNOBS[key].fmt(k[key])).join(" · "));
 }
-// Phones: hold the sound panel to open it; hold it again to close it.
+// Phones: the knob button in the play bar opens and closes the sound panel; so does holding the panel.
+function setSoundOpen(open) {
+  $("sound").classList.toggle("collapsed", !open);
+  $("btnKnobs").setAttribute("aria-pressed", open);
+  dirty = true;
+}
 (() => {
   const box = $("sound");
-  if (MOBILE.matches) box.classList.add("collapsed");
-  MOBILE.addEventListener("change", () => box.classList.toggle("collapsed", MOBILE.matches));
+  if (MOBILE.matches) setSoundOpen(false);
+  MOBILE.addEventListener("change", () => setSoundOpen(!MOBILE.matches));
+  $("btnKnobs").addEventListener("click", () => setSoundOpen($("sound").classList.contains("collapsed")));
   let lp = null, x0 = 0, y0 = 0;
   const cancel = () => { clearTimeout(lp); lp = null; };
   box.addEventListener("pointerdown", e => {
@@ -1979,7 +1992,7 @@ function updateSoundSum() {   // the collapsed panel (phones): the settings that
     x0 = e.clientX; y0 = e.clientY; cancel();
     lp = setTimeout(() => {
       lp = null;
-      const open = box.classList.toggle("collapsed");
+      setSoundOpen(box.classList.contains("collapsed"));
       soundHeld = true;   // stops a knob drag that started with this press
       if (navigator.vibrate) navigator.vibrate(12);
       dirty = true;
