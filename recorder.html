@@ -67,7 +67,15 @@
   .item:hover .del, .item .del:focus-visible { opacity: 1; }
   .item .del:hover { color: var(--rec); background: var(--hover); }
   .list .empty { color: var(--muted); padding: 14px 16px; }
-  .foot { padding: 10px 20px 14px; color: var(--muted); font-size: 12px; }
+  .foot { padding: 6px 20px 14px; color: var(--muted); font-size: 12px; }
+  .drive { padding: 8px 12px 0; }
+  .drive > .btn { width: 100%; justify-content: center; height: 38px; }
+  #gLinkedRow { display: flex; gap: 6px; }
+  #gLinkedRow[hidden], .drive > .btn[hidden] { display: none; }
+  #gAll, #gRestore { flex: 1; justify-content: center; }
+  .item small .cs.saved { color: #6fae78; }
+  .item small .cs.changed { color: var(--accent); }
+  #btnCloud.saved { color: #7bc47f; }
 
   /* ---------- buttons ---------- */
   .btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0;
@@ -139,7 +147,7 @@
   .vol input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--text); border: 0; }
   .vol input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
   .vol.muted input { opacity: .4; }
-  #btnPlay { width: 52px; height: 52px; }
+  #btnPlay { width: 52px; height: 52px; color: var(--accent); border: 2px solid var(--accent); }
   #btnPlay svg { width: 24px; height: 24px; }
   .input { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
   .meter { width: 120px; height: 10px; border-radius: 5px; background: #101214; position: relative; overflow: hidden; }
@@ -212,19 +220,31 @@
     </div>
     <div class="side-actions">
       <button class="btn new" id="btnNew" title="Add a new, empty take to the list; then press Record"><i></i><span>New recording</span></button>
-      <button class="btn" id="btnOpen" title="Open an audio file to edit (or drop one on the page)">
+      <button class="btn" id="btnOpen" title="Open an audio file to edit, or a .jmrec file of saved takes (or drop one on the page)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         Open file…</button>
-      <input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" hidden>
+      <input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm,.jmrec" hidden>
     </div>
     <div class="side-divider"></div>
     <div class="list" id="list"></div>
-    <div class="foot" id="foot">Recordings are kept in this browser only. Export a WAV to keep a copy.</div>
+    <div class="drive">
+      <button class="btn" id="gConnect" title="Back up takes to a &quot;JM Recorder&quot; folder in your Google Drive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a4 4 0 0 1-.5 8.5z"/></svg>
+        Connect Google Drive</button>
+      <div id="gLinkedRow" hidden>
+        <button class="btn sm" id="gAll" title="Back up every take that isn't backed up, or has changed">Back up all</button>
+        <button class="btn sm" id="gRestore" title="Bring takes that are in Google Drive but not in this browser back here">Restore</button>
+        <button class="btn sm icon" id="gDisconnect" title="Disconnect Google Drive (backups stay in Drive)" aria-label="Disconnect Google Drive">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="foot" id="foot">Recordings are kept in this browser. Back them up to Google Drive, or export a file.</div>
   </aside>
 
   <main id="main">
     <div class="top">
       <input id="title" placeholder="No recording open" autocomplete="off" spellcheck="false" disabled aria-label="Recording name">
+      <button class="btn" id="btnCloud" disabled></button>
       <div class="exp">
         <button class="btn primary" id="btnExport" disabled title="Download the edited track with the sound settings, as a WAV">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
@@ -234,6 +254,7 @@
           <button id="expWav">Edited · WAV<small>What you hear (cuts, noise, tone, studio), full quality</small></button>
           <button id="expMp3">Edited · MP3<small>What you hear, a much smaller file (192 kbps)</small></button>
           <button id="expRaw">Original recording · WAV<small>Untouched, exactly as recorded</small></button>
+          <button id="expAll">Full take · .jmrec<small>This recording with its edits and settings, to load with Open file</small></button>
           <div class="credit">MP3 encoding by <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a> (LGPL)</div>
         </div>
       </div>
@@ -387,7 +408,7 @@ async function tx(store, mode, fn) {
   });
 }
 let saveTimer = null;
-function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
+function saveSoon() { if (take) take.modified = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); if (take) updateCloudUI(); }
 function saveNow() {
   clearTimeout(saveTimer); saveTimer = null;
   if (!take) return;
@@ -396,7 +417,7 @@ function saveNow() {
 async function showUsage() {
   try {
     const e = await navigator.storage.estimate();
-    $("foot").textContent = `Recordings are kept in this browser only (${(e.usage / 1048576).toFixed(0)} MB). Export a WAV to keep a copy.`;
+    $("foot").textContent = `Recordings are kept in this browser (${(e.usage / 1048576).toFixed(0)} MB). Back them up to Google Drive, or export a file.`;
   } catch {}
 }
 
@@ -1209,7 +1230,7 @@ function nextTakeName() { let n = 1; while (takes.some(t => t.name === "Take " +
 async function createTake(raw, sr, name, markers = []) {
   saveNow();
   const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || nextTakeName(),
-    created: Date.now(), sr, length: raw.length, kept: [[0, raw.length]], splits: [], markers, knobs: Object.assign({}, K()) };
+    created: Date.now(), modified: Date.now(), sr, length: raw.length, kept: [[0, raw.length]], splits: [], markers, knobs: Object.assign({}, K()) };
   try {
     await tx("audio", "readwrite", s => s.put({ id: t.id, raw }));
     await tx("meta", "readwrite", s => s.put(t));
@@ -1233,7 +1254,7 @@ function newTake() {
   toast("Press ● Record (R) to record into " + t.name + ".");
 }
 async function fillTake(t, raw, sr, markers) {
-  Object.assign(t, { sr, length: raw.length, kept: [[0, raw.length]], splits: [], markers });
+  Object.assign(t, { sr, length: raw.length, kept: [[0, raw.length]], splits: [], markers, modified: Date.now() });
   try {
     await tx("audio", "readwrite", s => s.put({ id: t.id, raw }));
     await tx("meta", "readwrite", s => s.put(t));
@@ -1270,7 +1291,7 @@ function openTakeData(t, raw) {
 async function deleteTake(id) {
   const t = takes.find(x => x.id === id); if (!t) return;
   if (rec) return;
-  if (!confirm(`Delete "${t.name}"? This can't be undone.`)) return;
+  if (!confirm(`Delete "${t.name}" from this browser? ` + (t.cloud && t.cloud.metaId ? "Its backup in Google Drive stays there." : "This can't be undone."))) return;
   try { await tx("meta", "readwrite", s => s.delete(id)); await tx("audio", "readwrite", s => s.delete(id)); }
   catch (err) { toast("Couldn't delete it: " + err.message); return; }
   takes = takes.filter(x => x.id !== id);
@@ -1296,13 +1317,67 @@ function renderList() {
     it.querySelector("small").textContent = (t.length ? fmt(len, 0) : "Empty") + " · " +
       new Date(t.created).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
       new Date(t.created).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const cs = t.length ? cloudState(t) : "local";
+    if (cs !== "local") {
+      const c = document.createElement("span"); c.className = "cs " + cs;
+      c.title = cs === "saved" ? "Backed up in Google Drive" : "Changed since the last backup";
+      c.textContent = cs === "saved" ? " · ☁ backed up" : " · ☁ changed";
+      it.querySelector("small").appendChild(c);
+    }
     it.addEventListener("click", e => { if (!e.target.closest(".del")) openTake(t.id); });
     it.querySelector(".del").addEventListener("click", () => deleteTake(t.id));
     L.appendChild(it);
   }
 }
+// ---------- a take as one full file (.jmrec) ----------
+// "JMREC1" + 2 zero bytes, uint32 header length, the header (JSON: each take's metadata and where its
+// audio is), zero padding to a multiple of 4, then every take's audio as raw 32-bit float, back to back.
+// (The format holds any number of takes; Export writes the open one.)
+async function saveTakeFile(list = take && take.length ? [take] : []) {
+  if (rec) return;
+  saveNow();
+  if (!list.length) { toast("No recording to save."); return; }
+  const head = { app: "jm-recorder", version: 1, saved: Date.now(), takes: [] }, audioParts = [];
+  let off = 0;
+  for (const t of list) {
+    const a = await tx("audio", "readonly", s => s.get(t.id));
+    if (!a) continue;
+    audioParts.push(a.raw);
+    head.takes.push({ meta: t, offset: off, length: a.raw.length });
+    off += a.raw.length * 4;
+  }
+  const hj = new TextEncoder().encode(JSON.stringify(head)), pre = new Uint8Array(12);
+  pre.set(new TextEncoder().encode("JMREC1")); new DataView(pre.buffer).setUint32(8, hj.length, true);
+  const pad = new Uint8Array((4 - (12 + hj.length) % 4) % 4);
+  const name = list.length === 1 ? fileName(list[0].name) : "JM recordings";
+  download(new Blob([pre, hj, pad, ...audioParts], { type: "application/octet-stream" }), name + ".jmrec");
+  toast(`Saved ${name}.jmrec (${(off / 1048576).toFixed(0)} MB). Load it anywhere with Open file.`, 6000);
+}
+async function loadAllFromFile(f) {
+  toast("Loading " + f.name + "…", 60000);
+  try {
+    const ab = await f.arrayBuffer(), v = new DataView(ab);
+    if (new TextDecoder().decode(new Uint8Array(ab, 0, 6)) !== "JMREC1") throw new Error("not a saved-takes file");
+    const hl = v.getUint32(8, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 12, hl)));
+    const base = 12 + hl + (4 - (12 + hl) % 4) % 4;
+    let added = 0, skipped = 0;
+    for (const e of head.takes) {
+      if (takes.some(t => t.id === e.meta.id)) { skipped++; continue; }
+      const raw = new Float32Array(ab.slice(base + e.offset, base + e.offset + e.length * 4));
+      const t = e.meta; t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
+      await tx("audio", "readwrite", s => s.put({ id: t.id, raw }));
+      await tx("meta", "readwrite", s => s.put(t));
+      takes.push(t); added++;
+    }
+    takes.sort((a, b) => b.created - a.created);
+    renderList(); showUsage();
+    if (!take && takes.length) await openTake(takes[0].id);
+    toast(`Loaded ${added} take${added === 1 ? "" : "s"}` + (skipped ? ` (${skipped} already here, skipped)` : "") + ".", 6000);
+  } catch (err) { toast("Couldn't load that file: " + err.message, 6000); }
+}
 async function importFile(f) {
   if (!f || rec) return;
+  if (/\.jmrec$/i.test(f.name)) return loadAllFromFile(f);
   toast("Opening " + f.name + "…");
   try {
     ensureCtx();
@@ -1312,6 +1387,255 @@ async function importFile(f) {
     await createTake(mono, buf.sampleRate, f.name.replace(/\.[^.]+$/, ""));
     toast("Opened " + f.name);
   } catch { toast("Couldn't read that file as audio."); }
+}
+
+// ---------- Google Drive backup ----------
+// Each take becomes two files in a "JM Recorder" folder in Drive: its audio as a 24-bit WAV
+// (uploaded once: edits never change the audio) and a small .json with its name, cuts, splits,
+// markers and knobs. Backing up again overwrites the .json: no versions are kept (a one-time
+// warning says so). Sign-in: Google Identity Services, scope drive.file (the page only sees the
+// files it made). The access token lives in sessionStorage for its hour; nothing long-lived is kept.
+const GOOGLE_CLIENT_ID = "802189018391-6h8ctrmjqif23rior0bum38oqrmcen2c.apps.googleusercontent.com";   // OAuth client ID (type "Web application"); see CLAUDE.md. Not a secret.
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_FOLDER = "JM Recorder";
+const DAPI = "https://www.googleapis.com/drive/v3", UAPI = "https://www.googleapis.com/upload/drive/v3";
+let gToken = null, cloudBusy = false;
+try { const t = JSON.parse(sessionStorage.getItem("recorder.gtoken")); if (t && t.exp > Date.now() + 60000) gToken = t; } catch {}
+const clientId = () => GOOGLE_CLIENT_ID || LS.get("gClientId", "");
+const driveLinked = () => !!LS.get("gLinked", false);
+let gisLoad = null;
+function loadGis() {
+  return gisLoad ||= new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    s.onload = res; s.onerror = () => { gisLoad = null; rej(new Error("couldn't reach Google sign-in")); };
+    document.head.appendChild(s);
+  });
+}
+async function driveToken() {
+  if (gToken && gToken.exp > Date.now() + 60000) return gToken.token;
+  let id = clientId();
+  if (!id) {
+    id = (prompt("Paste the Google OAuth client ID for this site (from Google Cloud Console → Clients):") || "").trim();
+    if (!id) throw new Error("no Google client ID set");
+    LS.set("gClientId", id);
+  }
+  await loadGis();
+  return new Promise((res, rej) => {
+    const tc = google.accounts.oauth2.initTokenClient({
+      client_id: id, scope: DRIVE_SCOPE, prompt: driveLinked() ? "" : "consent",
+      callback: r => {
+        if (r.error) return rej(new Error(r.error_description || r.error));
+        gToken = { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+        try { sessionStorage.setItem("recorder.gtoken", JSON.stringify(gToken)); } catch {}
+        LS.set("gLinked", true); updateCloudUI(); res(gToken.token);
+      },
+      error_callback: e => rej(new Error(e && e.type === "popup_closed" ? "sign-in was closed" : "sign-in didn't finish (popup blocked?)")),
+    });
+    tc.requestAccessToken();
+  });
+}
+class DriveError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+async function gfetch(method, url, body, headers = {}) {
+  const tok = await driveToken();
+  const r = await fetch(url, { method, body, headers: Object.assign({ Authorization: "Bearer " + tok }, headers) });
+  if (r.status === 401) { gToken = null; sessionStorage.removeItem("recorder.gtoken"); throw new DriveError(401, "Google sign-in expired. Try again."); }
+  if (!r.ok) {
+    let m = ""; try { m = (await r.json()).error.message; } catch {}
+    throw new DriveError(r.status, `Google Drive said ${r.status}${m ? ": " + m : ""}`);
+  }
+  return r;
+}
+const gjson = async (...a) => (await gfetch(...a)).json();
+const JSON_H = { "Content-Type": "application/json; charset=UTF-8" };
+async function driveFolder() {
+  const cached = LS.get("gFolder", null);
+  if (cached) return cached;
+  const q = encodeURIComponent(`name='${DRIVE_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const j = await gjson("GET", `${DAPI}/files?q=${q}&fields=files(id)&spaces=drive`);
+  const id = j.files.length ? j.files[0].id
+    : (await gjson("POST", `${DAPI}/files?fields=id`, JSON.stringify({ name: DRIVE_FOLDER, mimeType: "application/vnd.google-apps.folder" }), JSON_H)).id;
+  LS.set("gFolder", id); return id;
+}
+// Create (fileId null) or overwrite a file's contents: a resumable upload, with progress.
+async function driveUpload(fileId, meta, blob, onProgress) {
+  const url = fileId ? `${UAPI}/files/${fileId}?uploadType=resumable&fields=id` : `${UAPI}/files?uploadType=resumable&fields=id`;
+  const init = await gfetch(fileId ? "PATCH" : "POST", url, JSON.stringify(meta),
+    Object.assign({ "X-Upload-Content-Type": blob.type, "X-Upload-Content-Length": String(blob.size) }, JSON_H));
+  const loc = init.headers.get("Location");
+  if (!loc) throw new Error("Google Drive didn't start the upload");
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", loc);
+    x.upload.onprogress = e => { if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status >= 200 && x.status < 300) { try { res(JSON.parse(x.responseText).id); } catch { rej(new Error("odd reply from Google Drive")); } }
+      else rej(new DriveError(x.status, `Upload failed (${x.status})`));
+    };
+    x.onerror = () => rej(new Error("Upload failed: no connection"));
+    x.send(blob);
+  });
+}
+function encodeWav24(x, sr) {
+  const n = x.length, buf = new ArrayBuffer(44 + n * 3), v = new DataView(buf), b = new Uint8Array(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 3, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 3, true); v.setUint16(32, 3, true); v.setUint16(34, 24, true);
+  w(36, "data"); v.setUint32(40, n * 3, true);
+  for (let i = 0, o = 44; i < n; i++, o += 3) {
+    let s = Math.round(x[i] * 8388607); s = s < -8388608 ? -8388608 : s > 8388607 ? 8388607 : s;
+    b[o] = s & 255; b[o + 1] = (s >> 8) & 255; b[o + 2] = (s >> 16) & 255;
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+function decodeWav(ab) {   // PCM 16/24/32-bit or float32, mixed to mono
+  const v = new DataView(ab); let p = 12, fmt = null, data = null;
+  while (p + 8 <= ab.byteLength) {
+    const id = String.fromCharCode(v.getUint8(p), v.getUint8(p + 1), v.getUint8(p + 2), v.getUint8(p + 3)), len = v.getUint32(p + 4, true);
+    if (id === "fmt ") fmt = { tag: v.getUint16(p + 8, true), ch: v.getUint16(p + 10, true), sr: v.getUint32(p + 12, true), bits: v.getUint16(p + 22, true) };
+    if (id === "data") data = { off: p + 8, len: Math.min(len, ab.byteLength - p - 8) };
+    p += 8 + len + (len & 1);
+  }
+  if (!fmt || !data) throw new Error("not a WAV file");
+  const bps = fmt.bits / 8, n = Math.floor(data.len / (bps * fmt.ch)), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let c = 0; c < fmt.ch; c++) {
+      const o = data.off + (i * fmt.ch + c) * bps;
+      sum += fmt.tag === 3 ? v.getFloat32(o, true)
+        : bps === 2 ? v.getInt16(o, true) / 32768
+        : bps === 3 ? ((v.getUint8(o) | (v.getUint8(o + 1) << 8) | (v.getInt8(o + 2) << 16)) / 8388608)
+        : v.getInt32(o, true) / 2147483648;
+    }
+    out[i] = sum / fmt.ch;
+  }
+  return { data: out, sr: fmt.sr };
+}
+// A take's backup state: "local" (never backed up), "changed" (edited since), "saved".
+function cloudState(t) {
+  if (!t.cloud || !t.cloud.metaId) return "local";
+  return (t.modified || 0) > (t.cloud.at || 0) ? "changed" : "saved";
+}
+const takeFileName = t => `${fileName(t.name)} (${t.id})`;
+async function backupOne(t, onProgress) {
+  const folder = await driveFolder();
+  const c = Object.assign({}, t.cloud);
+  if (!c.audioId) {
+    const a = await tx("audio", "readonly", s => s.get(t.id));
+    if (!a) throw new Error(`"${t.name}" has no audio in this browser`);
+    c.audioId = await driveUpload(null, { name: takeFileName(t) + ".wav", parents: [folder], appProperties: { kind: "audio", takeId: t.id } },
+      encodeWav24(a.raw, t.sr), onProgress);
+    c.name = t.name;
+  } else if (c.name !== t.name) {   // renamed: keep the audio file's name in step
+    await gfetch("PATCH", `${DAPI}/files/${c.audioId}?fields=id`, JSON.stringify({ name: takeFileName(t) + ".wav" }), JSON_H);
+    c.name = t.name;
+  }
+  const stamp = Date.now();   // edits made while this uploads count as changed afterwards
+  const body = Object.assign({}, t); delete body.cloud; body.backupFormat = 1;
+  const meta = { name: takeFileName(t) + ".json", appProperties: { kind: "take", takeId: t.id } };
+  if (!c.metaId) meta.parents = [folder];
+  c.metaId = await driveUpload(c.metaId || null, meta, new Blob([JSON.stringify(body)], { type: "application/json" }));
+  c.at = stamp;
+  t.cloud = c;
+  await tx("meta", "readwrite", s => s.put(t));
+}
+// The first time a backup would replace a copy already in Drive, say so (once).
+function okToOverwrite(list) {
+  if (!list.some(t => cloudState(t) !== "local") || LS.get("overwriteOk", false)) return true;
+  const one = list.length === 1 ? `"${list[0].name}" is` : "Some of these are";
+  if (!confirm(`${one} already in Google Drive. Backing up again replaces the copy there with this version; the old copy isn't kept.\n\n(This message only shows once.)`)) return false;
+  LS.set("overwriteOk", true); return true;
+}
+async function runCloud(label, fn) {
+  if (cloudBusy) { toast("Google Drive is still busy with the last job."); return; }
+  cloudBusy = true; updateCloudUI();
+  try { await fn(); }
+  catch (err) {
+    if (err instanceof DriveError && err.status === 404) {   // the folder or a file was deleted in Drive
+      LS.set("gFolder", null);
+      toast(label + " failed: something was removed from Drive. Try again to upload it fresh.", 7000);
+      for (const t of takes) if (t.cloud) { delete t.cloud; tx("meta", "readwrite", s => s.put(t)).catch(() => {}); }
+    } else toast(label + " failed: " + err.message, 7000);
+  } finally { cloudBusy = false; saveNowQuiet(); renderList(); updateCloudUI(); }
+}
+function saveNowQuiet() { if (take) tx("meta", "readwrite", s => s.put(take)).catch(() => {}); }
+function backupCurrent() {
+  if (!take || !take.length || rec) return;
+  const t = take;
+  if (cloudState(t) === "saved") { toast(`"${t.name}" is already backed up.`); return; }
+  if (!okToOverwrite([t])) return;
+  saveNow();
+  runCloud("Backup", async () => {
+    await backupOne(t, p => toast(`Backing up "${t.name}"… ${Math.round(p * 100)}%`, 60000));
+    toast(`Backed up "${t.name}" to Google Drive.`);
+  });
+}
+function backupAll() {
+  if (rec) return;
+  const list = takes.filter(t => t.length && cloudState(t) !== "saved");
+  if (!list.length) { toast("Everything is backed up."); return; }
+  if (!okToOverwrite(list)) return;
+  saveNow();
+  runCloud("Backup", async () => {
+    let i = 0;
+    for (const t of list) {
+      i++;
+      await backupOne(t, p => toast(`Backing up ${i} of ${list.length}: "${t.name}"… ${Math.round(p * 100)}%`, 60000));
+    }
+    toast(`Backed up ${list.length} take${list.length > 1 ? "s" : ""} to Google Drive.`);
+  });
+}
+function restoreFromDrive() {
+  if (rec) return;
+  runCloud("Restore", async () => {
+    const folder = await driveFolder();
+    const q = encodeURIComponent(`'${folder}' in parents and trashed=false and appProperties has { key='kind' and value='take' }`);
+    const files = (await gjson("GET", `${DAPI}/files?q=${q}&fields=files(id,appProperties)&pageSize=1000&spaces=drive`)).files;
+    const missing = files.filter(f => !takes.some(t => t.id === f.appProperties.takeId));
+    if (!missing.length) { toast(files.length ? "Everything in Google Drive is already here." : "Nothing in Google Drive yet."); return; }
+    if (!confirm(`Restore ${missing.length} take${missing.length > 1 ? "s" : ""} from Google Drive into this browser?`)) return;
+    let i = 0;
+    for (const f of missing) {
+      i++;
+      toast(`Restoring ${i} of ${missing.length}…`, 60000);
+      const t = await (await gfetch("GET", `${DAPI}/files/${f.id}?alt=media`)).json();
+      const qa = encodeURIComponent(`'${folder}' in parents and trashed=false and appProperties has { key='takeId' and value='${t.id}' } and appProperties has { key='kind' and value='audio' }`);
+      const af = (await gjson("GET", `${DAPI}/files?q=${qa}&fields=files(id)&spaces=drive`)).files[0];
+      if (!af) continue;
+      const { data } = decodeWav(await (await gfetch("GET", `${DAPI}/files/${af.id}?alt=media`)).arrayBuffer());
+      delete t.backupFormat;
+      t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
+      t.cloud = { metaId: f.id, audioId: af.id, name: t.name, at: Date.now() };
+      t.modified = t.modified || t.created;
+      await tx("audio", "readwrite", s => s.put({ id: t.id, raw: data }));
+      await tx("meta", "readwrite", s => s.put(t));
+      takes.push(t);
+    }
+    takes.sort((a, b) => b.created - a.created);
+    toast(`Restored ${i} take${i > 1 ? "s" : ""} from Google Drive.`);
+    showUsage();
+  });
+}
+function connectDrive() {
+  runCloud("Connecting", async () => { await driveToken(); await driveFolder(); toast("Connected to Google Drive."); });
+}
+function disconnectDrive() {
+  if (gToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(gToken.token, () => {});
+  gToken = null; sessionStorage.removeItem("recorder.gtoken");
+  LS.set("gLinked", false); updateCloudUI();
+  toast("Disconnected. Backups already in Google Drive stay there.");
+}
+const CLOUD_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5"/><path d="M12 12v8"/><path d="M9 15l3-3 3 3"/></svg>';
+const CLOUD_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a4 4 0 0 1-.5 8.5z"/><path d="M9.5 14.5l2 2 3.5-3.5"/></svg>';
+function updateCloudUI() {
+  const b = $("btnCloud"), st = take && take.length ? cloudState(take) : null;
+  b.disabled = !take || !take.length || !!rec || cloudBusy;
+  b.classList.toggle("saved", st === "saved");
+  b.innerHTML = (st === "saved" ? CLOUD_OK : CLOUD_UP) + `<span>${st === "saved" ? "Backed up" : st === "changed" ? "Back up changes" : "Back up"}</span>`;
+  b.title = st === "saved" ? "This take is backed up in Google Drive" : st === "changed" ? "Copy this take's edits to Google Drive (replaces the copy there)" : "Copy this take to Google Drive";
+  const linked = driveLinked();
+  $("gConnect").hidden = linked; $("gLinkedRow").hidden = !linked;
+  for (const id of ["gConnect", "gAll", "gRestore", "gDisconnect"]) $(id).disabled = cloudBusy || !!rec;
 }
 
 // ---------- export ----------
@@ -1384,19 +1708,21 @@ const EXPORTS = {
   wav: { label: "Export WAV", tip: "Download the edited track with the sound settings, as a WAV" },
   mp3: { label: "Export MP3", tip: "Download the edited track with the sound settings, as an MP3 (192 kbps)" },
   raw: { label: "Export original", tip: "Download the original recording, untouched, as a WAV" },
+  all: { label: "Export full take", tip: "Save this recording with its edits and settings as a .jmrec file (load it with Open file)" },
 };
 let exportFormat = EXPORTS[LS.get("format", "wav")] ? LS.get("format", "wav") : "wav";
 function chooseExport(f) {
-  exportFormat = f; LS.set("format", f); setFormatLabel(); closeMenu();
+  exportFormat = f; LS.set("format", f); setFormatLabel(); closeMenu(); updateUI();
 }
 function setFormatLabel() {
   $("btnExport").lastChild.textContent = " " + EXPORTS[exportFormat].label;
   $("btnExport").title = EXPORTS[exportFormat].tip;
-  for (const [id, f] of [["expWav", "wav"], ["expMp3", "mp3"], ["expRaw", "raw"]]) $(id).classList.toggle("chosen", f === exportFormat);
+  for (const [id, f] of [["expWav", "wav"], ["expMp3", "mp3"], ["expRaw", "raw"], ["expAll", "all"]]) $(id).classList.toggle("chosen", f === exportFormat);
 }
 async function exportMix(format = exportFormat) {
   closeMenu();
   if (format === "raw") return exportRaw();
+  if (format === "all") return saveTakeFile();
   if (!take || !take.length || rec) return;
   if (take.knobs.noise > 0 && audio.procAmt !== take.knobs.noise) { toast("Still cleaning up the noise. Try again in a moment."); return; }
   toast("Exporting…", 120000);
@@ -1514,8 +1840,10 @@ function updateUI() {
   $("btnZoomOut").disabled = $("btnZoomIn").disabled = $("btnFit").disabled = !has;
   $("btnOrig").disabled = !has; $("btnOrig").classList.toggle("on", viewMode === "orig");
   $("btnBypass").disabled = !take; $("btnBypass").classList.toggle("on", bypass);
-  $("btnExport").disabled = $("btnExpMenu").disabled = !take || !take.length || !!rec;
+  $("btnExport").disabled = !!rec || !take || !take.length;
+  $("btnExpMenu").disabled = !!rec;
   $("title").disabled = !take;
+  updateCloudUI();
   $("device").disabled = !!rec;
   $("btnLevel").classList.toggle("on", levelOn);
   $("btnMon").classList.toggle("on", monitorOn);
@@ -1700,9 +2028,11 @@ on("btnOrig", toggleOrig);
 on("btnBypass", () => toggleBypass());
 on("btnExport", () => exportMix());   // makes whatever the menu has chosen
 on("btnExpMenu", e => { e.stopPropagation(); $("expMenu").classList.toggle("open"); });
-on("expWav", () => chooseExport("wav")); on("expMp3", () => chooseExport("mp3")); on("expRaw", () => chooseExport("raw")); setFormatLabel();
+on("expWav", () => chooseExport("wav")); on("expMp3", () => chooseExport("mp3")); on("expRaw", () => chooseExport("raw")); on("expAll", () => chooseExport("all")); setFormatLabel();
 document.addEventListener("click", e => { if (!e.target.closest(".exp")) closeMenu(); });
 on("btnOpen", () => $("file").click());
+
+on("btnCloud", backupCurrent); on("gConnect", connectDrive); on("gAll", backupAll); on("gRestore", restoreFromDrive); on("gDisconnect", disconnectDrive);
 $("file").addEventListener("change", e => { importFile(e.target.files[0]); e.target.value = ""; });
 $("device").addEventListener("change", async () => {
   LS.set("device", $("device").value);
@@ -1753,6 +2083,7 @@ navigator.mediaDevices?.addEventListener?.("devicechange", populateDevices);
 // ---------- start ----------
 (async () => {
   buildKnobs(); updateUI(); requestAnimationFrame(tick);
+  if (driveLinked()) loadGis().catch(() => {});   // so the sign-in popup opens straight from a click
   try { takes = (await tx("meta", "readonly", s => s.getAll())) || []; }
   catch { toast("This browser window can't keep recordings (private mode?). Export what you record.", 7000); }
   takes.sort((a, b) => b.created - a.created);

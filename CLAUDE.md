@@ -36,7 +36,12 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   IndexedDB `jm-recorder`. Edits are non-destructive: `kept` source ranges (6 ms crossfades), splits, markers; undo.
   Knobs: Noise (spectral reduction in a worker, profile from the quietest frames), Lows, Highs, Studio (macro: low cut,
   EQ, compression, room reverb), applied on playback and on export (WAV, or MP3 via `data/vendor/lame.min.js`:
-  lamejs 1.2.1 from npm, LGPL, credited in the export menu). Tested headless with
+  lamejs 1.2.1 from npm, LGPL, credited in the export menu).
+  Google Drive backup: `GOOGLE_CLIENT_ID` in recorder.html (OAuth "Web application" client in Justin's Google Cloud
+  project; JS origins `https://jtmulvey-test.github.io`, `http://localhost:8000`, `http://127.0.0.1:8000`). Scope `drive.file`, folder "JM Recorder": per take `<name> (<id>).wav` (24-bit, uploaded once) and
+  `.json` (overwritten on each backup, no versions; one-time warning).
+  Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
+  the format can hold several takes); Open file loads it (takes already there skipped). Tested against a mocked Drive. Tested headless with
   `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
 
 ## Tab workflow
