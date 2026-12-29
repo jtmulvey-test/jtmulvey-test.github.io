@@ -50,7 +50,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Deleting everything is allowed: the take is empty until Undo or Show cuts (export refuses); ● then records into it
   (replacing its audio), as into an empty take or new track. No selection text under the timeline.
   The input meter holds a line at the loudest level since the last ● (`meterMax`); on phones it sits just above the play bar.
-  Long press on a phone knob shows a short tip (`short` in `KNOBS`). ● with something on the timeline asks first (`askRecord`, `showAsk` menu): New take (opens an empty one), Re-record this
+  Long press on a phone knob shows a short tip (`short` in `KNOBS`). A long press on a knob's value (any device) opens a box to type it
+  (`typeKnob`, `knobParse`: numbers, Off / Dry / Centre, L 20 / R 20; clamped; Enter or tapping away sets it, Escape cancels). ● with something on the timeline asks first (`askRecord`, `showAsk` menu): New take (opens an empty one), Re-record this
   take/track (clears `kept`, undoable), and on phones Add a track (greyed out, "Enable Multitrack in the settings", while that is off); each then waits for ● again.
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
@@ -81,10 +82,11 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   in the middle and a drag moves the tracks under it, as on the waveform), a long press opens that track;
   Split is off. With the knob panel open, a strip-sized gold bar (`#kbar`, `kbStep`; on the expanded track beside the strip under the waveform) at the right of the track the knobs adjust;
   a short swipe up / down moves it one track, or drag it onto any track, to adjust that one without opening it (`kTargetId`, `kTarget()`, `KT()`; reset when
-  a track is opened; noise cleanup only runs for the open track). "Adjusting <track>" over the knob panel. A take / track with nothing recorded (the knobs' target): knobs greyed out, no bar,
+  a track is opened; noise cleanup only runs for the open track). "Adjusting <track>" over the knob panel (long press: a toast on how to change it). A take / track with nothing recorded (the knobs' target): knobs greyed out, no bar,
   "<track> is empty" (`knobs-empty`). All tracks: faint
   bars on every track (`adj`), the bright one picks whose volume / stereo / offset the knobs show. The name at the top is the song's (root `name`) with that waveform hidden, else the open
-  track's (`titleOf`; track 1's is the root's `trackName`, default "Track 1"); editing it renames that one. Delete on an empty track 2+ (no audio or all deleted) removes the track (`deleteTrack`) and opens the one above. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
+  track's (`titleOf`; track 1's is the root's `trackName`, default "Track 1"); editing it renames that one. Delete on an empty track 2+ (no audio or all deleted) removes the track (`deleteTrack`: its card folds away) and opens the one above,
+  in the condensed view if two or more tracks are left. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
   "Play Selected Track" (default) or, after a long press on Play, "Play All Tracks" (also while the open track's
   waveform is hidden). Playing all mixes them (each its own knobs, no noise cleanup); export is still the open track only.
   The sound panel starts hidden on phones: the knob button at the left of the play bar shows/hides it.

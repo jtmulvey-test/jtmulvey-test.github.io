@@ -208,6 +208,9 @@
   .sound.empty .knob { opacity: .35; pointer-events: none; }   /* an empty take / track: nothing to adjust */
   .knob { transition: opacity .2s; }
   .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; }   /* the name, then the value */
+  .knob .kv.held { color: var(--accent); }
+  .kv-in { width: 64px; font: inherit; font-size: 16px; text-align: center; color: var(--text); background: #101214;
+    border: 1px solid var(--accent); border-radius: 8px; padding: 1px 4px; outline: none; }   /* 16px: phones don't zoom in */
   .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 1px; }
   .sound-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-left: auto; }
   .chk { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; cursor: pointer; }
@@ -399,10 +402,15 @@
     body.knobs-empty .tracks .card.adj::after { opacity: 0; }
     .k-target { display: none; }
     body.multi .k-target { display: block; position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); text-align: center;
-      font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+      font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }   /* long press: how to change it */
     body.multi .k-target b { color: var(--text); font-weight: 500; }
     body.multi .sound { position: relative; overflow: visible; }   /* every track the same, 40% taller */
     .tl.collapsed #cv { height: 0 !important; opacity: 0; pointer-events: none; }
+    /* a deleted track's card folds away (the 8px gap with it) */
+    .tracks > .tl { transition: height .32s cubic-bezier(.4, 0, .2, 1), padding .32s cubic-bezier(.4, 0, .2, 1), margin .32s cubic-bezier(.4, 0, .2, 1), opacity .2s; }
+    .tracks > .tl.going { height: 0 !important; padding-top: 0; padding-bottom: 0; margin-top: -8px; opacity: 0; pointer-events: none; }
+    body.no-anim .tracks, body.no-anim .tracks * { transition: none !important; }
     body.multi #cv { height: max(152px, 28.8vh); }
     /* an empty track with others to play along to: measure the delay before recording */
     .calib:not([hidden]) { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center;
@@ -2131,10 +2139,18 @@ function calibMeasure(chunks, capFrame, sr, t0, N, GAP, win = 0.6) {
 }
 // Delete on an empty track (2 or later; track 1 is the take in the list) removes the track.
 const canDeleteTrack = () => !!(MOBILE.matches && !rec && take && take.parent && proj && (!take.length || !take.kept.length));
+let trackGoing = false;
 async function deleteTrack() {
-  if (!canDeleteTrack()) return;
+  if (!canDeleteTrack() || trackGoing) return;
   const t = take, root = rootOf(t), ids = projIds(root), i = ids.indexOf(t.id);
   if (t.length && !confirm(`Delete ${t.name}? Its deleted audio can't be brought back after this.`)) return;
+  // its card folds away while the others close up (and grow, if the rest go back to all strips)
+  const left = ids.length - 1, T = $("tl");
+  trackGoing = true; stopPlayback(true);
+  T.style.height = T.offsetHeight + "px"; T.style.overflow = "hidden"; void T.offsetHeight;
+  T.classList.add("going");
+  if (left > 1) { document.body.classList.add("condensed"); czAnimUntil = performance.now() + 450; }
+  await new Promise(r => setTimeout(r, 340));
   clearTimeout(saveTimer); saveTimer = null;
   root.tracks = (root.tracks || []).filter(x => x !== t.id);
   tx("meta", "readwrite", s => s.put(root)).catch(() => {});
@@ -2142,11 +2158,16 @@ async function deleteTrack() {
   tx("audio", "readwrite", s => s.delete(t.id)).catch(() => {});
   takes = takes.filter(x => x.id !== t.id);
   resetLane(proj.data.get(t.id)); proj.data.delete(t.id);
-  // open the track above it (track 1 at worst)
+  // open the track above it (track 1 at worst); with two or more left, back to all strips
   const next = proj.data.get(ids[Math.max(0, i - 1)]) || proj.data.get(root.id);
-  proj.collapsed = false;
+  proj.collapsed = left > 1;
+  document.body.classList.add("no-anim");   // it takes the place of its strip as it is: no animation
   if (next) openTakeData(next.t, next.raw);
-  else openTake(root.id);
+  else await openTake(root.id);
+  renderLanes(); updateUI();
+  T.classList.remove("going"); T.style.height = T.style.overflow = "";
+  void T.offsetHeight; document.body.classList.remove("no-anim");
+  trackGoing = false;
 }
 // A long press on the open track's strip hides / shows its waveform.
 function toggleCollapsed() {
@@ -2706,6 +2727,34 @@ const KNOBS = {
             fmt: v => (v > 0 ? "+" : "") + v + " ms", tip: "Moves this track earlier (−) or later (+) against the other tracks" },
 };
 const knobEls = {};
+// A long press on a knob's value: type a number in its place (Enter or tapping away sets it, Escape doesn't).
+// Words work too: Off, Dry, Centre (0), L 20 / R 20 for Stereo.
+function knobParse(key, txt) {
+  const t = txt.trim().toLowerCase().replace(",", ".");
+  if (!t) return null;
+  if (/^(off|dry|centre|center|c)$/.test(t)) return 0;
+  const n = parseFloat(t.replace(/^[lr]\s*/, "").replace(/[^0-9.+-]/g, ""));
+  if (!isFinite(n)) return null;
+  return /^l/.test(t) ? -Math.abs(n) : /^r/.test(t) ? Math.abs(n) : n;
+}
+function typeKnob(key) {
+  const d = KNOBS[key], kv = knobEls[key].querySelector(".kv");
+  if (kv.querySelector("input")) return;
+  const inp = document.createElement("input");
+  inp.className = "kv-in"; inp.value = KT()[key]; inp.setAttribute("aria-label", d.label);
+  inp.inputMode = d.min < 0 ? "text" : "decimal"; inp.enterKeyHint = "done"; inp.autocomplete = "off";
+  kv.textContent = ""; kv.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    const v = ok ? knobParse(key, inp.value) : null;
+    inp.remove();
+    if (v != null) setKnob(key, v, true);
+    drawKnob(key);
+  };
+  inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); });
+  inp.addEventListener("blur", () => finish(true));
+}
 function arc(a0, a1, r = 40) {
   if (Math.abs(a1 - a0) < 0.5) return "";
   const p = a => [50 + r * Math.sin(a * Math.PI / 180), 50 - r * Math.cos(a * Math.PI / 180)];
@@ -2884,16 +2933,24 @@ function buildKnobs() {
     knobEls[key] = el; box.appendChild(el);
     let dr = null;
     el.addEventListener("pointerdown", e => {
-      if (e.button) return; el.focus(); el.setPointerCapture(e.pointerId); dr = { y: e.clientY, v: KT()[key] }; e.preventDefault();
-      if (e.pointerType === "touch") { clearTimeout(knobTipT); knobTipT = setTimeout(() => showKnobTip(el, d.short), 450); }
+      if (e.button || e.target.closest("input")) return;
+      el.focus(); try { el.setPointerCapture(e.pointerId); } catch {} dr = { y: e.clientY, v: KT()[key], onVal: !!e.target.closest(".kv"), typeIt: false }; e.preventDefault();
+      clearTimeout(knobTipT);
+      if (dr.onVal) { const r = dr; knobTipT = setTimeout(() => { r.typeIt = true; if (navigator.vibrate) navigator.vibrate(12); el.querySelector(".kv").classList.add("held"); }, 450); }   // held on the value: type it (on lifting)
+      else if (e.pointerType === "touch") knobTipT = setTimeout(() => showKnobTip(el, d.short), 450);
     });
     el.addEventListener("pointermove", e => {
-      if (!dr) return;
+      if (!dr || dr.typeIt) return;
       if (Math.abs(dr.y - e.clientY) > 6) clearTimeout(knobTipT);   // turning it, not holding it
       const range = d.max - d.min, f = e.shiftKey ? 0.2 : 1;
       setKnob(key, dr.v + (dr.y - e.clientY) * range / 180 * f, false);
     });
-    const end = () => { clearTimeout(knobTipT); hideKnobTip(1200); if (dr) { dr = null; setKnob(key, KT()[key], true); } };
+    const end = e => {
+      clearTimeout(knobTipT); hideKnobTip(1200);
+      const r = dr; dr = null; el.querySelector(".kv").classList.remove("held");
+      if (r && r.typeIt && e.type === "pointerup") { typeKnob(key); return; }   // opened in the lift, so phones show the keyboard
+      if (r) setKnob(key, KT()[key], true);
+    };
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
     el.addEventListener("dblclick", () => setKnob(key, KNOB_DEFAULTS[key], true));
     el.addEventListener("wheel", e => { e.preventDefault(); setKnob(key, KT()[key] - Math.sign(e.deltaY) * d.wheel, 500); }, { passive: false });
@@ -3032,6 +3089,22 @@ function kbStep() {
     }
   };
   B.addEventListener("pointerup", end); B.addEventListener("pointercancel", end);
+})();
+// A long press on "Adjusting Track 1": how to pick another track.
+(() => {
+  const L = $("kTarget"); let lp = null;
+  L.addEventListener("pointerdown", () => {
+    clearTimeout(lp);
+    lp = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(12);
+      const all = LS.get("knobScope", "track") === "all", empty = document.body.classList.contains("knobs-empty");
+      toast(empty ? "This track is empty. Record into it first, or long press another track to open it."
+        : (all ? "The knobs adjust all tracks (Settings). " : "") +
+          "Swipe the gold bar at the right of the tracks up or down, or drag it onto a track, to adjust " + (all ? "another track's volume, stereo and offset." : "another track."), 6000);
+    }, 450);
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) L.addEventListener(ev, () => clearTimeout(lp));
+  L.addEventListener("contextmenu", e => e.preventDefault());
 })();
 function tick() {
   kbStep();
