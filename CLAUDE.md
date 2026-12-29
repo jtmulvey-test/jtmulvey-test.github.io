@@ -77,8 +77,10 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   (34 px otherwise, CSS height transition, redrawn while it runs), all showing one stretch of time (`cz`, fits the
   longest track at first); one finger places / drags the playhead, two pinch and move (zoomed in, the playhead stays
   in the middle and a drag moves the tracks under it, as on the waveform), a long press opens that track;
-  Split is off. With the knob panel open, a gold bar at the right of the track card(s) the knobs adjust (`adj`;
-  all of them with Knobs adjust All tracks). The name at the top is the song's (root `name`) with that waveform hidden, else the open
+  Split is off. With the knob panel open, a gold bar (`#kbar`, `kbStep`) at the right of the track the knobs adjust;
+  swipe it up / down onto another track to adjust that one without opening it (`kTargetId`, `kTarget()`, `KT()`; reset when
+  a track is opened; noise cleanup only runs for the open track). "Adjusting <track>" over the knob panel. All tracks: faint
+  bars on every track (`adj`), the bright one picks whose volume / stereo / offset the knobs show. The name at the top is the song's (root `name`) with that waveform hidden, else the open
   track's (`titleOf`; track 1's is the root's `trackName`, default "Track 1"); editing it renames that one. Delete on an empty track 2+ (no audio or all deleted) removes the track (`deleteTrack`) and opens the one above. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
   "Play Selected Track" (default) or, after a long press on Play, "Play All Tracks" (also while the open track's
   waveform is hidden). Playing all mixes them (each its own knobs, no noise cleanup); export is still the open track only.

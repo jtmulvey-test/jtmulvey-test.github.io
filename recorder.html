@@ -370,9 +370,24 @@
     /* knobs open, more tracks: a gold bar at the right of the track(s) the knobs adjust */
     .tracks > .card, .lane-card { position: relative; transition: padding-right .3s cubic-bezier(.4, 0, .2, 1); }
     body.multi.knobs-open .tracks .card:is(.tl, .lane-card) { padding-right: 20px; }
+    /* All tracks: a faint bar on every track (they share the sound); the bright one, #kbar, is the track the knobs
+       show (volume, stereo, offset are its own) and can be swiped up / down to another track */
     .tracks .card:is(.tl, .lane-card)::after { content: ""; position: absolute; right: 7px; top: 14px; bottom: 14px; width: 4px;
-      border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleY(.4); transition: opacity .25s, transform .3s; pointer-events: none; }
-    body.multi.knobs-open .tracks .card.adj::after { opacity: 1; transform: none; }   /* every track the same, 40% taller */
+      border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity .25s; pointer-events: none; }
+    body.multi.knobs-open .tracks .card.adj::after { opacity: .3; }
+    #kbar { display: none; position: absolute; right: -2px; top: 0; width: 26px; height: 40px; z-index: 2; touch-action: none;
+      -webkit-tap-highlight-color: transparent; cursor: grab; opacity: 0; transition: opacity .25s; }
+    #kbar::before { content: ""; position: absolute; right: 9px; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--accent);
+      transition: width .15s, right .15s; }
+    #kbar.drag::before { width: 6px; right: 8px; }
+    body.multi #kbar { display: block; }
+    body.multi:not(.knobs-open) #kbar, body.recording #kbar { pointer-events: none; }
+    body.multi.knobs-open #kbar { opacity: 1; }
+    .k-target { display: none; }
+    body.multi .k-target { display: block; position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); text-align: center;
+      font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+    body.multi .k-target b { color: var(--text); font-weight: 500; }
+    body.multi .sound { position: relative; overflow: visible; }   /* every track the same, 40% taller */
     .tl.collapsed #cv { height: 0 !important; opacity: 0; pointer-events: none; }
     body.multi #cv { height: max(152px, 28.8vh); }
     /* an empty track with others to play along to: measure the delay before recording */
@@ -557,9 +572,11 @@
     </section>
     <div id="lanesBelow"></div>
     <button id="addTrack" hidden>+ Add track</button>   <!-- under the last track -->
+    <div id="kbar" aria-label="Track the knobs adjust: swipe up or down"></div>
     </div>
 
     <section class="card sound" id="sound">
+      <div class="k-target" id="kTarget"></div>   <!-- more tracks: "Adjusting Track 2" -->
       <div class="sound-sum" id="soundSum"></div>   <!-- phones: the collapsed panel -->
       <div class="kwrap">
         <div class="knobs" id="knobs"></div>
@@ -630,7 +647,11 @@ let dirty = true;
 const KNOB_DEFAULTS = { noise: 0, lows: 0, highs: 0, reverb: 0, studio: 0, volume: 0, pan: 0, offset: 0 };
 const TRACK_KEYS = ["volume", "pan", "offset"];   // "More knobs": always the open track's own
 let looseKnobs = Object.assign({}, KNOB_DEFAULTS, LS.get("knobs", {}));   // used when no take is open
-const K = () => take ? knobsOf(take) : looseKnobs;
+const K = () => take ? knobsOf(take) : looseKnobs;   // what the open track plays with
+// What the knobs show and turn: the open track, or (phones, more tracks) another one picked by swiping the gold bar.
+let kTargetId = null;
+const kTarget = () => (take && kTargetId && proj && takes.find(x => x.id === kTargetId && projIds(proj.root).includes(x.id))) || take;
+const KT = () => take ? knobsOf(kTarget()) : looseKnobs;
 function ownKnobs(t) {
   if (!t.knobs || Object.keys(KNOB_DEFAULTS).some(k => !(k in t.knobs))) t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
   return t.knobs;
@@ -646,7 +667,7 @@ function knobsOf(t) {
   return k;
 }
 // Where turning a knob writes.
-const knobHome = key => !take ? looseKnobs : sharedKnobs(take) && !TRACK_KEYS.includes(key) ? ownKnobs(rootOf(take)) : ownKnobs(take);
+const knobHome = key => { const t = kTarget(); return !take ? looseKnobs : sharedKnobs(t) && !TRACK_KEYS.includes(key) ? ownKnobs(rootOf(t)) : ownKnobs(t); };
 
 // ---------- helpers ----------
 function fmt(t, d = 2) {
@@ -1768,6 +1789,7 @@ async function openTake(id) {
   openTakeData(t, a.raw);
 }
 function openTakeData(t, raw) {
+  kTargetId = null;
   stopPlayback(false); nJob++; killWorker(); $("nstat").textContent = ""; noiseProgress(null);
   t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
   const nz = knobsOf(t).noise;
@@ -2656,7 +2678,7 @@ function arc(a0, a1, r = 40) {
   return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 function drawKnob(key) {
-  const d = KNOBS[key], el = knobEls[key], v = K()[key];
+  const d = KNOBS[key], el = knobEls[key], v = KT()[key];
   const ang = -135 + 270 * (v - d.min) / (d.max - d.min);
   el.querySelector(".val").setAttribute("d", arc(d.bipolar ? 0 : -135, ang));
   const r = ang * Math.PI / 180;
@@ -2669,7 +2691,7 @@ function drawKnob(key) {
 }
 function setKnobUI() { for (const k in KNOBS) drawKnob(k); }
 function updateSoundSum() {   // the collapsed panel (phones): the settings that are on
-  const k = K(), on = Object.keys(KNOBS).filter(key => k[key] !== KNOB_DEFAULTS[key]);
+  const k = KT(), on = Object.keys(KNOBS).filter(key => k[key] !== KNOB_DEFAULTS[key]);
   $("soundSum").innerHTML = "<b>Sound</b>" + (on.length ? " · " : " · all off");
   $("soundSum").append(on.map(key => KNOBS[key].label + " " + KNOBS[key].fmt(k[key])).join(" · "));
 }
@@ -2797,10 +2819,11 @@ function setKnob(key, v, settle) {
     if (key === "offset" && playing && playsAll()) play(curPos());   // the tracks move against each other
     if (take) {
       saveSoon();
-      const r = rootOf(take); if (r !== take && home === r.knobs) tx("meta", "readwrite", s => s.put(r)).catch(() => {});   // all tracks: track 1 keeps them
+      const o = [rootOf(take), kTarget()].find(x => x !== take && home === x.knobs);   // track 1 (all tracks) or the swiped-to track
+      if (o) tx("meta", "readwrite", s => s.put(o)).catch(() => {});
     } else LS.set("knobs", looseKnobs);
   }
-  if (key === "noise") { clearTimeout(noiseTimer); if (settle) noiseTimer = setTimeout(processNoise, settle === true ? 0 : settle); }
+  if (key === "noise" && kTarget() === take) { clearTimeout(noiseTimer); if (settle) noiseTimer = setTimeout(processNoise, settle === true ? 0 : settle); }
 }
 // Phones: a long press on a knob shows a short tip just above it, gone a moment after the finger lifts.
 let knobTipT = null, knobTipHide = null;
@@ -2826,7 +2849,7 @@ function buildKnobs() {
     knobEls[key] = el; box.appendChild(el);
     let dr = null;
     el.addEventListener("pointerdown", e => {
-      if (e.button) return; el.focus(); el.setPointerCapture(e.pointerId); dr = { y: e.clientY, v: K()[key] }; e.preventDefault();
+      if (e.button) return; el.focus(); el.setPointerCapture(e.pointerId); dr = { y: e.clientY, v: KT()[key] }; e.preventDefault();
       if (e.pointerType === "touch") { clearTimeout(knobTipT); knobTipT = setTimeout(() => showKnobTip(el, d.short), 450); }
     });
     el.addEventListener("pointermove", e => {
@@ -2835,14 +2858,14 @@ function buildKnobs() {
       const range = d.max - d.min, f = e.shiftKey ? 0.2 : 1;
       setKnob(key, dr.v + (dr.y - e.clientY) * range / 180 * f, false);
     });
-    const end = () => { clearTimeout(knobTipT); hideKnobTip(1200); if (dr) { dr = null; setKnob(key, K()[key], true); } };
+    const end = () => { clearTimeout(knobTipT); hideKnobTip(1200); if (dr) { dr = null; setKnob(key, KT()[key], true); } };
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
     el.addEventListener("dblclick", () => setKnob(key, KNOB_DEFAULTS[key], true));
-    el.addEventListener("wheel", e => { e.preventDefault(); setKnob(key, K()[key] - Math.sign(e.deltaY) * d.wheel, 500); }, { passive: false });
+    el.addEventListener("wheel", e => { e.preventDefault(); setKnob(key, KT()[key] - Math.sign(e.deltaY) * d.wheel, 500); }, { passive: false });
     el.addEventListener("keydown", e => {
       const big = (d.max - d.min) / 10;
       const m = { ArrowUp: d.wheel, ArrowRight: d.wheel, ArrowDown: -d.wheel, ArrowLeft: -d.wheel, PageUp: big, PageDown: -big }[e.key];
-      if (m != null) { setKnob(key, K()[key] + m, 500); e.preventDefault(); e.stopPropagation(); }
+      if (m != null) { setKnob(key, KT()[key] + m, 500); e.preventDefault(); e.stopPropagation(); }
       else if (e.key === "Home" || e.key === "End") { setKnob(key, e.key === "Home" ? d.min : d.max, 500); e.preventDefault(); e.stopPropagation(); }
     });
   }
@@ -2868,9 +2891,11 @@ function updateUI() {
   }
   if (hasTracks() && !LS.get("multitrack", false)) { LS.set("multitrack", true); renderSettings(); knobPages(); }   // a take with tracks: Multitrack is on
   // which track(s) the knobs adjust: the open one, or all of them (Knobs adjust: All tracks)
-  { const all = LS.get("knobScope", "track") === "all";
-    $("tl").classList.toggle("adj", !!take);
-    for (const c of document.querySelectorAll(".lane-card")) c.classList.toggle("adj", all); }
+  { const all = LS.get("knobScope", "track") === "all", kt = take && kTarget();
+    $("tl").classList.toggle("adj", all && !!take);
+    for (const c of document.querySelectorAll(".lane-card")) c.classList.toggle("adj", all);
+    const nm = document.createElement("b"); nm.textContent = kt ? trackName(kt) : "";
+    $("kTarget").innerHTML = ""; $("kTarget").append(all ? "Adjusting all tracks · " : "Adjusting ", nm, all ? "'s volume, stereo, offset" : ""); }
   $("playMode").textContent = playsAll() ? "Play All Tracks" : "Play Selected Track";
   updateCalib();
   $("btnLoop").classList.toggle("on", loop);
@@ -2915,7 +2940,50 @@ function updateTime() {
   const m = rec || track ? fmt(rec ? rec.track.length / rec.track.sr : playhead, 1) : "";   // phones
   if (m !== lastMTime) { $("mTime").textContent = m; lastMTime = m; }
 }
+// The gold bar at the right of the track the knobs adjust: eases to that card each frame (cards grow and move),
+// or follows the finger; let go and it settles on the nearest card, whose track the knobs then adjust.
+const kb = { y: null, h: 40, drag: null };
+function kbCards() {
+  const out = [];
+  for (const c of $("lanesAbove").querySelectorAll(".lane-card")) out.push([c, c.querySelector(".lane").dataset.id]);
+  if (take) out.push([$("tl"), take.id]);
+  for (const c of $("lanesBelow").querySelectorAll(".lane-card")) out.push([c, c.querySelector(".lane").dataset.id]);
+  return out;
+}
+const kbBox = c => ({ y: c.offsetTop + (c.offsetParent === $("tracks") ? 0 : c.offsetParent.offsetTop), h: c.offsetHeight });
+function kbStep() {
+  const B = $("kbar"); if (!document.body.classList.contains("multi") || !take) { kb.y = null; return; }
+  const cur = kbCards().find(([, id]) => id === kTarget().id); if (!cur) return;
+  const b = kbBox(cur[0]);
+  if (kb.drag) { kb.y = clamp(kb.drag.y0 + kb.drag.dy, -b.h / 2, $("tracks").offsetHeight - b.h / 2); }
+  else if (kb.y == null || !document.body.classList.contains("knobs-open")) kb.y = b.y;
+  else kb.y += (b.y - kb.y) * 0.3;
+  kb.h += (b.h - kb.h) * (kb.drag ? 0.3 : 0.3);
+  B.style.transform = `translateY(${kb.y.toFixed(1)}px)`; B.style.height = kb.h.toFixed(1) + "px";
+}
+(() => {
+  const B = $("kbar");
+  B.addEventListener("pointerdown", e => {
+    if (rec) return;
+    try { B.setPointerCapture(e.pointerId); } catch {}
+    kb.drag = { id: e.pointerId, cy: e.clientY, y0: kb.y || 0, dy: 0 }; B.classList.add("drag");
+  });
+  B.addEventListener("pointermove", e => { if (kb.drag && kb.drag.id === e.pointerId) kb.drag.dy = e.clientY - kb.drag.cy; });
+  const end = e => {
+    if (!kb.drag || kb.drag.id !== e.pointerId) return;
+    const mid = kb.y + kb.h / 2; kb.drag = null; B.classList.remove("drag");
+    let best = null, bd = 1e9;
+    for (const [c, id] of kbCards()) { const b = kbBox(c), d = Math.abs(b.y + b.h / 2 - mid); if (d < bd) { bd = d; best = id; } }
+    if (best && best !== kTarget().id) {
+      kTargetId = best === take.id ? null : best;
+      if (navigator.vibrate) navigator.vibrate(8);
+      setKnobUI(); updateUI();
+    }
+  };
+  B.addEventListener("pointerup", end); B.addEventListener("pointercancel", end);
+})();
 function tick() {
+  kbStep();
   if (playing) {
     playhead = curPos();
     const vis = visDur();
