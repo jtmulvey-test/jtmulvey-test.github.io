@@ -1940,7 +1940,7 @@ function czGet(W) {
 }
 function czDraw(g, W, H, t, offMs) {
   const z = czGet(W), dpr = window.devicePixelRatio || 1;
-  if (t && t.length) stripCols(g, W, H, dpr, t, z.start - offMs / 1000, z.pps, "#4b5159");
+  if (t && t.length) stripCols(g, W, H, dpr, t, z.start - offMs / 1000, z.pps, "#5f666f");   // the open track strip's shade
   else { g.fillStyle = "#353a41"; g.fillRect(0, Math.round(H / 2), W, 1); }
   g.fillStyle = "#f2f2f2"; g.fillRect(Math.round((playhead - z.start) * z.pps), 0, 1.5, H);
 }
