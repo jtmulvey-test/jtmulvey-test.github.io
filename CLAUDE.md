@@ -45,7 +45,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Sidebar "Example" section (under the takes): "Load the example recording" loads `data/recorder/example.jmrec` (Justin's take, renamed, id "example").
   Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
   the format can hold several takes); Open file loads it (takes already there skipped).
-  Edit buttons: Keep only, Restore, Split, then a trash button (deletes the selection, like Delete; there is no Cut button).
+  Edit buttons: Keep only, Restore, Split, then a trash button (deletes the selection, like Delete; there is no Cut button;
+  with nothing selected and the waveform on show it asks, then deletes everything on the take / track: `askDeleteAll`).
   Deleting everything is allowed: the take is empty until Undo or Show cuts (export refuses); ● then records into it
   (replacing its audio), as into an empty take or new track. No selection text under the timeline.
   The input meter holds a line at the loudest level since the last ● (`meterMax`); on phones it sits just above the play bar.
@@ -56,7 +57,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
   Knob order: Highs, Lows, Reverb, Studio, then Noise, Volume, Stereo, Offset. Phones: one row of 5; with Multitrack
   on, rows of 4, one on show; a knob-sized control
-  at the right (a pill with a segment per row, the one on show gold; top half up, bottom half down, or a swipe up / down
+  at the right (a pill with a segment per row, the one on show light grey; top half up, bottom half down, or a swipe up / down
   on it) changes row, round and round (`setKRow`, a CSS transform; knobs turn with an up / down drag).
   Settings (phones): gear button at the right of the play bar (mirrors the knob button; one panel open at a time).
   Multitrack switch (LS `multitrack`, off: "+ Add track" says it must be enabled; opening a take with tracks turns it

@@ -205,8 +205,8 @@
     transform: rotate(-90deg); transform-origin: 50px 50px; transition: stroke-dashoffset .2s; }
   .knob.busy .prog { display: inline; }
   .knob.busy .val, .knob.busy .trk, .knob.busy .face, .knob.busy .ptr { display: none; }   /* just the ring while it runs */
-  .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; }
-  .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; margin-top: 1px; }
+  .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; }   /* the name, then the value */
+  .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 1px; }
   .sound-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-left: auto; }
   .chk { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; cursor: pointer; }
   .chk input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
@@ -230,6 +230,7 @@
   .ask-opt { text-align: left; border: 0; border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; padding: 12px 14px; cursor: pointer; }
   .ask-opt:hover, .ask-opt:focus-visible { background: #3a3f46; outline: none; }
   .ask-opt b { display: block; font-size: 15px; font-weight: 500; }
+  .ask-opt.danger b { color: var(--rec); }
   .ask-opt small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
   .ask-cancel { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 10px; cursor: pointer; border-radius: 12px; }
   /* phones: a long press on a knob shows its short tip above it */
@@ -398,7 +399,7 @@
     .kpill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 62px;
       border-radius: 999px; background: #2b2f35; padding: 5px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
     .kpill i { flex: 1; border-radius: 999px; background: #3c4148; transition: background .2s; }
-    .kpill i.on { background: var(--accent); }
+    .kpill i.on { background: #c9cdd2; }
     .kpager button { position: absolute; left: 0; right: 0; height: 50%; border: 0; padding: 0; background: none; border-radius: 14px; }
     #kUp { top: 0; } #kDown { bottom: 0; }
     .kpager, .kpager button { -webkit-tap-highlight-color: transparent; }
@@ -928,9 +929,19 @@ function cutRange(a, b) {
   return commit(() => { take.kept = nk; });
 }
 function needSel() { if (!take || rec) return false; if (!sel) { toast("Select a part first: drag across the waveform."); return false; } return true; }
+// Delete with nothing selected and the waveform on show: everything on the open take / track, after asking.
+const canDeleteAll = () => !!(take && !rec && !sel && track && track.length && take.kept.length && !$("tl").classList.contains("collapsed"));
+function askDeleteAll() {
+  const part = take.parent || isMulti() ? "track" : "take";
+  showAsk(`Delete everything on this ${part}?`, [
+    { t: "Delete", s: "Undo brings it back until you record into it", danger: true,
+      f: () => { if (commit(() => { take.kept = []; })) { sel = null; updateUI(); } } },
+  ]);
+}
 function cutSel() {
   if (canDeleteTrack()) { deleteTrack(); return; }             // phones: an empty track 2+ goes altogether
   if (liveSelSplit() != null) { deleteSelSplit(); return; }   // phones: a split picked by a long press
+  if (canDeleteAll()) { askDeleteAll(); return; }              // nothing selected: all of it, once confirmed
   if (!needSel()) return;
   const a = sel.a;
   if (cutRange(sel.a, sel.b)) { sel = null; if (viewMode === "edit") seek(a); updateUI(); }
@@ -1499,7 +1510,7 @@ function showAsk(title, opts) {
   const A = $("ask"), C = A.querySelector(".ask-card");
   C.innerHTML = ""; const h = document.createElement("div"); h.className = "ask-title"; h.textContent = title; C.appendChild(h);
   for (const o of opts) {
-    const b = document.createElement("button"); b.className = "ask-opt";
+    const b = document.createElement("button"); b.className = "ask-opt" + (o.danger ? " danger" : "");
     b.innerHTML = "<b></b><small></small>"; b.querySelector("b").textContent = o.t; b.querySelector("small").textContent = o.s;
     b.onclick = () => { A.hidden = true; o.f(); };
     C.appendChild(b);
@@ -2678,7 +2689,7 @@ function buildKnobs() {
     el.setAttribute("role", "slider"); el.setAttribute("aria-label", d.label);
     el.setAttribute("aria-valuemin", d.min); el.setAttribute("aria-valuemax", d.max);
     el.innerHTML = `<svg viewBox="0 0 100 100"><path class="trk" d="${arc(-135, 135)}"/><path class="val"/>` +
-      `<circle class="face" cx="50" cy="50" r="31"/><line class="ptr"/><circle class="ptrk" cx="50" cy="50" r="40"/><circle class="prog" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="kv"></div><div class="kl">${d.label}</div>`;
+      `<circle class="face" cx="50" cy="50" r="31"/><line class="ptr"/><circle class="ptrk" cx="50" cy="50" r="40"/><circle class="prog" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="kl">${d.label}</div><div class="kv"></div>`;
     knobEls[key] = el; box.appendChild(el);
     let dr = null;
     el.addEventListener("pointerdown", e => {
@@ -2726,8 +2737,8 @@ function updateUI() {
   $("btnUndo").disabled = !ed || !undoStack.length; $("btnRedo").disabled = !ed || !redoStack.length;
   $("btnKeep").disabled = $("btnRestore").disabled = !has || !sel;
   $("btnSplit").disabled = !has;
-  $("btnTrash").disabled = !(canDeleteTrack() || (has && (sel || liveSelSplit() != null)));
-  $("btnTrash").title = canDeleteTrack() ? "Delete this empty track" : "Delete the selection (Delete)";
+  $("btnTrash").disabled = !(canDeleteTrack() || (has && (sel || liveSelSplit() != null)) || canDeleteAll());
+  $("btnTrash").title = canDeleteTrack() ? "Delete this empty track" : sel ? "Delete the selection (Delete)" : "Delete everything here (asks first)";
   $("btnMark").disabled = !has && !rec;
   $("btnZoomOut").disabled = $("btnZoomIn").disabled = $("btnFit").disabled = !has;
   $("btnOrig").disabled = !ed; $("btnOrig").classList.toggle("on", viewMode === "orig");
