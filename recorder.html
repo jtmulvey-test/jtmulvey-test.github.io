@@ -1837,6 +1837,25 @@ function viewBox(g, W, H, D) {
   g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x, 0, w, H);
   g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 1; g.strokeRect(x + .5, .5, w - 1, H - 1);
 }
+// While recording: another track over the same stretch as the recording on show, scrolling with it and lined up
+// as it will be after ● stops (the delay trimmed, the track's own offset), so the part being played along to is in view.
+function laneLive(g, W, H, dpr, t, d) {
+  const r = rec, sr = t.sr, pps = view.pps;
+  const lag = r.playT != null && r.capFrame != null ? r.playT + (r.lat || 0) - r.capFrame / (ctx ? ctx.sampleRate : sr) : 0;
+  const shift = lag + (knobsOf(d.t).offset || 0) / 1000;   // recording time of the track's start
+  const mid = H / 2, amp = H / 2 * 0.9 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
+  const SD = Math.max(3, Math.round(4 * dpr)), BD = Math.max(2, Math.round(2.5 * dpr)), BAR = BD / dpr;
+  const dt = SD / (pps * dpr), off = Math.round((view.start - shift) * pps * dpr);   // bars on the track's own time grid
+  const D = t.length / sr, k0 = Math.max(0, Math.floor(off / SD)), k1 = Math.min(Math.ceil(D / dt), Math.ceil((off + W * dpr) / SD) + 1);
+  g.fillStyle = "#7d858f";
+  for (let k = k0; k < k1; k++) {
+    const a = Math.floor(k * dt * sr), b = Math.min(t.length, Math.max(a + 1, Math.floor((k + 1) * dt * sr)));
+    if (a >= t.length) break;
+    const [lo, hi] = minmax(t, a, b), hh = Math.max(BD, 2 * Math.round(Math.max(-lo, hi) * amp * dpr)) / dpr;
+    g.beginPath(); g.roundRect((k * SD - off) / dpr, Math.round(mid * dpr) / dpr - hh / 2, BAR, hh, BAR / 2); g.fill();
+  }
+  g.fillStyle = "rgba(229,72,77,.7)"; g.fillRect(Math.round(W / 2), 0, 1, H);   // now: in line with the record head
+}
 function drawLanes() {
   if (!proj || !MOBILE.matches) return;
   const D = ovD(), all = !rec && playsAll();
@@ -1854,6 +1873,7 @@ function drawLanes() {
       if (all) viewBox(g, W, H, D);
       continue;
     }
+    if (rec) { laneLive(g, W, H, dpr, t, d); continue; }
     const PX = Math.ceil(W * dpr * Math.min(1, n / t.sr / D)), mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
     g.fillStyle = "#4b5159";
     for (let px = 0; px < PX; px++) {
