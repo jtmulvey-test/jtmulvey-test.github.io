@@ -218,7 +218,18 @@
     background: #353a41; color: var(--text); padding: 10px 18px; border-radius: 999px; opacity: 0;
     pointer-events: none; transition: opacity .2s, transform .2s; box-shadow: 0 8px 24px rgba(0,0,0,.45);
     max-width: min(90vw, 640px); text-align: center; }
+  .rdot { color: var(--rec); }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .ask { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .ask[hidden] { display: none; }
+  .ask-card { width: 100%; max-width: 400px; background: var(--panel-2); border-radius: 20px; padding: 14px; display: flex; flex-direction: column;
+    gap: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+  .ask-title { font-size: 15px; font-weight: 600; padding: 4px 6px 6px; }
+  .ask-opt { text-align: left; border: 0; border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; padding: 12px 14px; cursor: pointer; }
+  .ask-opt:hover, .ask-opt:focus-visible { background: #3a3f46; outline: none; }
+  .ask-opt b { display: block; font-size: 15px; font-weight: 500; }
+  .ask-opt small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  .ask-cancel { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 10px; cursor: pointer; border-radius: 12px; }
   /* phones: a long press on a knob shows its short tip above it */
   #ktip { position: fixed; z-index: 10; transform: translate(-50%, -100%); background: #353a41; color: var(--text);
     font-size: 12.5px; padding: 5px 11px; border-radius: 999px; white-space: nowrap; pointer-events: none;
@@ -363,7 +374,7 @@
     #btnPlay { -webkit-touch-callout: none; user-select: none; }
     .tl.noaudio:not(.collapsed) #ov { display: none; }   /* nothing to show: the "Tap ● to record" text sits in the middle of the card */
     .tl.collapsed #ov { margin-top: 0; }
-    #addTrack { display: block; width: 100%; margin: -2px 0; padding: 2px 0; border: 0; background: none;
+    #addTrack { display: block; position: absolute; left: 0; top: calc(100% + 10px); width: 100%; margin: 0; padding: 2px 0; border: 0; background: none;
       color: var(--muted); opacity: .5; font: inherit; font-size: 13px; text-align: center; cursor: pointer; }
     #addTrack[hidden] { display: none; }
     body.recording #addTrack, body.recording .lane { pointer-events: none; }
@@ -571,6 +582,7 @@
   </main>
 </div>
 <div id="toast" role="status"></div>
+<div class="ask" id="ask" hidden><div class="ask-card" role="dialog" aria-modal="true"></div></div>   <!-- record with something there: what to do -->
 
 <script>
 "use strict";
@@ -630,8 +642,25 @@ function fmt(t, d = 2) {
 }
 let toastTimer = null;
 function toast(msg, ms = 3800) {
-  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  const el = $("toast"); el.textContent = ""; redDots(el, msg); el.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
+// Text with the record dot (●) in the record button's red: in an element, or centred on a canvas at x, y.
+const REC_RED = "#e5484d";
+function redDots(el, text) {
+  text.split("●").forEach((part, i) => {
+    if (i) { const d = document.createElement("span"); d.className = "rdot"; d.textContent = "●"; el.appendChild(d); }
+    el.appendChild(document.createTextNode(part));
+  });
+}
+function dotText(g, text, x, y) {
+  const parts = text.split("●"), base = g.fillStyle, w = g.measureText(text).width;
+  g.textAlign = "left"; let cx = x - w / 2;
+  parts.forEach((part, i) => {
+    if (i) { g.fillStyle = REC_RED; g.fillText("●", cx, y); cx += g.measureText("●").width; g.fillStyle = base; }
+    g.fillText(part, cx, y); cx += g.measureText(part).width;
+  });
+  g.textAlign = "center";
 }
 function download(blob, name) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -1050,7 +1079,7 @@ function draw() {
   if (!t || !t.length) {
     if (!rec && !$("calib").hidden) return;   // the calibration panel says what to do
     g.fillStyle = "#8b929a"; g.font = "15px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText(rec ? "Recording…" : take && take.length ? (MOBILE.matches ? "All deleted · tap ● to record, or undo" : "Everything is deleted. Undo brings it back, or press ● Record (R) to record into it.")
+    dotText(g, rec ? "Recording…" : take && take.length ? (MOBILE.matches ? "All deleted · tap ● to record, or undo" : "Everything is deleted. Undo brings it back, or press ● Record (R) to record into it.")
       : take && !take.length ? `${MOBILE.matches ? "Tap ●" : "Press ● Record (R)"} to record into "${take.name || "this take"}"`
       : MOBILE.matches ? "Tap ● to record" : "Press ● New recording or ● Record (R), or drop an audio file here", W / 2, (H + RULER) / 2);
     return;
@@ -1409,6 +1438,7 @@ function recAppend(r, chunk) {
 }
 async function startRec() {
   if (rec || calibRunning) return;
+  if (take && take.length && take.kept.length) { askRecord(); return; }   // something's here already: say what to do
   if (calibPanel() && !calibDone() && !LS.get("countIn", false)) { toast("Calibrate first: tap Calibrate in the track panel."); return; }
   stopPlayback(true);
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { toast("This browser can't record on this page."); return; }
@@ -1445,14 +1475,44 @@ async function startRec() {
     r.lat = clamp((ctx.outputLatency || 0) + (ctx.baseLatency || 0) + inLat, 0, 0.5);
     const c = LS.get("calib", null); if (c && c.ms > 0) r.lat = c.ms / 1000;   // measured beats reported
   }
-  // once per browser session: recording over an open take starts a new one; say the old one is kept
-  if (!r.target && take && take.length && !sessionStorage.getItem("jm-rec-newtake")) {
-    sessionStorage.setItem("jm-rec-newtake", "1"); toast("New take started, old take is saved");
-  }
   view.pps = cvW() / (MOBILE.matches ? 8 : 20); view.start = 0;
   document.body.classList.add("recording");
   dirty = true; updateUI();
 }
+// Record with something already on the timeline: a new take, this one again, or another track. Each gets
+// things ready and waits for ● again.
+function askRecord() {
+  stopPlayback(true); updateUI();
+  const multi = LS.get("multitrack", false), part = take.parent || isMulti() ? "track" : "take";
+  const opts = [
+    { t: "New take", s: "Keep this one and start an empty take", f: () => { newTake(); setDrawer(false); } },
+    { t: `Re-record this ${part}`, s: "Clear it and record again (Undo brings it back until you do)",
+      f: () => { if (commit(() => { take.kept = []; })) { sel = null; updateUI(); toast(`Tap ● to record the ${part} again.`); } } },
+  ];
+  if (MOBILE.matches) opts.push({ t: "Add a track", s: multi ? "Record a new track along with this one" : "Turns on Multitrack: record a new track along with this one",
+    f: () => { if (!multi) { LS.set("multitrack", true); knobPages(); renderSettings(); } addTrack(); toast("Tap ● to record the new track."); } });
+  showAsk("There's already a recording here", opts);
+}
+// A small menu over the page: a title, choices (title + a line), Cancel. Tap outside or Escape cancels.
+function showAsk(title, opts) {
+  const A = $("ask"), C = A.querySelector(".ask-card");
+  C.innerHTML = ""; const h = document.createElement("div"); h.className = "ask-title"; h.textContent = title; C.appendChild(h);
+  for (const o of opts) {
+    const b = document.createElement("button"); b.className = "ask-opt";
+    b.innerHTML = "<b></b><small></small>"; b.querySelector("b").textContent = o.t; b.querySelector("small").textContent = o.s;
+    b.onclick = () => { A.hidden = true; o.f(); };
+    C.appendChild(b);
+  }
+  const c = document.createElement("button"); c.className = "ask-cancel"; c.textContent = "Cancel"; c.onclick = () => { A.hidden = true; };
+  C.appendChild(c);
+  A.hidden = false; if (!MOBILE.matches) C.querySelector(".ask-opt").focus();
+}
+$("ask").addEventListener("click", e => { if (e.target === $("ask")) $("ask").hidden = true; });
+addEventListener("keydown", e => {   // the menu is open: Escape closes it, other shortcuts wait
+  if ($("ask").hidden) return;
+  if (e.key === "Escape") $("ask").hidden = true;
+  e.stopPropagation();   // not preventDefault: Enter / Space still press the focused choice
+}, true);
 // A metronome click at audio-clock time `at` (the first of a bar higher).
 function metClick(at, accent) {
   const sr = ctx.sampleRate, len = Math.round(sr * 0.035), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0), f = accent ? 2000 : 1400;
@@ -1807,9 +1867,9 @@ function updateCalib() {
   if (el.dataset.k === key) return;
   el.dataset.k = key;
   if (calibRunning) el.innerHTML = "<b>Listening…</b><span>Keep quiet for a few seconds.</span>";
-  else if (ci) el.innerHTML = "<b>Tap ● to record</b><span>The count-in clicks line this track up with the others: keep the volume up so the mic hears them.</span>";
+  else if (ci) el.innerHTML = "<b>Tap <span class='rdot'>●</span> to record</b><span>The count-in clicks line this track up with the others: keep the volume up so the mic hears them.</span>";
   else if (calibDone()) {
-    el.innerHTML = `<b>Delay ${LS.get("calib").ms} ms</b><span>Tap ● to record. The other tracks play along.</span><button class="link" id="btnCalib">Calibrate again</button>`;
+    el.innerHTML = `<b>Delay ${LS.get("calib").ms} ms</b><span>Tap <span class='rdot'>●</span> to record. The other tracks play along.</span><button class="link" id="btnCalib">Calibrate again</button>`;
   } else {
     el.innerHTML = "<span>Before recording, measure the delay so this track lines up with the others. " +
       "Turn the volume up (with headphones, hold them to the mic), then:</span><button class=\"btn primary\" id=\"btnCalib\">Calibrate</button>";
