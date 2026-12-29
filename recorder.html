@@ -362,9 +362,18 @@
     #lanesAbove, #lanesBelow { display: flex; flex-direction: column; gap: 8px; }
     #lanesAbove:empty, #lanesBelow:empty { display: none; }
     .lane { display: block; width: 100%; height: 34px; touch-action: none; -webkit-touch-callout: none; user-select: none; }
-    .lane, #ov { transition: height .3s ease; }
-    body.condensed .lane, body.condensed #ov { height: 48px; touch-action: none; }   /* every track the same, 40% taller */
-    .tl.collapsed #cv { display: none; }
+    /* hiding / showing the open track's waveform: it folds down into its strip while the strips grow and the
+       panels slide (the tracks stay centred), all in one movement */
+    .lane, #ov { transition: height .35s cubic-bezier(.4, 0, .2, 1), margin-top .35s cubic-bezier(.4, 0, .2, 1); }
+    #cv { transition: height .35s cubic-bezier(.4, 0, .2, 1), opacity .25s ease; }
+    body.condensed .lane, body.condensed #ov { height: 48px; touch-action: none; }
+    /* knobs open, more tracks: a gold bar at the right of the track(s) the knobs adjust */
+    .tracks > .card, .lane-card { position: relative; transition: padding-right .3s cubic-bezier(.4, 0, .2, 1); }
+    body.multi.knobs-open .tracks .card:is(.tl, .lane-card) { padding-right: 20px; }
+    .tracks .card:is(.tl, .lane-card)::after { content: ""; position: absolute; right: 7px; top: 14px; bottom: 14px; width: 4px;
+      border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleY(.4); transition: opacity .25s, transform .3s; pointer-events: none; }
+    body.multi.knobs-open .tracks .card.adj::after { opacity: 1; transform: none; }   /* every track the same, 40% taller */
+    .tl.collapsed #cv { height: 0 !important; opacity: 0; pointer-events: none; }
     body.multi #cv { height: max(152px, 28.8vh); }
     /* an empty track with others to play along to: measure the delay before recording */
     .calib:not([hidden]) { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center;
@@ -1872,12 +1881,17 @@ function stripWave(g, W, H, t, t0, pps, color) {
 // the playhead, two pinch to zoom and move, a long press opens that track.
 let cz = null, czAnimUntil = 0;
 const condensed = () => !!(isMulti() && proj.collapsed && !rec);
+// Zoomed in (a pinch), the playhead stays in the middle and the tracks move under it, as on the waveform;
+// all the way out, the longest track fills the width and the playhead moves over it.
+const czZoomed = () => !!(cz && cz.zoomed);
 function czGet(W) {
   const D = Math.max(ovD(), 0.5), min = W / D;
-  if (!cz) cz = { start: 0, pps: min };
+  if (!cz) cz = { start: 0, pps: min, zoomed: false };
   cz.pps = clamp(cz.pps, min, 4000);
+  cz.zoomed = cz.pps > min * 1.03;
   const vis = W / cz.pps;
-  if (playing && !sGest && (playhead > cz.start + vis * 0.97 || playhead < cz.start)) cz.start = playhead - vis * 0.03;   // playing: turn the page
+  if (cz.zoomed) { cz.start = playhead - vis / 2; return cz; }
+  if (playing && (playhead > cz.start + vis * 0.97 || playhead < cz.start)) cz.start = playhead - vis * 0.03;   // playing: turn the page
   cz.start = clamp(cz.start, 0, Math.max(0, D - vis));
   return cz;
 }
@@ -1890,6 +1904,8 @@ function czDraw(g, W, H, t, offMs) {
 const sTouches = new Map(); let sGest = null;
 const stripX = (e, c) => e.clientX - c.getBoundingClientRect().left;
 function stripSeek(x, W) { const z = czGet(W); playhead = clamp(z.start + x / z.pps, 0, ovD()); dirty = true; }
+// zoomed: a drag moves the tracks under the playhead (the playhead goes the other way)
+function stripPan(x, g) { playhead = clamp(g.ph0 - (x - g.x0) / czGet(g.W).pps, 0, ovD()); dirty = true; }
 function stripDown(e, c, hold) {
   if (rec) return;
   try { c.setPointerCapture(e.pointerId); } catch {}
@@ -1903,7 +1919,8 @@ function stripDown(e, c, hold) {
     return;
   }
   if (sTouches.size > 2) return;
-  const g = sGest = { x0: x, W, moved: false, resume: !!playing, stopped: false };
+  if (playing) playhead = curPos();
+  const g = sGest = { x0: x, W, moved: false, resume: !!playing, stopped: false, ph0: playhead, pan: czZoomed() };
   g.lp = setTimeout(() => {
     if (sGest !== g || g.moved) return;
     sGest = null; sTouches.clear(); if (navigator.vibrate) navigator.vibrate(12); hold();
@@ -1916,14 +1933,14 @@ function stripMove(e, c) {
     if (sTouches.size < 2) return;
     const [a, b] = [...sTouches.values()].map(q => q.x), cx = (a + b) / 2, z = czGet(sGest.W);
     z.pps = clamp(sGest.pps0 * Math.max(20, Math.abs(a - b)) / sGest.d0, sGest.W / Math.max(ovD(), 0.5), 4000);
-    z.start = sGest.tc - cx / z.pps; czGet(sGest.W); dirty = true;
+    z.start = sGest.tc - cx / z.pps; czGet(sGest.W); dirty = true;   // zoomed: around the playhead, in the middle
     return;
   }
   if (!sGest.moved && Math.abs(p.x - sGest.x0) > 6) {
     sGest.moved = true; clearTimeout(sGest.lp);
-    if (playing) { playhead = curPos(); stopPlayback(false); sGest.stopped = true; }
+    if (playing) { playhead = curPos(); sGest.ph0 = playhead; stopPlayback(false); sGest.stopped = true; }
   }
-  if (sGest.moved) stripSeek(p.x, sGest.W);
+  if (sGest.moved) sGest.pan ? stripPan(p.x, sGest) : stripSeek(p.x, sGest.W);
 }
 function stripUp(e) {
   const p = sTouches.get(e.pointerId); sTouches.delete(e.pointerId);
@@ -2661,7 +2678,8 @@ function setSoundOpen(open) {
   if (open && !$("settings").hidden) { $("settings").hidden = true; $("btnSettings").setAttribute("aria-pressed", false); }
   $("sound").classList.toggle("collapsed", !open);
   $("btnKnobs").setAttribute("aria-pressed", open);
-  dirty = true;
+  document.body.classList.toggle("knobs-open", open);   // the knob target bar, and the tracks narrow for it
+  dirty = true; czAnimUntil = performance.now() + 400;
 }
 (() => {
   const box = $("sound");
@@ -2845,9 +2863,14 @@ function updateUI() {
   $("btnPlay").disabled = !canPlay; $("btnStart").disabled = !canPlay;
   document.body.classList.toggle("multi", isMulti());
   if (document.body.classList.contains("condensed") !== condensed()) {   // strips grow / shrink: redraw as they do
-    document.body.classList.toggle("condensed", condensed()); czAnimUntil = performance.now() + 400; if (!condensed()) cz = null;
+    void document.body.offsetHeight;   // the strips just made start from their old height, so they animate
+    document.body.classList.toggle("condensed", condensed()); czAnimUntil = performance.now() + 450; if (!condensed()) cz = null;
   }
   if (hasTracks() && !LS.get("multitrack", false)) { LS.set("multitrack", true); renderSettings(); knobPages(); }   // a take with tracks: Multitrack is on
+  // which track(s) the knobs adjust: the open one, or all of them (Knobs adjust: All tracks)
+  { const all = LS.get("knobScope", "track") === "all";
+    $("tl").classList.toggle("adj", !!take);
+    for (const c of document.querySelectorAll(".lane-card")) c.classList.toggle("adj", all); }
   $("playMode").textContent = playsAll() ? "Play All Tracks" : "Play Selected Track";
   updateCalib();
   $("btnLoop").classList.toggle("on", loop);
