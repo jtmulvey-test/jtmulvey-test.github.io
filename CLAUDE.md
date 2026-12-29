@@ -51,7 +51,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   (replacing its audio), as into an empty take or new track. No selection text under the timeline.
   The input meter holds a line at the loudest level since the last ● (`meterMax`); on phones it sits just above the play bar.
   Long press on a phone knob shows a short tip (`short` in `KNOBS`). ● with something on the timeline asks first (`askRecord`, `showAsk` menu): New take (opens an empty one), Re-record this
-  take/track (clears `kept`, undoable), and on phones Add a track (turns Multitrack on if needed); each then waits for ● again.
+  take/track (clears `kept`, undoable), and on phones Add a track (greyed out, "Enable Multitrack in the settings", while that is off); each then waits for ● again.
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
@@ -72,14 +72,15 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   sample, and the browser's outputLatency + baseLatency + mic `getSettings().latency` are trimmed too; a toast says how much). Calibration: an empty track with others to play along to shows a
   Calibrate panel over its waveform, needed once per visit before ● works there (sessionStorage `jm-calib`): 5 clicks
   0.7 s apart straight to the output, the mic's first loud point after each (`calibMeasure`, median); the ms are kept
-  (LS `calib`) and used instead of the reported latency.. Other tracks are strips (while recording: zoomed to the recording's view, scrolling with it, lined up as after stop, `laneLive`); long press on one opens it, long press on the open track's strip
+  (LS `calib`) and used instead of the reported latency. Skip (sessionStorage `jm-calib-skip`) records without it this visit, lined up by the
+  last calibration or the reported latency.. Other tracks are strips (while recording: zoomed to the recording's view, scrolling with it, lined up as after stop, `laneLive`); long press on one opens it, long press on the open track's strip
   hides / shows its waveform. Condensed view (that waveform hidden, `condensed()`, body.condensed): every track is the same 48 px strip
   (34 px otherwise, CSS height transition, redrawn while it runs), drawn like the small strips (`stripCols`; the smooth `stripWave` outline is only for the strips while recording),
   all showing one stretch of time (`cz`, fits the
   longest track at first); one finger places / drags the playhead, two pinch and move (zoomed in, the playhead stays
   in the middle and a drag moves the tracks under it, as on the waveform), a long press opens that track;
   Split is off. With the knob panel open, a strip-sized gold bar (`#kbar`, `kbStep`; on the expanded track beside the strip under the waveform) at the right of the track the knobs adjust;
-  swipe it up / down onto another track to adjust that one without opening it (`kTargetId`, `kTarget()`, `KT()`; reset when
+  a short swipe up / down moves it one track, or drag it onto any track, to adjust that one without opening it (`kTargetId`, `kTarget()`, `KT()`; reset when
   a track is opened; noise cleanup only runs for the open track). "Adjusting <track>" over the knob panel. A take / track with nothing recorded (the knobs' target): knobs greyed out, no bar,
   "<track> is empty" (`knobs-empty`). All tracks: faint
   bars on every track (`adj`), the bright one picks whose volume / stereo / offset the knobs show. The name at the top is the song's (root `name`) with that waveform hidden, else the open

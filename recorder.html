@@ -233,6 +233,9 @@
   .ask-opt:hover, .ask-opt:focus-visible { background: #3a3f46; outline: none; }
   .ask-opt b { display: block; font-size: 15px; font-weight: 500; }
   .ask-opt.danger b { color: var(--rec); }
+  .ask-opt:disabled { cursor: default; background: #262a2f; }
+  .ask-opt:disabled b { color: var(--muted); opacity: .6; }
+  .ask-opt:disabled small { opacity: .8; }
   .ask-opt small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
   .ask-cancel { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 10px; cursor: pointer; border-radius: 12px; }
   /* phones: a long press on a knob shows its short tip above it */
@@ -369,6 +372,9 @@
     .lane, #ov { transition: height .35s cubic-bezier(.4, 0, .2, 1), margin-top .35s cubic-bezier(.4, 0, .2, 1), width .3s cubic-bezier(.4, 0, .2, 1); }
     #cv { transition: height .35s cubic-bezier(.4, 0, .2, 1), opacity .25s ease; }
     body.condensed .lane, body.condensed #ov { height: 48px; touch-action: none; }
+    /* no blue tap flash (the open track's strip has a click cursor, which phones highlight): all strips alike */
+    .tracks, .tracks * { -webkit-tap-highlight-color: transparent; }
+    body.condensed #ov { cursor: default; }
     /* knobs open, more tracks: a gold bar at the right of the track(s) the knobs adjust */
     .tracks > .card, .lane-card { position: relative; transition: padding-right .3s cubic-bezier(.4, 0, .2, 1); }
     body.multi.knobs-open .tracks .lane-card { padding-right: 20px; }
@@ -408,7 +414,7 @@
     .play-mode { display: none; }
     body.multi .play-mode { display: block; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
       font-size: 11.5px; color: var(--muted); white-space: nowrap; pointer-events: none; }
-    body.multi main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+    body.multi main { padding-bottom: calc(106px + env(safe-area-inset-bottom)); }   /* the knob panel just over "Play All Tracks" */
     #btnPlay { -webkit-touch-callout: none; user-select: none; }
     .tl.noaudio:not(.collapsed) #ov { display: none; }   /* nothing to show: the "Tap ● to record" text sits in the middle of the card */
     .tl.collapsed #ov { margin-top: 0; }
@@ -1492,7 +1498,7 @@ function recAppend(r, chunk) {
 async function startRec() {
   if (rec || calibRunning) return;
   if (take && take.length && take.kept.length) { askRecord(); return; }   // something's here already: say what to do
-  if (calibPanel() && !calibDone() && !LS.get("countIn", false)) { toast("Calibrate first: tap Calibrate in the track panel."); return; }
+  if (calibPanel() && !calibDone() && !calibSkipped() && !LS.get("countIn", false)) { toast("Calibrate first: tap Calibrate in the track panel."); return; }
   stopPlayback(true);
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { toast("This browser can't record on this page."); return; }
   try { await openMic(); } catch (err) { micError(err); updateUI(); return; }
@@ -1542,8 +1548,9 @@ function askRecord() {
     { t: `Re-record this ${part}`, s: "Clear it and record again (Undo brings it back until you do)",
       f: () => { if (commit(() => { take.kept = []; })) { sel = null; updateUI(); toast(`Tap ● to record the ${part} again.`); } } },
   ];
-  if (MOBILE.matches) opts.push({ t: "Add a track", s: multi ? "Record a new track along with this one" : "Turns on Multitrack: record a new track along with this one",
-    f: () => { if (!multi) { LS.set("multitrack", true); knobPages(); renderSettings(); } addTrack(); toast("Tap ● to record the new track."); } });
+  if (MOBILE.matches) opts.push(multi ? { t: "Add a track", s: "Record a new track along with this one",
+    f: () => { addTrack(); toast("Tap ● to record the new track."); } }
+    : { t: "Add a track", s: "Enable Multitrack in the settings to add tracks", off: true });
   showAsk("There's already a recording here", opts);
 }
 // A small menu over the page: a title, choices (title + a line), Cancel. Tap outside or Escape cancels.
@@ -1553,12 +1560,13 @@ function showAsk(title, opts) {
   for (const o of opts) {
     const b = document.createElement("button"); b.className = "ask-opt" + (o.danger ? " danger" : "");
     b.innerHTML = "<b></b><small></small>"; b.querySelector("b").textContent = o.t; b.querySelector("small").textContent = o.s;
-    b.onclick = () => { A.hidden = true; o.f(); };
+    if (o.off) b.disabled = true;   // shown, greyed out, with the reason as its line
+    else b.onclick = () => { A.hidden = true; o.f(); };
     C.appendChild(b);
   }
   const c = document.createElement("button"); c.className = "ask-cancel"; c.textContent = "Cancel"; c.onclick = () => { A.hidden = true; };
   C.appendChild(c);
-  A.hidden = false; if (!MOBILE.matches) C.querySelector(".ask-opt").focus();
+  A.hidden = false; if (!MOBILE.matches) C.querySelector(".ask-opt:not(:disabled)").focus();
 }
 $("ask").addEventListener("click", e => { if (e.target === $("ask")) $("ask").hidden = true; });
 addEventListener("keydown", e => {   // the menu is open: Escape closes it, other shortcuts wait
@@ -2045,23 +2053,29 @@ function togglePlayAll() {
 // Needed once per visit (the speaker / headphones may have changed); the last result is kept on this device.
 let calibRunning = false;
 const calibDone = () => !!sessionStorage.getItem("jm-calib") && !!LS.get("calib", null);
+const calibSkipped = () => !!sessionStorage.getItem("jm-calib-skip");   // Skip: record without it this visit
 const calibPanel = () => !!(MOBILE.matches && isMulti() && take && (!take.length || !take.kept.length) && othersHaveAudio());
 function updateCalib() {
   const el = $("calib"), show = calibPanel() && !rec;
   el.hidden = !show; if (!show) return;
   const ci = LS.get("countIn", false);
-  const key = (calibRunning ? "run" : ci ? "count" : calibDone() ? "done" : "need") + ((LS.get("calib", null) || {}).ms || "");
+  const key = (calibRunning ? "run" : ci ? "count" : calibDone() ? "done" : calibSkipped() ? "skip" : "need") + ((LS.get("calib", null) || {}).ms || "");
   if (el.dataset.k === key) return;
   el.dataset.k = key;
   if (calibRunning) el.innerHTML = "<b>Listening…</b><span>Keep quiet for a few seconds.</span>";
   else if (ci) el.innerHTML = "<b>Tap <span class='rdot'>●</span> to record</b><span>The count-in clicks line this track up with the others: keep the volume up so the mic hears them.</span>";
   else if (calibDone()) {
     el.innerHTML = `<b>Delay ${LS.get("calib").ms} ms</b><span>Tap <span class='rdot'>●</span> to record. The other tracks play along.</span><button class="link" id="btnCalib">Calibrate again</button>`;
+  } else if (calibSkipped()) {
+    const last = LS.get("calib", null);
+    el.innerHTML = `<b>Tap <span class='rdot'>●</span> to record</b><span>Not calibrated: lined up by ${last ? `the last calibration (${last.ms} ms)` : "the delay the phone reports"}.</span><button class="link" id="btnCalib">Calibrate</button>`;
   } else {
     el.innerHTML = "<span>Before recording, measure the delay so this track lines up with the others. " +
-      "Turn the volume up (with headphones, hold them to the mic), then:</span><button class=\"btn primary\" id=\"btnCalib\">Calibrate</button>";
+      "Turn the volume up (with headphones, hold them to the mic), then:</span><button class=\"btn primary\" id=\"btnCalib\">Calibrate</button>" +
+      "<button class=\"link\" id=\"btnCalibSkip\">Skip</button>";
   }
   const b = $("btnCalib"); if (b) b.onclick = calibrate;
+  const k = $("btnCalibSkip"); if (k) k.onclick = () => { sessionStorage.setItem("jm-calib-skip", "1"); updateUI(); };
 }
 async function calibrate() {
   if (rec || calibRunning) return;
@@ -3003,9 +3017,14 @@ function kbStep() {
   B.addEventListener("pointermove", e => { if (kb.drag && kb.drag.id === e.pointerId) kb.drag.dy = e.clientY - kb.drag.cy; });
   const end = e => {
     if (!kb.drag || kb.drag.id !== e.pointerId) return;
-    const mid = kb.y + kb.h / 2; kb.drag = null; B.classList.remove("drag");
-    let best = null, bd = 1e9;
-    for (const [c, id] of kbCards()) { const b = kbBox(c), d = Math.abs(b.y + b.h / 2 - mid); if (d < bd) { bd = d; best = id; } }
+    const mid = kb.y + kb.h / 2, dy = kb.drag.dy; kb.drag = null; B.classList.remove("drag");
+    // dropped on a track: that one; a short swipe that stays on its own track: the next one that way
+    const cards = kbCards(); let best = null, bd = 1e9;
+    for (const [c, id] of cards) { const b = kbBox(c), d = Math.abs(b.y + b.h / 2 - mid); if (d < bd) { bd = d; best = id; } }
+    if (best === kTarget().id && Math.abs(dy) > 10) {
+      const i = cards.findIndex(([, id]) => id === best), j = clamp(i + Math.sign(dy), 0, cards.length - 1);
+      best = cards[j][1];
+    }
     if (best && best !== kTarget().id) {
       kTargetId = best === take.id ? null : best;
       if (navigator.vibrate) navigator.vibrate(8);
