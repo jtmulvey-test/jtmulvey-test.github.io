@@ -1585,7 +1585,7 @@ addEventListener("keydown", e => {   // the menu is open: Escape closes it, othe
 // A metronome click at audio-clock time `at` (the first of a bar higher).
 function metClick(at, accent) {
   const sr = ctx.sampleRate, len = Math.round(sr * 0.035), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0), f = accent ? 2000 : 1400;
-  for (let i = 0; i < len; i++) d[i] = Math.sin(2 * Math.PI * f * i / sr) * Math.exp(-i / (sr * 0.006)) * 0.7;
+  for (let i = 0; i < len; i++) d[i] = Math.sin(2 * Math.PI * f * i / sr) * Math.exp(-i / (sr * 0.006)) * 0.42;   // 40% quieter than it was (0.7)
   const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(at);
 }
 async function stopRec() {
