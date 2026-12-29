@@ -205,6 +205,8 @@
     transform: rotate(-90deg); transform-origin: 50px 50px; transition: stroke-dashoffset .2s; }
   .knob.busy .prog { display: inline; }
   .knob.busy .val, .knob.busy .trk, .knob.busy .face, .knob.busy .ptr { display: none; }   /* just the ring while it runs */
+  .sound.empty .knob { opacity: .35; pointer-events: none; }   /* an empty take / track: nothing to adjust */
+  .knob { transition: opacity .2s; }
   .knob .kl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .09em; }   /* the name, then the value */
   .knob .kv { font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 1px; }
   .sound-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-left: auto; }
@@ -364,17 +366,21 @@
     .lane { display: block; width: 100%; height: 34px; touch-action: none; -webkit-touch-callout: none; user-select: none; }
     /* hiding / showing the open track's waveform: it folds down into its strip while the strips grow and the
        panels slide (the tracks stay centred), all in one movement */
-    .lane, #ov { transition: height .35s cubic-bezier(.4, 0, .2, 1), margin-top .35s cubic-bezier(.4, 0, .2, 1); }
+    .lane, #ov { transition: height .35s cubic-bezier(.4, 0, .2, 1), margin-top .35s cubic-bezier(.4, 0, .2, 1), width .3s cubic-bezier(.4, 0, .2, 1); }
     #cv { transition: height .35s cubic-bezier(.4, 0, .2, 1), opacity .25s ease; }
     body.condensed .lane, body.condensed #ov { height: 48px; touch-action: none; }
     /* knobs open, more tracks: a gold bar at the right of the track(s) the knobs adjust */
     .tracks > .card, .lane-card { position: relative; transition: padding-right .3s cubic-bezier(.4, 0, .2, 1); }
-    body.multi.knobs-open .tracks .card:is(.tl, .lane-card) { padding-right: 20px; }
+    body.multi.knobs-open .tracks .lane-card { padding-right: 20px; }
+    /* the open track: only the strip under the big waveform makes room for the bar */
+    body.multi.knobs-open .tl:not(.collapsed) #ov { width: calc(100% - 10px); }
+    body.multi.knobs-open .tl.collapsed { padding-right: 20px; }
     /* All tracks: a faint bar on every track (they share the sound); the bright one, #kbar, is the track the knobs
        show (volume, stereo, offset are its own) and can be swiped up / down to another track */
-    .tracks .card:is(.tl, .lane-card)::after { content: ""; position: absolute; right: 7px; top: 14px; bottom: 14px; width: 4px;
+    .tracks .card:is(.tl, .lane-card)::after { content: ""; position: absolute; right: 7px; top: 50%; height: calc(100% - 28px); translate: 0 -50%; width: 4px;
       border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity .25s; pointer-events: none; }
     body.multi.knobs-open .tracks .card.adj::after { opacity: .3; }
+    .tracks .card.tl::after { top: var(--ov-mid, 50%); height: calc(var(--ov-h, 34px) - 8px); }
     #kbar { display: none; position: absolute; right: -2px; top: 0; width: 26px; height: 40px; z-index: 2; touch-action: none;
       -webkit-tap-highlight-color: transparent; cursor: grab; opacity: 0; transition: opacity .25s; }
     #kbar::before { content: ""; position: absolute; right: 9px; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--accent);
@@ -383,6 +389,8 @@
     body.multi #kbar { display: block; }
     body.multi:not(.knobs-open) #kbar, body.recording #kbar { pointer-events: none; }
     body.multi.knobs-open #kbar { opacity: 1; }
+    body.knobs-empty #kbar { opacity: 0 !important; pointer-events: none; }
+    body.knobs-empty .tracks .card.adj::after { opacity: 0; }
     .k-target { display: none; }
     body.multi .k-target { display: block; position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); text-align: center;
       font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -1898,6 +1906,19 @@ function stripWave(g, W, H, t, t0, pps, color) {
   for (let i = xs.length - 1; i >= 0; i--) p.lineTo(xs[i], dn[i]);
   p.closePath(); g.fillStyle = color; g.fill(p);
 }
+// A track's waveform from time t0 at pps in the strips' own style: one device pixel column each (min to max), the
+// columns on the track's own time grid so a moving view doesn't make them shimmer.
+function stripCols(g, W, H, dpr, t, t0, pps, color) {
+  const sr = t.sr, n = t.length, mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
+  const dt = 1 / (pps * dpr), k0 = Math.max(0, Math.floor(t0 / dt)), k1 = Math.min(Math.ceil(n / sr / dt), Math.ceil((t0 + W / pps) / dt) + 1);
+  g.fillStyle = color;
+  for (let k = k0; k < k1; k++) {
+    const a = Math.floor(k * dt * sr), b = Math.min(n, Math.max(a + 1, Math.floor((k + 1) * dt * sr)));
+    if (a >= n) break;
+    const [lo, hi] = minmax(t, a, b);
+    g.fillRect((k * dt - t0) * pps, mid - hi * amp, 1 / dpr, Math.max(1 / dpr, (hi - lo) * amp));
+  }
+}
 // ---------- the condensed view (phones, more tracks, the open track's waveform hidden) ----------
 // Every track is a strip like the others, all showing the same stretch of time (cz). One finger places or drags
 // the playhead, two pinch to zoom and move, a long press opens that track.
@@ -1918,8 +1939,8 @@ function czGet(W) {
   return cz;
 }
 function czDraw(g, W, H, t, offMs) {
-  const z = czGet(W);
-  if (t && t.length) stripWave(g, W, H, t, z.start - offMs / 1000, z.pps, "#7d858f");
+  const z = czGet(W), dpr = window.devicePixelRatio || 1;
+  if (t && t.length) stripCols(g, W, H, dpr, t, z.start - offMs / 1000, z.pps, "#4b5159");
   else { g.fillStyle = "#353a41"; g.fillRect(0, Math.round(H / 2), W, 1); }
   g.fillStyle = "#f2f2f2"; g.fillRect(Math.round((playhead - z.start) * z.pps), 0, 1.5, H);
 }
@@ -2895,7 +2916,12 @@ function updateUI() {
     $("tl").classList.toggle("adj", all && !!take);
     for (const c of document.querySelectorAll(".lane-card")) c.classList.toggle("adj", all);
     const nm = document.createElement("b"); nm.textContent = kt ? trackName(kt) : "";
-    $("kTarget").innerHTML = ""; $("kTarget").append(all ? "Adjusting all tracks · " : "Adjusting ", nm, all ? "'s volume, stereo, offset" : ""); }
+    // nothing recorded on it yet: nothing to adjust (knobs greyed out, no bar)
+    const empty = !!kt && (!kt.length || !kt.kept.length);
+    document.body.classList.toggle("knobs-empty", empty); $("sound").classList.toggle("empty", empty);
+    $("kTarget").innerHTML = "";
+    if (empty) $("kTarget").append(nm, " is empty: nothing to adjust yet");
+    else $("kTarget").append(all ? "Adjusting all tracks · " : "Adjusting ", nm, all ? "'s volume, stereo, offset" : ""); }
   $("playMode").textContent = playsAll() ? "Play All Tracks" : "Play Selected Track";
   updateCalib();
   $("btnLoop").classList.toggle("on", loop);
@@ -2950,9 +2976,15 @@ function kbCards() {
   for (const c of $("lanesBelow").querySelectorAll(".lane-card")) out.push([c, c.querySelector(".lane").dataset.id]);
   return out;
 }
-const kbBox = c => ({ y: c.offsetTop + (c.offsetParent === $("tracks") ? 0 : c.offsetParent.offsetTop), h: c.offsetHeight });
+// the bar is strip-sized: on the open track's card it sits beside the strip under the big waveform
+const kbBox = c => {
+  const y = c.offsetTop + (c.offsetParent === $("tracks") ? 0 : c.offsetParent.offsetTop);
+  if (c === $("tl") && ov.offsetHeight) return { y: y + ov.offsetTop - 10, h: ov.offsetHeight + 20 };
+  return { y, h: c.offsetHeight };
+};
 function kbStep() {
   const B = $("kbar"); if (!document.body.classList.contains("multi") || !take) { kb.y = null; return; }
+  $("tl").style.setProperty("--ov-mid", (ov.offsetHeight ? ov.offsetTop + ov.offsetHeight / 2 : $("tl").offsetHeight / 2) + "px");   // the faint bar too
   const cur = kbCards().find(([, id]) => id === kTarget().id); if (!cur) return;
   const b = kbBox(cur[0]);
   if (kb.drag) { kb.y = clamp(kb.drag.y0 + kb.drag.dy, -b.h / 2, $("tracks").offsetHeight - b.h / 2); }

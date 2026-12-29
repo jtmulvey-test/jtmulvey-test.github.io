@@ -74,12 +74,14 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   0.7 s apart straight to the output, the mic's first loud point after each (`calibMeasure`, median); the ms are kept
   (LS `calib`) and used instead of the reported latency.. Other tracks are strips (while recording: zoomed to the recording's view, scrolling with it, lined up as after stop, `laneLive`); long press on one opens it, long press on the open track's strip
   hides / shows its waveform. Condensed view (that waveform hidden, `condensed()`, body.condensed): every track is the same 48 px strip
-  (34 px otherwise, CSS height transition, redrawn while it runs), all showing one stretch of time (`cz`, fits the
+  (34 px otherwise, CSS height transition, redrawn while it runs), drawn like the small strips (`stripCols`; the smooth `stripWave` outline is only for the strips while recording),
+  all showing one stretch of time (`cz`, fits the
   longest track at first); one finger places / drags the playhead, two pinch and move (zoomed in, the playhead stays
   in the middle and a drag moves the tracks under it, as on the waveform), a long press opens that track;
-  Split is off. With the knob panel open, a gold bar (`#kbar`, `kbStep`) at the right of the track the knobs adjust;
+  Split is off. With the knob panel open, a strip-sized gold bar (`#kbar`, `kbStep`; on the expanded track beside the strip under the waveform) at the right of the track the knobs adjust;
   swipe it up / down onto another track to adjust that one without opening it (`kTargetId`, `kTarget()`, `KT()`; reset when
-  a track is opened; noise cleanup only runs for the open track). "Adjusting <track>" over the knob panel. All tracks: faint
+  a track is opened; noise cleanup only runs for the open track). "Adjusting <track>" over the knob panel. A take / track with nothing recorded (the knobs' target): knobs greyed out, no bar,
+  "<track> is empty" (`knobs-empty`). All tracks: faint
   bars on every track (`adj`), the bright one picks whose volume / stereo / offset the knobs show. The name at the top is the song's (root `name`) with that waveform hidden, else the open
   track's (`titleOf`; track 1's is the root's `trackName`, default "Track 1"); editing it renames that one. Delete on an empty track 2+ (no audio or all deleted) removes the track (`deleteTrack`) and opens the one above. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
   "Play Selected Track" (default) or, after a long press on Play, "Play All Tracks" (also while the open track's
