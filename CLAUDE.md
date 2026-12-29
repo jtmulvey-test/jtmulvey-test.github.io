@@ -59,7 +59,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   at the right (a pill with a segment per row, the one on show gold; top half up, bottom half down, or a swipe up / down
   on it) changes row, round and round (`setKRow`, a CSS transform; knobs turn with an up / down drag).
   Settings (phones): gear button at the right of the play bar (mirrors the knob button; one panel open at a time).
-  Multitrack switch (LS `multitrack`, off: "+ Add track" says it must be enabled; existing tracks still show),
+  Multitrack switch (LS `multitrack`, off: "+ Add track" says it must be enabled; opening a take with tracks turns it
+  on, and it can't be turned off while the open take has them, `hasTracks`),
   Knobs adjust This track / All tracks (LS `knobScope`; all = track 1's knobs for every track, `knobsOf`),
   Count-in (LS `countIn`, `bpm`): 4 clicks played while already recording, the take starts on the next beat (big 1-4 on
   screen). The clicks are found in the recording (`calibMeasure`) to measure that take's delay (saved as the calibration);

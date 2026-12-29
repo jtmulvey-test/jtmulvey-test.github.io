@@ -1271,10 +1271,8 @@ function drawOverview() {
     g.fillRect(px / dpr, mid - hi * amp, 1 / dpr, Math.max(1 / dpr, (hi - lo) * amp));
   }
   if (rec) return;
-  if ($("tl").classList.contains("collapsed")) { g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1.5, H); return; }   // no waveform: just where the playhead is
-  const x = view.start / D * W, w = Math.max(4, visDur() / D * W);
-  g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x, 0, w, H);
-  g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 1; g.strokeRect(x + .5, .5, w - 1, H - 1);
+  viewBox(g, W, H, D);
+  if ($("tl").classList.contains("collapsed")) return;
   if (!MOBILE.matches) { g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1, H); }   // phones: just the window
 }
 
@@ -1821,9 +1819,16 @@ function renderLanes() {
     c.addEventListener("contextmenu", e => e.preventDefault());
   });
 }
+// The part of the timeline on show, as a box on an overview strip (or, with the waveform hidden, the playhead).
+function viewBox(g, W, H, D) {
+  if ($("tl").classList.contains("collapsed")) { g.fillStyle = "#f2f2f2"; g.fillRect(Math.round(playhead / D * W), 0, 1.5, H); return; }
+  const x = view.start / D * W, w = Math.max(4, visDur() / D * W);
+  g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x, 0, w, H);
+  g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 1; g.strokeRect(x + .5, .5, w - 1, H - 1);
+}
 function drawLanes() {
   if (!proj || !MOBILE.matches) return;
-  const D = ovD();
+  const D = ovD(), all = !rec && playsAll();
   for (const c of document.querySelectorAll(".lane")) {
     const { g, W, H, dpr } = setupCanvas(c);
     g.fillStyle = "#1d2024"; g.fillRect(0, 0, W, H);
@@ -1835,6 +1840,7 @@ function drawLanes() {
       const tx = (d.t.name || "Track") + " · empty", tw = g.measureText(tx).width + 16;
       g.fillStyle = "#1d2024"; g.fillRect(W / 2 - tw / 2, 0, tw, H);
       g.fillStyle = "#6b7178"; g.fillText(tx, W / 2, H / 2);
+      if (all) viewBox(g, W, H, D);
       continue;
     }
     const PX = Math.ceil(W * dpr * Math.min(1, n / t.sr / D)), mid = H / 2, amp = H / 2 * Math.min(8, 0.95 / Math.max(t.peak, 1e-4));
@@ -1844,6 +1850,7 @@ function drawLanes() {
       const [lo, hi] = minmax(t, a, b);
       g.fillRect(px / dpr, mid - hi * amp, 1 / dpr, Math.max(1 / dpr, (hi - lo) * amp));
     }
+    if (all) viewBox(g, W, H, D);   // Play All Tracks: what's on show, on every track
   }
 }
 // What Play plays with more tracks: the open track, or (long press on Play) all of them; all of them while
@@ -1856,7 +1863,7 @@ function othersHaveAudio() {
 }
 function togglePlayAll() {
   if (!isMulti() || rec) return;
-  playAllPick = !playAllPick;
+  playAllPick = !playAllPick; dirty = true;
   if (playing) play(curPos());
   updateUI();
 }
@@ -2562,6 +2569,8 @@ function setSettingsOpen(open) {
   if (open) { renderSettings(); setSoundOpen(false); }   // one panel at a time
   dirty = true;
 }
+// The open take has more than one track (however they got there): Multitrack has to be on.
+const hasTracks = () => !!(take && projIds(rootOf(take)).length > 1);
 function renderSettings() {
   $("setMulti").checked = LS.get("multitrack", false);
   $("setScopeRow").hidden = !$("setMulti").checked;
@@ -2572,7 +2581,10 @@ function renderSettings() {
 }
 (() => {
   $("btnSettings").addEventListener("click", () => setSettingsOpen($("settings").hidden));
-  $("setMulti").addEventListener("change", e => { LS.set("multitrack", e.target.checked); renderSettings(); knobPages(); });
+  $("setMulti").addEventListener("change", e => {
+    if (!e.target.checked && hasTracks()) { e.target.checked = true; toast("This take has more than one track: delete the extra tracks to turn Multitrack off."); return; }
+    LS.set("multitrack", e.target.checked); renderSettings(); knobPages();
+  });
   $("setCount").addEventListener("change", e => { LS.set("countIn", e.target.checked); renderSettings(); });
   for (const b of $("setScope").children) b.addEventListener("click", () => {
     LS.set("knobScope", b.dataset.v); renderSettings();
@@ -2706,6 +2718,7 @@ function updateUI() {
   const canPlay = has || (!rec && playsAll() && othersHaveAudio());
   $("btnPlay").disabled = !canPlay; $("btnStart").disabled = !canPlay;
   document.body.classList.toggle("multi", isMulti());
+  if (hasTracks() && !LS.get("multitrack", false)) { LS.set("multitrack", true); renderSettings(); knobPages(); }   // a take with tracks: Multitrack is on
   $("playMode").textContent = playsAll() ? "Play All Tracks" : "Play Selected Track";
   updateCalib();
   $("btnLoop").classList.toggle("on", loop);
