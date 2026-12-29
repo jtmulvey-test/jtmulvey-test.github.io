@@ -182,7 +182,9 @@
   #lanesAbove, #lanesBelow, #addTrack { display: none; }   /* more tracks: phones only for now */
 
   .sound { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-  .knobs { display: flex; gap: 14px; flex-wrap: wrap; }
+  .kwrap { display: contents; }
+  .kpager { display: none; }
+  .knobs { display: flex; gap: 14px; flex-wrap: wrap; flex: 1 1 0; min-width: 0; }
   .knob { width: 96px; text-align: center; outline: none; cursor: ns-resize; user-select: none; touch-action: none;
     border-radius: 14px; padding: 4px 0 6px; }
   .knob:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
@@ -193,7 +195,7 @@
   .knob .face { fill: #30353b; }
   .knob .ptr { stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
   /* noise cleanup running: the knob's ring becomes a progress ring */
-  .sound-sum, #btnKnobs { display: none; }
+  .sound-sum, #btnKnobs, #btnSettings, .settings { display: none; }
   .knob .ptrk { fill: none; stroke: #353a41; stroke-width: 6; display: none; }
   .knob.busy .ptrk { display: inline; }
   .knob .prog { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; display: none;
@@ -287,6 +289,30 @@
       width: 52px; height: 68px; border-radius: 16px; background: none; color: #717478; }   /* closed: the grey of a greyed-out Cut (white at 38% on its button) */   /* narrow enough to stay clear of |< on small phones */
     #btnKnobs svg { width: 40.5px; height: 40.5px; }
     #btnKnobs[aria-pressed="true"] { color: var(--text); }   /* open: white */
+    /* the settings button: the knob button's mirror image at the right end of the bar */
+    #btnSettings { display: grid; place-items: center; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 52px; height: 68px; border-radius: 16px; background: none; color: #717478; padding: 0; }
+    #btnSettings svg { width: 36px; height: 36px; }
+    #btnSettings[aria-pressed="true"] { color: var(--text); }
+    .settings:not([hidden]) { display: block; padding: 6px 14px; }
+    .set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid #2b2f35; }
+    .set:first-child { border-top: 0; }
+    .set[hidden] { display: none; }
+    .set b { display: block; font-weight: 500; font-size: 15px; color: var(--text); }
+    .set small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .sw { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 999px;
+      background: #3a3f46; position: relative; cursor: pointer; transition: background .15s; }
+    .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+      background: #cfd2d6; transition: transform .15s, background .15s; }
+    .sw:checked { background: var(--accent); }
+    .sw:checked::after { transform: translateX(18px); background: #1a1a1a; }
+    .seg { display: flex; flex: none; padding: 3px; border-radius: 999px; background: #2b2f35; }
+    .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; }
+    .seg button.on { background: var(--surface); color: var(--text); }
+    .bpm { display: flex; align-items: center; gap: 4px; flex: none; color: var(--muted); font-size: 13px; }
+    .bpm button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); font-size: 19px; line-height: 1; }
+    .bpm input { width: 50px; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; text-align: center; -moz-appearance: textfield; }
+    .bpm input::-webkit-inner-spin-button, .bpm input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .recbtn { grid-area: rec; width: 44px; height: 44px; border-width: 2px; }
     .recbtn i { width: 20px; height: 20px; }
     .recbtn.on i { width: 14px; height: 14px; border-radius: 4px; }
@@ -342,12 +368,29 @@
     body.recording #addTrack, body.recording .lane { pointer-events: none; }
     .status { font-size: 12px; }
     .sound { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 7px; padding-bottom: 7px; }
-    .knobs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -10px; padding: 0 6px; scrollbar-width: none; }
-    .knobs::-webkit-scrollbar { display: none; }
-    .knob { flex: 1 1 0; min-width: 64px; width: auto; padding: 3px 0; }
+    /* rows of 4 knobs, one row on show; the column at the right (▲ ▼, or a swipe up / down on it) changes row */
+    .kwrap { display: flex; align-items: stretch; margin: 0 -10px 0 -10px; }
+    .knobs { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 96px;
+      height: 96px; overflow: hidden; gap: 0; margin: 0; padding: 0; }
+    .knob { min-width: 0; width: auto; padding: 3px 0; transform: translateY(calc(var(--krow, 0) * -96px + var(--kdrag, 0px))); transition: transform .22s ease; }
+    .knobs.dragging .knob { transition: none; }   /* a swipe on the pill: the row follows the finger */
+    .sound:not(.more) .knob.extra { display: none; }   /* Settings: More knobs */
+    .knobs { flex: 4 1 0; }   /* the four knobs and the row control share the width evenly */
+    /* the row control: a knob-sized cell, its face showing ▲ / ▼ */
+    .kpager { display: block; position: relative; flex: 1 1 0; min-width: 0; height: 96px; padding: 3px 0; text-align: center;
+      touch-action: none; -webkit-touch-callout: none; user-select: none; }
+    .kpager[hidden] { display: none; }
+    .kpill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 62px;
+      border-radius: 999px; background: #2b2f35; padding: 5px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
+    .kpill i { flex: 1; border-radius: 999px; background: #3c4148; transition: background .2s; }
+    .kpill i.on { background: var(--accent); }
+    .kpager button { position: absolute; left: 0; right: 0; height: 50%; border: 0; padding: 0; background: none; border-radius: 14px; }
+    #kUp { top: 0; } #kDown { bottom: 0; }
+    .kpager, .kpager button { -webkit-tap-highlight-color: transparent; }
+    .kpager button:focus { outline: none; }   /* no box flashing on the halves: the pill says what happened */
     /* starts collapsed to one line; a long press opens it, a long press on it closes it again */
     .sound { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-    .sound.collapsed { display: none; }   /* closed: gone (the knob button in the play bar opens it) */
+    .sound.collapsed { display: none; }
     .sound.collapsed .sound-sum { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 6px;
       color: var(--muted); font-size: 13px; overflow: hidden; white-space: nowrap; }
     .sound-sum b { color: var(--text); font-weight: 500; }   /* the five share the width evenly */
@@ -420,6 +463,8 @@
       <div class="time" id="time">0:00.00</div>
       <button class="round" id="btnKnobs" title="Sound settings" aria-label="Sound settings" aria-pressed="false">
         <svg viewBox="0 -1.4 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5.3 18.7A9.5 9.5 0 1 1 18.7 18.7"/><g class="in"><circle cx="12" cy="12" r="5.2"/><path d="M12 12L9.3 9.3"/></g></svg></button>
+      <button class="round" id="btnSettings" title="Settings" aria-label="Settings" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="round" id="btnStart" title="Back to the start of the selection, or of the track (double-click: start of the track)" aria-label="Back to the start">
         <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.8v12.4a.8.8 0 0 1-1.2.7L9 12.7a.8.8 0 0 1 0-1.4l8.8-6.2a.8.8 0 0 1 1.2.7z"/></svg></button>
       <button class="round" id="btnPlay" title="Play / pause (Space)" aria-label="Play"></button>
@@ -489,7 +534,13 @@
 
     <section class="card sound" id="sound">
       <div class="sound-sum" id="soundSum"></div>   <!-- phones: the collapsed panel -->
-      <div class="knobs" id="knobs"></div>
+      <div class="kwrap">
+        <div class="knobs" id="knobs"></div>
+        <div class="kpager" id="kpager">   <!-- phones: the other rows of knobs (top half ▲, bottom half ▼, or swipe up / down) -->
+          <div class="kpill" id="kPill"></div>   <!-- a segment per row, the one on show gold -->
+          <button id="kUp" aria-label="Previous knobs"></button><button id="kDown" aria-label="More knobs"></button>
+        </div>
+      </div>
       <div class="sound-side">
         <button class="btn" id="btnBypass" title="Hear the recording without any sound settings (B)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16"/><path d="M17 4v16"/><path d="M3 9h8"/><path d="M13 15h8"/></svg>
@@ -497,6 +548,19 @@
         <label class="chk" title="Export at full volume (peaks at −1 dB)"><input type="checkbox" id="normalize"> Normalize on export</label>
         <div class="nstat" id="nstat"></div>
       </div>
+    </section>
+
+    <section class="card settings" id="settings" hidden>   <!-- phones: the gear button at the right of the play bar -->
+      <label class="set"><span><b>Multitrack</b><small>Add tracks under the timeline and record over the others</small></span>
+        <input type="checkbox" class="sw" id="setMulti"></label>
+      <div class="set" id="setScopeRow"><span><b>Knobs adjust</b><small>With more tracks</small></span>
+        <div class="seg" id="setScope"><button data-v="track">This track</button><button data-v="all">All tracks</button></div></div>
+      <label class="set"><span><b>More knobs</b><small>Volume, stereo and offset for each track</small></span>
+        <input type="checkbox" class="sw" id="setMore"></label>
+      <label class="set"><span><b>Count-in</b><small>4 metronome clicks before recording starts</small></span>
+        <input type="checkbox" class="sw" id="setCount"></label>
+      <div class="set" id="setBpmRow"><span><b>Tempo</b><small>For the count-in</small></span>
+        <span class="bpm"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="setBpm" min="40" max="240" inputmode="numeric"> BPM<button id="bpmUp" aria-label="Faster">+</button></span></div>
     </section>
 
     <div class="help">
@@ -537,9 +601,26 @@ let playhead = 0, sel = null, playing = null, drag = null;
 let undoStack = [], redoStack = [];
 let dirty = true;
 
-const KNOB_DEFAULTS = { noise: 0, lows: 0, highs: 0, reverb: 0, studio: 0 };
+const KNOB_DEFAULTS = { noise: 0, lows: 0, highs: 0, reverb: 0, studio: 0, volume: 0, pan: 0, offset: 0 };
+const TRACK_KEYS = ["volume", "pan", "offset"];   // "More knobs": always the open track's own
 let looseKnobs = Object.assign({}, KNOB_DEFAULTS, LS.get("knobs", {}));   // used when no take is open
-const K = () => take ? take.knobs : looseKnobs;
+const K = () => take ? knobsOf(take) : looseKnobs;
+function ownKnobs(t) {
+  if (!t.knobs || Object.keys(KNOB_DEFAULTS).some(k => !(k in t.knobs))) t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
+  return t.knobs;
+}
+const sharedKnobs = t => !!(t && t.parent && LS.get("knobScope", "track") === "all");
+// The knobs a track plays with: its own, or (Settings: knobs adjust all tracks) track 1's for every track of the take,
+// with its own volume, stereo and offset either way.
+function knobsOf(t) {
+  const own = ownKnobs(t);
+  if (!sharedKnobs(t)) return own;
+  const k = Object.assign({}, ownKnobs(rootOf(t)));
+  for (const key of TRACK_KEYS) k[key] = own[key];
+  return k;
+}
+// Where turning a knob writes.
+const knobHome = key => !take ? looseKnobs : sharedKnobs(take) && !TRACK_KEYS.includes(key) ? ownKnobs(rootOf(take)) : ownKnobs(take);
 
 // ---------- helpers ----------
 function fmt(t, d = 2) {
@@ -611,6 +692,7 @@ function buildChain(c) {
   const n = {};
   const bq = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
   n.input = c.createGain();
+  n.tgain = c.createGain();                // the track's volume knob
   n.hp = bq("highpass", 20, 0.707);
   n.lows = bq("lowshelf", 200);
   n.highs = bq("highshelf", 3500);
@@ -626,11 +708,12 @@ function buildChain(c) {
   n.limit = c.createDynamicsCompressor();
   n.limit.threshold.value = -1.5; n.limit.knee.value = 0; n.limit.ratio.value = 20;
   n.limit.attack.value = 0.002; n.limit.release.value = 0.12;
-  n.input.connect(n.hp).connect(n.lows).connect(n.highs).connect(n.mud).connect(n.pres).connect(n.air).connect(n.comp);
+  n.input.connect(n.tgain).connect(n.hp).connect(n.lows).connect(n.highs).connect(n.mud).connect(n.pres).connect(n.air).connect(n.comp);
   n.comp.connect(n.dry).connect(n.limit);
   n.comp.connect(n.pre).connect(n.verb).connect(n.wet).connect(n.limit);
   n.vol = c.createGain();                  // player volume: live playback only, export leaves it at 1
-  n.limit.connect(n.vol).connect(c.destination);
+  n.pan = c.createStereoPanner();          // the track's stereo knob
+  n.limit.connect(n.pan).connect(n.vol).connect(c.destination);
   return n;
 }
 // The knobs -> node settings. Studio (0..1) turns several things up together.
@@ -646,6 +729,8 @@ function setChain(n, k, off, immediate, c) {
   S(n.comp.threshold, -22 * s);
   S(n.comp.ratio, 1 + 2.5 * s);
   S(n.wet.gain, Math.min(0.85, 0.32 * s + (off ? 0 : 0.6 * k.reverb / 100)));   // Studio's room, plus the Reverb knob
+  S(n.tgain.gain, Math.pow(10, (k.volume || 0) / 20));   // volume and stereo stay on when comparing with the original
+  S(n.pan.pan, (k.pan || 0) / 100);
 }
 // ---------- player volume ----------
 let volume = clamp(LS.get("volume", 80), 0, 100), muted = false;
@@ -663,7 +748,10 @@ function applyVolume() {
   $("btnMute").setAttribute("aria-label", muted ? "Unmute" : "Mute");
 }
 function setVolume(v) { volume = clamp(Math.round(v), 0, 100); muted = false; LS.set("volume", volume); applyVolume(); }
-function applyKnobs(immediate) { if (chain) setChain(chain, K(), bypass, immediate, ctx); }
+function applyKnobs(immediate) {
+  if (chain) setChain(chain, K(), bypass, immediate, ctx);
+  if (proj) for (const d of proj.data.values()) if (d.chain) setChain(d.chain, knobsOf(d.t), false, immediate, ctx);   // tracks playing along
+}
 function ensureCtx() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: "interactive" });
@@ -810,6 +898,7 @@ function cutRange(a, b) {
 }
 function needSel() { if (!take || rec) return false; if (!sel) { toast("Select a part first: drag across the waveform."); return false; } return true; }
 function cutSel() {
+  if (canDeleteTrack()) { deleteTrack(); return; }             // phones: an empty track 2+ goes altogether
   if (liveSelSplit() != null) { deleteSelSplit(); return; }   // phones: a split picked by a long press
   if (!needSel()) return;
   const a = sel.a;
@@ -953,6 +1042,11 @@ function draw() {
   // phones: no backdrop or ruler strip, the clips sit straight on the panel
   g.fillStyle = MOBILE.matches ? "#1d2024" : "#191b1f"; g.fillRect(0, 0, W, H);
   if (!MOBILE.matches) { g.fillStyle = "#212429"; g.fillRect(0, 0, W, RULER); }
+  if (rec && rec.countEnd && ctx.currentTime < rec.countEnd) {   // count-in: 1 2 3 4
+    const n = 4 - Math.floor((rec.countEnd - ctx.currentTime) / rec.beat);
+    if (n >= 1) { g.fillStyle = "#e5484d"; g.font = "600 64px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(n, W / 2, (H + RULER) / 2); }
+    dirty = true; return;
+  }
   const t = rec ? rec.track : track;
   if (!t || !t.length) {
     if (!rec && !$("calib").hidden) return;   // the calibration panel says what to do
@@ -1188,13 +1282,20 @@ function play(from = playhead, until = null, returnTo = null) {
 }
 // Playing all the tracks: the open one padded to the longest, so playback runs to the end of them all.
 function getABAll() {
-  const L = Math.max(track.length, Math.ceil(ovD() * track.sr), 1);
-  if (!track.abAll || track.abAll.length !== L) {
-    const ab = ctx.createBuffer(1, L, track.sr);
-    if (track.length) ab.copyToChannel(track.data.subarray(0, track.length), 0);
-    track.abAll = ab;
-  }
+  const off = K().offset || 0;
+  if (!track.abAll || track.abAll.len0 !== Math.ceil(ovD() * track.sr) || track.abAll.off !== off) track.abAll = offsetBuffer(track, off);
   return track.abAll;
+}
+// A track's audio for playing with the others: shifted by its Offset knob, padded to the longest track.
+function offsetBuffer(tr, offMs) {
+  const sr = tr.sr, o = Math.round(offMs / 1000 * sr), len0 = Math.ceil(ovD() * sr);
+  const ab = ctx.createBuffer(1, Math.max(tr.length + o, len0, 1), sr);
+  if (tr.length) {
+    if (o >= 0) ab.copyToChannel(tr.data.subarray(0, tr.length), 0, o);
+    else if (tr.length > -o) ab.copyToChannel(tr.data.subarray(-o, tr.length), 0);
+  }
+  ab.len0 = len0; ab.off = offMs;
+  return ab;
 }
 function curPos() {
   if (!playing) return playhead;
@@ -1309,7 +1410,7 @@ function recAppend(r, chunk) {
 }
 async function startRec() {
   if (rec || calibRunning) return;
-  if (calibPanel() && !calibDone()) { toast("Calibrate first: tap Calibrate in the track panel."); return; }
+  if (calibPanel() && !calibDone() && !LS.get("countIn", false)) { toast("Calibrate first: tap Calibrate in the track panel."); return; }
   stopPlayback(true);
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { toast("This browser can't record on this page."); return; }
   try { await openMic(); } catch (err) { micError(err); updateUI(); return; }
@@ -1329,10 +1430,16 @@ async function startRec() {
   // an empty take ("New recording", a new track) or one with everything deleted gets this recording
   r.target = take && (!take.length || !take.kept.length) ? take : null;
   rec = r; sel = null;
-  // more tracks: they play along, starting at a known moment on the audio clock, so the new track can be lined up with them
+  // more tracks: they play along, starting at a known moment on the audio clock, so the new track can be lined up with them;
+  // count-in (Settings): 4 clicks first, and the recording starts on the beat after them
   r.others = otherSources(null);
-  if (r.others.length) {
-    r.playT = ctx.currentTime + 0.05;
+  const ci = LS.get("countIn", false);
+  if (r.others.length || ci) {
+    r.playT = ctx.currentTime + 0.1;
+    if (ci) {   // the clicks are recorded too: finding them in the recording measures the delay for this take
+      r.beat = 60 / clamp(LS.get("bpm", 100), 40, 240); r.playT += 0.3 + 4 * r.beat; r.countEnd = r.playT;
+      for (let k = 0; k < 4; k++) metClick(r.playT - (4 - k) * r.beat, k === 0);
+    }
     for (const o of r.others) o.start(r.playT, 0);
     // the delay the browser reports: from the clock to the speaker / headphones, and from the mic to the clock
     let inLat = 0; try { inLat = mic.stream.getAudioTracks()[0].getSettings().latency || 0; } catch {}
@@ -1347,6 +1454,12 @@ async function startRec() {
   document.body.classList.add("recording");
   dirty = true; updateUI();
 }
+// A metronome click at audio-clock time `at` (the first of a bar higher).
+function metClick(at, accent) {
+  const sr = ctx.sampleRate, len = Math.round(sr * 0.035), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0), f = accent ? 2000 : 1400;
+  for (let i = 0; i < len; i++) d[i] = Math.sin(2 * Math.PI * f * i / sr) * Math.exp(-i / (sr * 0.006)) * 0.7;
+  const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(at);
+}
 async function stopRec() {
   if (!rec || rec.stopping) return;
   const r = rec; r.stopping = true;
@@ -1358,16 +1471,22 @@ async function stopRec() {
   document.body.classList.remove("recording");
   if (!micNeeded()) closeMic();
   const t = r.track;
-  if (t.length < t.sr * 0.25) { toast("Too short to keep."); rebuild(); fit(); updateUI(); return; }
   let data = t.data.slice(0, t.length), markers = r.markers;
-  if (r.others.length && r.capFrame != null) {
+  let measured = null;
+  if (r.countEnd && r.capFrame != null) {
+    measured = calibMeasure([data], r.capFrame, t.sr, r.countEnd - 4 * r.beat, 4, r.beat);
+    if (measured != null) { r.lat = measured / 1000; LS.set("calib", { ms: measured, at: Date.now() }); sessionStorage.setItem("jm-calib", "1"); }
+  }
+  if (r.playT != null && r.capFrame != null) {
     // sample 0 of the new track = what the mic heard when the others' start reached your ears, played back in time
     const shift = Math.round((r.playT + r.lat) * t.sr - r.capFrame);
     if (shift > 0) data = data.slice(Math.min(shift, data.length - 1));
     else if (shift < 0) { const d = new Float32Array(data.length - shift); d.set(data, -shift); data = d; }
     markers = markers.map(m => m - shift).filter(m => m >= 0 && m < data.length);
-    toast(`Lined up with the other tracks (${Math.round(shift / t.sr * 1000)} ms)`);
+    if (r.others.length) toast(`Lined up with the other tracks (delay ${Math.round(r.lat * 1000)} ms` +
+      (r.countEnd ? (measured != null ? ", measured from the count-in)" : "; count-in not heard, last calibration used)") : ")"));
   }
+  if (data.length < t.sr * 0.25) { toast("Too short to keep."); rebuild(); fit(); updateUI(); return; }
   const tgt = r.target && takes.find(x => x.id === r.target.id);
   if (tgt) await fillTake(tgt, data, t.sr, markers);
   else await createTake(data, t.sr, null, markers);
@@ -1477,7 +1596,7 @@ let nWorker = null, nJob = 0;
 function killWorker() { if (nWorker) { nWorker.terminate(); nWorker = null; } }
 function processNoise() {
   if (!take || !take.length) return;
-  const amt = take.knobs.noise, tk = take, au = audio;
+  const amt = K().noise, tk = take, au = audio;
   if (amt <= 0) {
     nJob++; killWorker(); $("nstat").textContent = ""; noiseProgress(null);
     if (au.proc !== au.raw) { au.proc = au.raw; au.procAmt = 0; rebuild(); }
@@ -1563,7 +1682,8 @@ async function openTake(id) {
 function openTakeData(t, raw) {
   stopPlayback(false); nJob++; killWorker(); $("nstat").textContent = ""; noiseProgress(null);
   t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
-  take = t; audio = { raw, proc: t.knobs.noise > 0 ? null : raw, procAmt: t.knobs.noise > 0 ? -1 : 0 };
+  const nz = knobsOf(t).noise;
+  take = t; audio = { raw, proc: nz > 0 ? null : raw, procAmt: nz > 0 ? -1 : 0 };
   LS.set("last", rootOf(t).id);
   undoStack = []; redoStack = []; sel = null; playhead = 0; bypass = false;
   viewMode = "edit"; $("tl").classList.remove("orig");
@@ -1683,10 +1803,12 @@ const calibPanel = () => !!(MOBILE.matches && isMulti() && take && (!take.length
 function updateCalib() {
   const el = $("calib"), show = calibPanel() && !rec;
   el.hidden = !show; if (!show) return;
-  const key = (calibRunning ? "run" : calibDone() ? "done" : "need") + ((LS.get("calib", null) || {}).ms || "");
+  const ci = LS.get("countIn", false);
+  const key = (calibRunning ? "run" : ci ? "count" : calibDone() ? "done" : "need") + ((LS.get("calib", null) || {}).ms || "");
   if (el.dataset.k === key) return;
   el.dataset.k = key;
   if (calibRunning) el.innerHTML = "<b>Listening…</b><span>Keep quiet for a few seconds.</span>";
+  else if (ci) el.innerHTML = "<b>Tap ● to record</b><span>The count-in clicks line this track up with the others: keep the volume up so the mic hears them.</span>";
   else if (calibDone()) {
     el.innerHTML = `<b>Delay ${LS.get("calib").ms} ms</b><span>Tap ● to record. The other tracks play along.</span><button class="link" id="btnCalib">Calibrate again</button>`;
   } else {
@@ -1726,7 +1848,7 @@ async function calibrate() {
   updateUI();
 }
 // The delay to each click: where the mic first gets loud within the 0.6 s after it was played (the median of them).
-function calibMeasure(chunks, capFrame, sr, t0, N, GAP) {
+function calibMeasure(chunks, capFrame, sr, t0, N, GAP, win = 0.6) {
   if (capFrame == null) return null;
   let n = 0; for (const c of chunks) n += c.length;
   const x = new Float32Array(n); let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; }
@@ -1735,7 +1857,7 @@ function calibMeasure(chunks, capFrame, sr, t0, N, GAP) {
   for (let i = Math.max(0, at(t0 - 0.4)); i < Math.min(n, at(t0)); i++) { ns += x[i] * x[i]; nn++; }
   const noise = nn ? Math.sqrt(ns / nn) : 0, out = [];
   for (let k = 0; k < N; k++) {
-    const a = at(t0 + k * GAP), b = Math.min(n, a + Math.round(0.6 * sr));
+    const a = at(t0 + k * GAP), b = Math.min(n, a + Math.round(Math.min(win, GAP * 0.9) * sr));
     if (a < 0 || a >= n) continue;
     let m = 0; for (let i = a; i < b; i++) m = Math.max(m, Math.abs(x[i]));
     if (m < Math.max(noise * 6, 0.01)) continue;
@@ -1746,6 +1868,25 @@ function calibMeasure(chunks, capFrame, sr, t0, N, GAP) {
   const med = out[Math.floor(out.length / 2)], near = out.filter(v => Math.abs(v - med) < 0.006);
   if (near.length < 3) return null;
   return Math.round(near.reduce((p, q) => p + q, 0) / near.length * 1000);
+}
+// Delete on an empty track (2 or later; track 1 is the take in the list) removes the track.
+const canDeleteTrack = () => !!(MOBILE.matches && !rec && take && take.parent && proj && (!take.length || !take.kept.length));
+async function deleteTrack() {
+  if (!canDeleteTrack()) return;
+  const t = take, root = rootOf(t), ids = projIds(root), i = ids.indexOf(t.id);
+  if (t.length && !confirm(`Delete ${t.name}? Its deleted audio can't be brought back after this.`)) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  root.tracks = (root.tracks || []).filter(x => x !== t.id);
+  tx("meta", "readwrite", s => s.put(root)).catch(() => {});
+  tx("meta", "readwrite", s => s.delete(t.id)).catch(() => {});
+  tx("audio", "readwrite", s => s.delete(t.id)).catch(() => {});
+  takes = takes.filter(x => x.id !== t.id);
+  resetLane(proj.data.get(t.id)); proj.data.delete(t.id);
+  // open the track above it (track 1 at worst)
+  const next = proj.data.get(ids[Math.max(0, i - 1)]) || proj.data.get(root.id);
+  proj.collapsed = false;
+  if (next) openTakeData(next.t, next.raw);
+  else openTake(root.id);
 }
 // A long press on the open track's strip hides / shows its waveform.
 function toggleCollapsed() {
@@ -1768,6 +1909,7 @@ function selectTrack(id) {
 }
 function addTrack() {
   if (rec || !take) return;
+  if (!LS.get("multitrack", false)) { toast("Multitrack must be enabled in the settings"); return; }
   saveNow();
   const root = rootOf(take);
   const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), parent: root.id,
@@ -1787,10 +1929,10 @@ function otherSources(lp) {
     if (id === take.id) continue;
     const d = proj.data.get(id); if (!d) continue;
     const tr = laneTrack(d); if (!tr.length) continue;
-    const L = Math.max(tr.length, Math.ceil(D * tr.sr));
-    if (!d.ab || d.ab.length !== L) { d.ab = ctx.createBuffer(1, L, tr.sr); d.ab.copyToChannel(tr.data.subarray(0, tr.length), 0); }
+    const off = knobsOf(d.t).offset || 0;
+    if (!d.ab || d.ab.len0 !== Math.ceil(D * tr.sr) || d.ab.off !== off) d.ab = offsetBuffer(tr, off);
     if (!d.chain) {
-      d.chain = buildChain(ctx); setChain(d.chain, Object.assign({}, KNOB_DEFAULTS, d.t.knobs), false, true, ctx);
+      d.chain = buildChain(ctx); setChain(d.chain, knobsOf(d.t), false, true, ctx);
       d.chain.vol.gain.value = muted ? 0 : (volume / 100) ** 2;
     }
     const s = ctx.createBufferSource(); s.buffer = d.ab; s.connect(d.chain.input);
@@ -2192,7 +2334,7 @@ function encodeWav(chans, sr) {
 }
 // The edited take through the sound settings, rendered offline at outSr: [L, R], peak-normalized.
 async function renderMix(outSr) {
-    const sr = take.sr, k = take.knobs, data = renderEdited(audio.proc || audio.raw, take.kept, sr);
+    const sr = take.sr, k = K(), data = renderEdited(audio.proc || audio.raw, take.kept, sr);
     const len = Math.ceil(data.length * outSr / sr), tail = Math.round(outSr * (k.studio > 0 || k.reverb > 0 ? 2.6 : 0.05));
     const oc = new OfflineAudioContext(2, len + tail, outSr), n = buildChain(oc);
     setChain(n, k, false, true, oc);
@@ -2262,7 +2404,7 @@ async function exportMix(format = exportFormat) {
   if (format === "all") return saveTakeFile();
   if (!take || !take.length || rec) return;
   if (!take.kept.length) { toast("Nothing left to export: everything is deleted."); return; }
-  if (take.knobs.noise > 0 && audio.procAmt !== take.knobs.noise) { toast("Still cleaning up the noise. Try again in a moment."); return; }
+  if (K().noise > 0 && audio.procAmt !== K().noise) { toast("Still cleaning up the noise. Try again in a moment."); return; }
   toast("Exporting…", 120000);
   try {
     const name = fileName(take.name);
@@ -2286,16 +2428,22 @@ function closeMenu() { $("expMenu").classList.remove("open"); }
 
 // ---------- knobs ----------
 const KNOBS = {
-  noise:  { short: "Reduces noise", label: "Noise",  min: 0,   max: 100, step: 1,   wheel: 2,   fmt: v => v ? v + "%" : "Off",
-            tip: "Turns down steady hiss and hum (learned from the quietest parts of the take)" },
-  lows:   { short: "Adjusts warmth and boom", label: "Lows",   min: -12, max: 12,  step: 0.5, wheel: 0.5, bipolar: true, fmt: v => (v > 0 ? "+" : "") + v + " dB",
-            tip: "Warmth and boom (below about 200 Hz)" },
   highs:  { short: "Adjusts sparkle and brightness", label: "Highs",  min: -12, max: 12,  step: 0.5, wheel: 0.5, bipolar: true, fmt: v => (v > 0 ? "+" : "") + v + " dB",
             tip: "Sparkle and string noise (above about 3.5 kHz)" },
+  lows:   { short: "Adjusts warmth and boom", label: "Lows",   min: -12, max: 12,  step: 0.5, wheel: 0.5, bipolar: true, fmt: v => (v > 0 ? "+" : "") + v + " dB",
+            tip: "Warmth and boom (below about 200 Hz)" },
   reverb: { short: "Adds room sound", label: "Reverb", min: 0,   max: 100, step: 1,   wheel: 2,   fmt: v => v ? v + "%" : "Off",
             tip: "Room sound: how much of the recording rings on in a room (adds to Studio's own touch of room)" },
   studio: { short: "Polishes the sound", label: "Studio", min: 0,   max: 100, step: 1,   wheel: 2,   fmt: v => v ? v + "%" : "Dry",
             tip: "Polish: evens out loud and soft notes, cleans up the low mids, adds presence, air and a room" },
+  noise:  { short: "Reduces noise", label: "Noise",  min: 0,   max: 100, step: 1,   wheel: 2,   fmt: v => v ? v + "%" : "Off",
+            tip: "Turns down steady hiss and hum (learned from the quietest parts of the take)" },
+  volume: { short: "Adjusts this track's loudness", extra: true, label: "Volume", min: -12, max: 12, step: 0.5, wheel: 0.5, bipolar: true,
+            fmt: v => (v > 0 ? "+" : "") + v + " dB", tip: "This track's loudness" },
+  pan:    { short: "Places this track left or right", extra: true, label: "Stereo", min: -100, max: 100, step: 1, wheel: 2, bipolar: true,
+            fmt: v => v === 0 ? "Centre" : (v < 0 ? "L " : "R ") + Math.abs(v), tip: "Where this track sits, left to right" },
+  offset: { short: "Shifts this track earlier or later", extra: true, label: "Offset", min: -250, max: 250, step: 1, wheel: 2, bipolar: true,
+            fmt: v => (v > 0 ? "+" : "") + v + " ms", tip: "Moves this track earlier (−) or later (+) against the other tracks" },
 };
 const knobEls = {};
 function arc(a0, a1, r = 40) {
@@ -2324,6 +2472,7 @@ function updateSoundSum() {   // the collapsed panel (phones): the settings that
 }
 // Phones: the knob button in the play bar opens and closes the sound panel.
 function setSoundOpen(open) {
+  if (open && !$("settings").hidden) { $("settings").hidden = true; $("btnSettings").setAttribute("aria-pressed", false); }
   $("sound").classList.toggle("collapsed", !open);
   $("btnKnobs").setAttribute("aria-pressed", open);
   dirty = true;
@@ -2340,15 +2489,94 @@ function setSoundOpen(open) {
   $("btnKnobs").addEventListener("click", () => { if (held) { held = 0; return; } setSoundOpen($("sound").classList.contains("collapsed")); });
   box.addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault(); });   // no long-press menu
 })();
+// ---------- settings (phones: the gear at the right of the play bar) ----------
+function setSettingsOpen(open) {
+  $("settings").hidden = !open; $("btnSettings").setAttribute("aria-pressed", open);
+  if (open) { renderSettings(); setSoundOpen(false); }   // one panel at a time
+  dirty = true;
+}
+function renderSettings() {
+  $("setMulti").checked = LS.get("multitrack", false);
+  $("setScopeRow").hidden = !$("setMulti").checked;
+  for (const b of $("setScope").children) b.classList.toggle("on", b.dataset.v === LS.get("knobScope", "track"));
+  $("setMore").checked = LS.get("moreKnobs", false);
+  $("setCount").checked = LS.get("countIn", false);
+  $("setBpmRow").hidden = !$("setCount").checked;
+  $("setBpm").value = clamp(LS.get("bpm", 100), 40, 240);
+}
+(() => {
+  $("btnSettings").addEventListener("click", () => setSettingsOpen($("settings").hidden));
+  $("setMulti").addEventListener("change", e => { LS.set("multitrack", e.target.checked); renderSettings(); });
+  $("setCount").addEventListener("change", e => { LS.set("countIn", e.target.checked); renderSettings(); });
+  $("setMore").addEventListener("change", e => { LS.set("moreKnobs", e.target.checked); renderSettings(); knobPages(); });
+  for (const b of $("setScope").children) b.addEventListener("click", () => {
+    LS.set("knobScope", b.dataset.v); renderSettings();
+    if (proj) for (const d of proj.data.values()) if (d.chain) setChain(d.chain, knobsOf(d.t), false, false, ctx);
+    if (take) { setKnobUI(); applyKnobs(false); processNoise(); }
+  });
+  const setBpm = v => { LS.set("bpm", clamp(Math.round(v) || 100, 40, 240)); renderSettings(); };
+  $("setBpm").addEventListener("change", e => setBpm(+e.target.value));
+  $("bpmDown").addEventListener("click", () => setBpm(LS.get("bpm", 100) - 1));
+  $("bpmUp").addEventListener("click", () => setBpm(LS.get("bpm", 100) + 1));
+})();
+// Phones: the knobs in rows of 4, one row on show; ▲ ▼ at the right (or a swipe up / down on them) change row.
+let kRow = 0;
+function knobPages() {
+  const more = LS.get("moreKnobs", false);
+  $("sound").classList.toggle("more", more);
+  const n = Object.keys(KNOBS).filter(k => more || !KNOBS[k].extra).length;
+  setKRow(kRow);
+  $("kpager").hidden = n <= 4;
+}
+function setKRow(i) {
+  const n = Object.keys(KNOBS).filter(k => LS.get("moreKnobs", false) || !KNOBS[k].extra).length, rows = Math.ceil(n / 4);
+  kRow = ((i % rows) + rows) % rows;   // round and round: past the last row comes the first
+  $("knobs").style.setProperty("--krow", kRow);
+  const P = $("kPill");
+  if (P.children.length !== rows) P.innerHTML = "<i></i>".repeat(rows);
+  [...P.children].forEach((x, j) => x.classList.toggle("on", j === kRow));
+}
+(() => {
+  $("kUp").addEventListener("click", () => setKRow(kRow - 1));
+  $("kDown").addEventListener("click", () => setKRow(kRow + 1));
+  // a swipe on the pill: the knobs follow the finger, and on letting go the next row (swiped up) or the one
+  // before (swiped down) slides in; a short one springs back
+  let y0 = null, dy = 0, swiped = false;
+  const K = $("knobs");
+  const rows = () => Math.ceil(Object.keys(KNOBS).filter(k => LS.get("moreKnobs", false) || !KNOBS[k].extra).length / 4);
+  $("kpager").addEventListener("pointerdown", e => { y0 = e.clientY; dy = 0; swiped = false; });
+  $("kpager").addEventListener("pointermove", e => {
+    if (y0 == null) return;
+    dy = e.clientY - y0;
+    if (!swiped && Math.abs(dy) < 6) return;
+    swiped = true; K.classList.add("dragging");
+    // past the first or last row it pulls less (the next row there is the one round the other side)
+    const edge = (dy > 0 && kRow === 0) || (dy < 0 && kRow === rows() - 1);
+    K.style.setProperty("--kdrag", clamp(edge ? dy * 0.35 : dy, -96, 96) + "px");
+  });
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null; K.classList.remove("dragging"); K.style.setProperty("--kdrag", "0px");
+    if (swiped && Math.abs(dy) > 28) setKRow(kRow + (dy < 0 ? 1 : -1));
+  };
+  $("kpager").addEventListener("pointerup", end);
+  $("kpager").addEventListener("pointercancel", end);
+  $("kpager").addEventListener("click", e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
+})();
 let noiseTimer = null;
 function setKnob(key, v, settle) {
   const d = KNOBS[key];
   v = clamp(Math.round(v / d.step) * d.step, d.min, d.max); v = Math.round(v * 100) / 100;
   if (bypass) toggleBypass(false);
-  if (K()[key] !== v) {
-    K()[key] = v; drawKnob(key);
+  const home = knobHome(key);
+  if (home[key] !== v) {
+    home[key] = v; drawKnob(key);
     if (key !== "noise") applyKnobs(false);
-    if (take) saveSoon(); else LS.set("knobs", looseKnobs);
+    if (key === "offset" && playing && playsAll()) play(curPos());   // the tracks move against each other
+    if (take) {
+      saveSoon();
+      const r = rootOf(take); if (r !== take && home === r.knobs) tx("meta", "readwrite", s => s.put(r)).catch(() => {});   // all tracks: track 1 keeps them
+    } else LS.set("knobs", looseKnobs);
   }
   if (key === "noise") { clearTimeout(noiseTimer); if (settle) noiseTimer = setTimeout(processNoise, settle === true ? 0 : settle); }
 }
@@ -2366,10 +2594,9 @@ function hideKnobTip(ms) {
   clearTimeout(knobTipHide); knobTipHide = setTimeout(() => t.classList.remove("show"), ms);
 }
 function buildKnobs() {
-  const box = $("knobs");
   for (const key in KNOBS) {
-    const d = KNOBS[key], el = document.createElement("div");
-    el.className = "knob " + key; el.tabIndex = 0; el.title = d.tip + ". Drag up/down, double-click to reset.";
+    const d = KNOBS[key], el = document.createElement("div"), box = $("knobs");
+    el.className = "knob " + key + (d.extra ? " extra" : ""); el.tabIndex = 0; el.title = d.tip + ". Drag up/down, double-click to reset.";
     el.setAttribute("role", "slider"); el.setAttribute("aria-label", d.label);
     el.setAttribute("aria-valuemin", d.min); el.setAttribute("aria-valuemax", d.max);
     el.innerHTML = `<svg viewBox="0 0 100 100"><path class="trk" d="${arc(-135, 135)}"/><path class="val"/>` +
@@ -2397,7 +2624,7 @@ function buildKnobs() {
       else if (e.key === "Home" || e.key === "End") { setKnob(key, e.key === "Home" ? d.min : d.max, 500); e.preventDefault(); e.stopPropagation(); }
     });
   }
-  setKnobUI();
+  setKnobUI(); knobPages();
 }
 
 // ---------- UI state ----------
@@ -2420,7 +2647,8 @@ function updateUI() {
   $("btnUndo").disabled = !ed || !undoStack.length; $("btnRedo").disabled = !ed || !redoStack.length;
   $("btnKeep").disabled = $("btnRestore").disabled = !has || !sel;
   $("btnSplit").disabled = !has;
-  $("btnTrash").disabled = !has || (!sel && liveSelSplit() == null);
+  $("btnTrash").disabled = !(canDeleteTrack() || (has && (sel || liveSelSplit() != null)));
+  $("btnTrash").title = canDeleteTrack() ? "Delete this empty track" : "Delete the selection (Delete)";
   $("btnMark").disabled = !has && !rec;
   $("btnZoomOut").disabled = $("btnZoomIn").disabled = $("btnFit").disabled = !has;
   $("btnOrig").disabled = !ed; $("btnOrig").classList.toggle("on", viewMode === "orig");
@@ -2729,6 +2957,7 @@ on("addTrack", addTrack);
 on("btnNew", () => { newTake(); setDrawer(false); });
 // Phones: the edit buttons get a panel of their own above the timeline; elsewhere they sit inside it.
 function placeTools() {
+  // "More knobs": under the knobs on phones, at the top of the side column elsewhere
   const tools = document.querySelector(".tools"), card = $("toolsCard");
   if (MOBILE.matches) card.appendChild(tools); else $("tl").prepend(tools);
   card.hidden = !MOBILE.matches;

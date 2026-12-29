@@ -34,6 +34,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
 - `recorder.html`: recorder / editor ("● Record" next to Tab editor in the tab viewer). Self-contained, nothing uploaded.
   Records the mic raw (browser echo cancellation / noise suppression / auto gain off) via an AudioWorklet; takes live in
   IndexedDB `jm-recorder`. Edits are non-destructive: `kept` source ranges (6 ms crossfades), splits, markers; undo.
+  Settings "More knobs" (LS `moreKnobs`; desktop always shows them) adds Volume (±12 dB), Stereo (pan) and Offset (±250 ms): always the open track's own
+  (`TRACK_KEYS`, also with Knobs adjust All tracks); volume and stereo play and export, Offset shifts the track when tracks play together.
   Knobs: Noise (spectral reduction in a worker, profile from the quietest frames), Lows, Highs, Studio (macro: low cut,
   EQ, compression, room reverb), applied on playback and on export (WAV, or MP3 via `data/vendor/lame.min.js`:
   lamejs 1.2.1 from npm, LGPL, credited in the export menu).
@@ -50,6 +52,15 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
+  Knob order: Highs, Lows, Reverb, Studio, then Noise, Volume, Stereo, Offset. Phones: rows of 4, one on show; a knob-sized control
+  at the right (a pill with a segment per row, the one on show gold; top half up, bottom half down, or a swipe up / down
+  on it) changes row, round and round (`setKRow`, a CSS transform; knobs turn with an up / down drag).
+  Settings (phones): gear button at the right of the play bar (mirrors the knob button; one panel open at a time).
+  Multitrack switch (LS `multitrack`, off: "+ Add track" says it must be enabled; existing tracks still show),
+  Knobs adjust This track / All tracks (LS `knobScope`; all = track 1's knobs for every track, `knobsOf`),
+  Count-in (LS `countIn`, `bpm`): 4 clicks played while already recording, the take starts on the next beat (big 1-4 on
+  screen). The clicks are found in the recording (`calibMeasure`) to measure that take's delay (saved as the calibration);
+  not heard: the last calibration. With Count-in on, the Calibrate step isn't required.
   More tracks (phones only, a first try): "+ Add track" under the timeline adds an empty track (a take with `parent`,
   listed in the take's `tracks`, not in the list); ● records into the open empty track while the others play along
   (lined up on stop: the others start at a scheduled audio-clock time, the worklet reports the frame of its first
@@ -57,7 +68,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Calibrate panel over its waveform, needed once per visit before ● works there (sessionStorage `jm-calib`): 5 clicks
   0.7 s apart straight to the output, the mic's first loud point after each (`calibMeasure`, median); the ms are kept
   (LS `calib`) and used instead of the reported latency.. Other tracks are strips; long press on one opens it, long press on the open track's strip
-  hides / shows its waveform. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
+  hides / shows its waveform. Delete on an empty track 2+ (no audio or all deleted) removes the track (`deleteTrack`) and opens the one above. With more than one track the waveform is a fifth shorter and a label over Play says what it plays:
   "Play Selected Track" (default) or, after a long press on Play, "Play All Tracks" (also while the open track's
   waveform is hidden). Playing all mixes them (each its own knobs, no noise cleanup); export is still the open track only.
   The sound panel starts hidden on phones: the knob button at the left of the play bar shows/hides it.
