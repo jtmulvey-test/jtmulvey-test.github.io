@@ -48,6 +48,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Edit buttons: Keep only, Restore, Split, then a trash button (deletes the selection, like Delete; there is no Cut button).
   Deleting everything is allowed: the take is empty until Undo or Show cuts (export refuses); ● then records into it
   (replacing its audio), as into an empty take or new track. No selection text under the timeline.
+  The input meter holds a line at the loudest level since the last ● (`meterMax`); on phones it sits just above the play bar.
   Long press on a phone knob shows a short tip (`short` in `KNOBS`). ● with something on the timeline asks first (`askRecord`, `showAsk` menu): New take (opens an empty one), Re-record this
   take/track (clears `kept`, undoable), and on phones Add a track (turns Multitrack on if needed); each then waits for ● again.
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons

@@ -160,6 +160,8 @@
   .meter b { position: absolute; left: 0; top: 0; bottom: 0; width: 0;
     background: linear-gradient(90deg, #5cc46a 0, #5cc46a 72%, #e0c04a 86%, #e5484d 100%) 0 0 / 120px 100% no-repeat; }
   .meter.off { opacity: .4; }
+  .meter i { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -1px; left: 0; background: rgba(255,255,255,.4); display: none; }   /* the loudest so far */
+  .meter i.on { display: block; }
   .clip { width: 10px; height: 10px; border-radius: 50%; background: #3b2224; }
   .clip.on { background: var(--rec); box-shadow: 0 0 8px var(--rec); }
   select { height: 36px; border-radius: 999px; background: var(--surface); border: 0; padding: 0 12px;
@@ -264,7 +266,7 @@
     .item { padding: 9px 4px 9px 16px; }
     .item .del { opacity: 1; width: 42px; height: 42px; }
 
-    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(88px + env(safe-area-inset-bottom)); gap: 10px; }
+    main { padding: calc(6px + env(safe-area-inset-top)) 10px calc(100px + env(safe-area-inset-bottom)); gap: 10px; }
     .top { gap: 4px; }
     .hamb { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
@@ -291,8 +293,9 @@
       column-gap: 36px; align-items: center; justify-items: center; }
     .transport .input { display: contents; }
     #btnLevel, #clip, #device, #btnMon, #btnLoop, .vol { display: none; }
-    .meter { position: absolute; top: 1px; left: 24px; right: 24px; width: auto; height: 3px; border-radius: 2px; }
-    .meter b { background-size: calc(100vw - 68px) 100%; }
+    /* over the bar, outside it */
+    .meter { position: absolute; bottom: calc(100% + 6px); left: 8px; right: 8px; width: auto; height: 6px; border-radius: 3px; background: #2a2e34; }
+    .meter b { background-size: calc(100vw - 36px) 100%; }
     .meter.off { visibility: hidden; }
     .transport .time { display: none; }
     #btnStart { grid-area: start; width: 44px; height: 44px; }
@@ -370,7 +373,7 @@
     .play-mode { display: none; }
     body.multi .play-mode { display: block; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
       font-size: 11.5px; color: var(--muted); white-space: nowrap; pointer-events: none; }
-    body.multi main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+    body.multi main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
     #btnPlay { -webkit-touch-callout: none; user-select: none; }
     .tl.noaudio:not(.collapsed) #ov { display: none; }   /* nothing to show: the "Tap ● to record" text sits in the middle of the card */
     .tl.collapsed #ov { margin-top: 0; }
@@ -490,7 +493,7 @@
       <div class="input">
         <button class="round" id="btnLevel" title="Check the input level without recording" aria-label="Check the input level">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button>
-        <div class="meter off" id="meter" title="Input level"><b id="meterBar"></b></div>
+        <div class="meter off" id="meter" title="Input level (the line: the loudest since recording started)"><b id="meterBar"></b><i id="meterPeak"></i></div>
         <span class="clip" id="clip" title="Lights up when the input clips: turn it down"></span>
         <select id="device" title="Microphone"><option value="">Default microphone</option></select>
         <button class="round" id="btnMon" title="Hear myself: plays the mic through the sound settings while you play (headphones only)" aria-label="Hear myself">
@@ -1458,7 +1461,7 @@ async function startRec() {
   mic.node.connect(node);
   // an empty take ("New recording", a new track) or one with everything deleted gets this recording
   r.target = take && (!take.length || !take.kept.length) ? take : null;
-  rec = r; sel = null;
+  rec = r; sel = null; resetMeterMax();
   // more tracks: they play along, starting at a known moment on the audio clock, so the new track can be lined up with them;
   // count-in (Settings): 4 clicks first, and the recording starts on the beat after them
   r.others = otherSources(null);
@@ -1568,7 +1571,8 @@ async function toggleMonitor() {
   }
   updateUI();
 }
-let meterVal = 0, clipUntil = 0;
+let meterVal = 0, clipUntil = 0, meterMax = 0;   // meterMax: the loudest since the last ● (or since the mic opened), held as a line
+function resetMeterMax() { meterMax = 0; $("meterPeak").classList.remove("on"); }
 function meter() {
   const bar = $("meterBar");
   if (!mic) { if (bar.style.width !== "0%") bar.style.width = "0%"; $("clip").classList.toggle("on", performance.now() < clipUntil); return; }
@@ -1578,6 +1582,10 @@ function meter() {
   meterVal = Math.max(pk, meterVal * 0.9);
   const db = 20 * Math.log10(meterVal + 1e-9);
   bar.style.width = clamp((db + 60) / 60 * 100, 0, 100).toFixed(1) + "%";
+  if (pk > meterMax && pk > 0.001) {
+    meterMax = pk; const P = $("meterPeak");
+    P.style.left = clamp((20 * Math.log10(pk) + 60) / 60 * 100, 0, 100).toFixed(1) + "%"; P.classList.add("on");
+  }
   $("clip").classList.toggle("on", performance.now() < clipUntil);
 }
 
