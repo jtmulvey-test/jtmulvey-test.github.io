@@ -431,7 +431,7 @@
   .app.focus.metro-pop:not(.focus-side) .metro #bpmDown { order: 3; }
 
   /* Narrow screens: the sidebar overlays the tab instead of squeezing it. */
-  .scrim, #barMetro, .collapse, .fab, .head-rec { display: none; }
+  .scrim, #barMetro, .collapse, .fab, .head-rec, .card-title.fold { display: none; }
   /* Download: a round icon at the right of the header row (Tab editor on the left); faded until a tab is open. */
   .head-pdf { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--muted); }
   .head-pdf:hover { color: var(--text); background: var(--hover); }
@@ -458,7 +458,7 @@
     /* Download sits at the end of the search row; while searching, the box widens over it. */
     .chip.play, .app.show-player.has-play .player { display: none; }
     /* The recorder's ● and Download: filled circles the size of the chips below, on the same grid
-       (● above the metronome, Download above the tuner). ● is a text link on desktop. */
+       (Download above Dark pages). ● is a text link on desktop. */
     .head-rec, .head-pdf { order: 1; display: grid; place-items: center; flex: none; width: 42px; height: 42px;
       overflow: hidden; border: 1px solid #454b53; border-radius: 50%; background: var(--panel-2); color: var(--text);
       transition: width .15s ease, opacity .15s ease; }
@@ -474,11 +474,24 @@
     .chip { height: 42px; font-size: 14px; }
     .chip.ic { width: 42px; }
     .chip.ic .ico { width: 22px; height: 22px; }
+    /* Tuner and Metronome: no chips; two pills under the list instead, opened by tapping their name
+       (the same show-tuner / show-metro switches as the chips on desktop). */
+    .chip:has(#showMetro), .chip:has(#showTuner) { display: none; }
+    .app .metro, .app:not(.show-metro) .metro, .app:not(.show-tuner) .tuner { display: flex !important; }
+    .app:not(.show-metro) .metro > :not(.fold), .app:not(.show-tuner) .tuner > :not(.fold) { display: none; }
+    .app:not(.show-metro) .metro, .app:not(.show-tuner) .tuner { padding-top: 0; padding-bottom: 0; }
+    .tuner, .metro { flex-shrink: 0; margin-top: 6px; padding-top: 0; }
+    .card-title.fold, .metro button.card-title.fold { display: flex; flex: 0 0 auto; width: calc(100% + 28px); height: 42px;
+      margin: 0 -14px; padding: 0 18px; border-radius: 20px; background: none; color: var(--text);
+      font-size: 14px; font-weight: 600; touch-action: manipulation; }
+    .app.show-metro .metro .fold, .app.show-tuner .tuner .fold { margin-bottom: -4px; }
+    .app:not(.show-metro) .metro .chev, .app:not(.show-tuner) .tuner .chev { margin-top: 0; transform: rotate(-45deg); }
     .tn-edit select { height: 40px; font-size: 16px; }   /* 16px: iPhones don't zoom in on it */
     .chip:not(.ic) { min-width: 0; padding: 0 6px; }
     .item { min-height: 43px; font-size: 16px; }
     .item .star { width: 40px; height: 40px; font-size: 22px; opacity: .45; }
     .metro input { font-size: 16px; }
+    .metro .bpm-step { flex: 1 1 36px; max-width: 62px; }   /* shrink on narrow phones, so play stays on this row */
 
     /* No title bar on phones: the tab gets the whole screen, with a floating ☰ to open the list. */
     .bar { display: none; }
@@ -542,6 +555,7 @@
     <div class="divider"></div>
     <div class="list" id="list"></div>
     <div class="tuner" id="tuner">
+      <button class="card-title fold" id="tunerHead" aria-expanded="false">Tuner<span class="chev" aria-hidden="true"></span></button>
       <div class="tn-top">
         <button id="btnMic" class="tn-mic" title="Start / stop listening" aria-label="Start or stop the microphone">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
@@ -625,6 +639,7 @@
       </div>
     </div>
     <div class="metro">
+      <button class="card-title fold" id="metroHead" aria-expanded="false">Metronome<span class="chev" aria-hidden="true"></span></button>
       <button id="bpmDown" class="bpm-step" title="5 BPM slower" aria-label="5 BPM slower"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
       <input id="bpm" type="number" min="30" max="300" step="5" value="100" title="Metronome tempo"> <span class="bpm-label">BPM</span>
       <button id="bpmUp" class="bpm-step" title="5 BPM faster" aria-label="5 BPM faster"><svg class="pm" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M6 1.5v9"/></svg></button>
@@ -1138,15 +1153,17 @@ document.addEventListener("keydown", (e) => {
   $("helpToggle").onclick = () => setHelp(!help.classList.contains("open"));
 }
 
-// ---------- metronome chip ----------
+// ---------- metronome chip (desktop) / pill (phones) ----------
 // Off hides the metronome (stopping it if it's playing). Remembered in this browser.
 function setMetroShown(on) {
   app.classList.toggle("show-metro", on);
   $("showMetro").checked = on;
+  $("metroHead").setAttribute("aria-expanded", on);
   localStorage.setItem("showMetronome", on ? "1" : "0");
   if (!on && $("btnMetro").classList.contains("on")) $("btnMetro").click();
 }
 $("showMetro").addEventListener("change", (e) => setMetroShown(e.target.checked));
+$("metroHead").onclick = () => setMetroShown(!app.classList.contains("show-metro"));   // phones: the pill
 
 // ---------- metronome ----------
 // Clicks are scheduled on the Web Audio clock a little ahead of time, so they stay steady.
@@ -1563,10 +1580,12 @@ let setTunerShown;
   setTunerShown = (on) => {
     app.classList.toggle("show-tuner", on);
     $("showTuner").checked = on;
+    $("tunerHead").setAttribute("aria-expanded", on);
     if (on) start();
     else { resumeMic = false; stopTone(false); if (timer || stream) stop(); }
   };
   $("showTuner").addEventListener("change", (e) => setTunerShown(e.target.checked));
+  $("tunerHead").onclick = () => setTunerShown(!app.classList.contains("show-tuner"));   // phones: the pill
   idle("Tap the mic to listen.");
 }
 
