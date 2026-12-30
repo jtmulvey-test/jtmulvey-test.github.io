@@ -267,6 +267,7 @@
     aside { position: fixed; top: 0; bottom: 0; left: 0; z-index: 9; width: var(--sidebar-w); max-height: none;
       border: 0; transform: translateX(-102%); transition: transform .2s ease; padding-top: env(safe-area-inset-top); }
     .app.drawer aside { transform: none; box-shadow: 6px 0 24px rgba(0,0,0,.5); }
+    .links a[href="tab-editor.html"] { display: none; }   /* the tab editor is desktop only */
     .scrim { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.5);
       opacity: 0; pointer-events: none; transition: opacity .2s; }
     .app.drawer .scrim { opacity: 1; pointer-events: auto; }
