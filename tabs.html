@@ -455,18 +455,15 @@
     .help, .home-links .home { display: none; }
     .home-links { align-items: center; flex-wrap: nowrap; padding: 8px 12px 4px 6px; gap: 6px; }
     .home-links .search { order: 0; flex: 1 1 auto; min-width: 0; padding: 0; }
-    /* Download sits at the end of the search row; while searching, the box widens over it. */
     .chip.play, .app.show-player.has-play .player { display: none; }
-    /* The recorder's ● and Download: filled circles the size of the chips below, on the same grid
-       (Download above Dark pages). ● is a text link on desktop. */
-    .head-rec, .head-pdf { order: 1; display: grid; place-items: center; flex: none; width: 42px; height: 42px;
-      overflow: hidden; border: 1px solid #454b53; border-radius: 50%; background: var(--panel-2); color: var(--text);
-      transition: width .15s ease, opacity .15s ease; }
+    /* The recorder's ● and Download: at the end of the chips row (placeDownload moves Download there),
+       the same circles as the chips. ● is a text link on desktop. */
+    .head-rec, .head-pdf { display: grid; place-items: center; flex: none; width: 42px; height: 42px;
+      overflow: hidden; border: 1px solid #454b53; border-radius: 50%; background: none; color: var(--text); }
     .head-rec:active, .head-pdf:active { background: var(--hover); }
     .head-rec i { width: 18px; height: 18px; border-radius: 50%; background: #e5484d; }
     .head-pdf svg { width: 22px; height: 22px; }
     .head-pdf[aria-disabled="true"] { opacity: .35; pointer-events: none; }
-    .home-links:has(#q:focus) :is(.head-rec, .head-pdf) { width: 0; margin-left: -6px; border-width: 0; opacity: 0; pointer-events: none; }
     .collapse { display: grid; place-items: center; flex: none; width: 38px; height: 42px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
     .collapse:hover, .collapse:active { background: var(--hover); }
@@ -542,7 +539,6 @@
       <a class="home" href="tab-editor.html">✎ Tab editor</a>
       <a class="home rec" href="recorder.html" title="Record and edit audio">● Record</a>
       <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
-      <a class="head-rec" href="recorder.html" title="Record and edit audio" aria-label="Recorder"><i></i></a>
       <a class="head-pdf" id="headPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
     </div>
     <div class="chips">
@@ -551,6 +547,7 @@
       <label class="chip ic" title="Show the metronome" aria-label="Metronome"><input type="checkbox" id="showMetro"><span class="lbl">Metronome</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5l3.5 18H6z"/><path d="M7.2 15h9.6"/><path d="M12 15l5-9"/></svg></label>
       <label class="chip ic" title="Tuner (uses the microphone) (T)" aria-label="Tuner"><input type="checkbox" id="showTuner"><span class="lbl">Tuner</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v7a3 3 0 0 0 6 0V3"/><path d="M12 13v8"/></svg></label>
       <label class="chip ic play" title="Show the player (P)" aria-label="Player"><input type="checkbox" id="showPlayer" disabled><span class="lbl">Player</span><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></label>
+      <a class="head-rec" href="recorder.html" title="Record and edit audio" aria-label="Recorder"><i></i></a>
     </div>
     <div class="divider"></div>
     <div class="list" id="list"></div>
@@ -1592,6 +1589,13 @@ let setTunerShown;
 // ---------- phones ----------
 $("scrim").onclick = $("btnCollapse").onclick = () => app.classList.add("hide-sidebar");
 $("fabMenu").onclick = toggleSidebar;
+// Download: in the header on desktop, at the end of the chips row on phones.
+{
+  const mq = window.matchMedia(MOBILE);
+  const placeDownload = () => document.querySelector(mq.matches ? ".chips" : ".home-links").append($("headPdf"));
+  mq.addEventListener("change", placeDownload);
+  placeDownload();
+}
 // The top bar's metronome button mirrors the one in the list: same start/stop, shows the tempo.
 {
   const main = $("btnMetro"), bar = $("barMetro"), bpm = $("bpm");
@@ -1606,7 +1610,7 @@ $("fabMenu").onclick = toggleSidebar;
   bpm.addEventListener("input", sync);
   sync();
 }
-if (isNarrow()) q.placeholder = "Search";
+if (isNarrow()) q.placeholder = "Search tabs…";
 load();
 // ---------- player (originals) ----------
 // The same player card as the tab editor's. Tabs made with data/text_tab_to_pdf.py come with a
