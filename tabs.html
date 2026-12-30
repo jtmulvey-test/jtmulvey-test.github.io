@@ -431,7 +431,7 @@
   .app.focus.metro-pop:not(.focus-side) .metro #bpmDown { order: 3; }
 
   /* Narrow screens: the sidebar overlays the tab instead of squeezing it. */
-  .scrim, #barMetro, .collapse, .fab { display: none; }
+  .scrim, #barMetro, .collapse, .fab, .head-rec { display: none; }
   /* Download: a round icon at the right of the header row (Tab editor on the left); faded until a tab is open. */
   .head-pdf { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--muted); }
   .head-pdf:hover { color: var(--text); background: var(--hover); }
@@ -453,20 +453,25 @@
 
     /* Phones: no way back to the photo site; the search box sits in the header beside the chevron. */
     .help, .home-links .home { display: none; }
-    .home-links { align-items: center; flex-wrap: nowrap; padding: 8px 12px 4px 6px; gap: 4px; }
-    .home-links .search { order: 0; flex: 1 1 auto; min-width: 0; padding: 0 0 0 10px; }
+    .home-links { align-items: center; flex-wrap: nowrap; padding: 8px 12px 4px 6px; gap: 6px; }
+    .home-links .search { order: 0; flex: 1 1 auto; min-width: 0; padding: 0; }
     /* Download sits at the end of the search row; while searching, the box widens over it. */
     .chip.play, .app.show-player.has-play .player { display: none; }
-    .head-pdf { order: 1; display: grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden;
-      border-radius: 50%; color: var(--text); transition: width .15s ease, opacity .15s ease; }
-    .head-pdf:active { background: var(--hover); }
+    /* The recorder's ● and Download: filled circles the size of the chips below, on the same grid
+       (● above the metronome, Download above the tuner). ● is a text link on desktop. */
+    .head-rec, .head-pdf { order: 1; display: grid; place-items: center; flex: none; width: 42px; height: 42px;
+      overflow: hidden; border: 1px solid #454b53; border-radius: 50%; background: var(--panel-2); color: var(--text);
+      transition: width .15s ease, opacity .15s ease; }
+    .head-rec:active, .head-pdf:active { background: var(--hover); }
+    .head-rec i { width: 18px; height: 18px; border-radius: 50%; background: #e5484d; }
+    .head-pdf svg { width: 22px; height: 22px; }
     .head-pdf[aria-disabled="true"] { opacity: .35; pointer-events: none; }
-    .home-links:has(#q:focus) .head-pdf { width: 0; opacity: 0; pointer-events: none; }
-    .collapse { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
+    .home-links:has(#q:focus) :is(.head-rec, .head-pdf) { width: 0; margin-left: -6px; border-width: 0; opacity: 0; pointer-events: none; }
+    .collapse { display: grid; place-items: center; flex: none; width: 38px; height: 42px; padding: 0; border: 0;
       border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
     .collapse:hover, .collapse:active { background: var(--hover); }
-    .search input { height: 48px; font-size: 16px; }
-    .chip { height: 44px; font-size: 14px; }
+    .search input { display: block; height: 42px; font-size: 16px; padding: 0 8px 0 36px; background-position: 12px center; }
+    .chip { height: 42px; font-size: 14px; }
     .chip.ic { width: 42px; }
     .chip.ic .ico { width: 22px; height: 22px; }
     .tn-edit select { height: 40px; font-size: 16px; }   /* 16px: iPhones don't zoom in on it */
@@ -524,6 +529,7 @@
       <a class="home" href="tab-editor.html">✎ Tab editor</a>
       <a class="home rec" href="recorder.html" title="Record and edit audio">● Record</a>
       <div class="search"><input id="q" type="search" placeholder="Search tabs…  ( / )" autocomplete="off"></div>
+      <a class="head-rec" href="recorder.html" title="Record and edit audio" aria-label="Recorder"><i></i></a>
       <a class="head-pdf" id="headPdf" target="_blank" rel="noopener" title="Open the tab as a PDF to save or print it" aria-label="Download PDF" aria-disabled="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></a>
     </div>
     <div class="chips">
@@ -1581,7 +1587,7 @@ $("fabMenu").onclick = toggleSidebar;
   bpm.addEventListener("input", sync);
   sync();
 }
-if (isNarrow()) q.placeholder = "Search tabs…";
+if (isNarrow()) q.placeholder = "Search";
 load();
 // ---------- player (originals) ----------
 // The same player card as the tab editor's. Tabs made with data/text_tab_to_pdf.py come with a
