@@ -594,7 +594,7 @@
       </div>
       <canvas id="cv"></canvas>
       <div class="calib" id="calib" hidden></div>   <!-- phones: an empty track's delay check before recording -->
-      <div class="start" id="start" hidden><span>Tap <i>●</i> to record</span><span>or</span><button class="btn" id="btnStartExample">Download Example</button></div>   <!-- phones: nothing open -->
+      <div class="start" id="start" hidden><button class="btn" id="btnStartRec"><span>Tap <i>●</i> to record</span></button><span>or</span><button class="btn" id="btnStartExample">Download Example</button></div>   <!-- phones: nothing open -->
       <canvas id="ov"></canvas>
       <div class="status"><span id="lenInfo"></span></div>
     </section>
@@ -3399,6 +3399,7 @@ ov.addEventListener("contextmenu", e => { if (MOBILE.matches) e.preventDefault()
 // ---------- buttons and keys ----------
 const on = (id, f) => $(id).addEventListener("click", f);
 on("btnRec", toggleRec);
+on("btnStartRec", toggleRec);   // phones, nothing open: the same as ●
 on("addTrack", addTrack);
 on("btnNew", () => { newTake(); setDrawer(false); });
 // Phones: the edit buttons get a panel of their own above the timeline; elsewhere they sit inside it.
