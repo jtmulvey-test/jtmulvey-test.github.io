@@ -599,7 +599,7 @@
       <div class="status"><span id="lenInfo"></span></div>
     </section>
     <div id="lanesBelow"></div>
-    <button id="addTrack" hidden>+ Add track</button>   <!-- under the last track -->
+    <button id="addTrack" hidden>+ Add Track</button>   <!-- under the last track -->
     <div id="kbar" aria-label="Track the knobs adjust: swipe up or down"></div>
     </div>
 
@@ -1564,9 +1564,9 @@ function askRecord() {
     { t: `Re-record this ${part}`, s: "Clear it and record again (Undo brings it back until you do)",
       f: () => { if (commit(() => { take.kept = []; })) { sel = null; updateUI(); toast(`Tap ● to record the ${part} again.`); } } },
   ];
-  if (MOBILE.matches) opts.push(multi ? { t: "Add a track", s: "Record a new track along with this one",
+  if (MOBILE.matches) opts.push(multi ? { t: "Add a Track", s: "Record a new track along with this one",
     f: () => { addTrack(); toast("Tap ● to record the new track."); } }
-    : { t: "Add a track", s: "Enable Multitrack in the settings to add tracks", off: true });
+    : { t: "Add a Track", s: "Enable Multitrack in the settings to add tracks", off: true });
   showAsk("There's already a recording here", opts);
 }
 // A small menu over the page: a title, choices (title + a line), Cancel. Tap outside or Escape cancels.
@@ -1873,7 +1873,7 @@ function ovD() {
 function renderLanes() {
   const A = $("lanesAbove"), B = $("lanesBelow"); A.innerHTML = ""; B.innerHTML = "";
   $("tl").classList.toggle("collapsed", !!(proj && proj.collapsed && take));
-  $("addTrack").hidden = !take;
+  showAddTrack();
   dirty = true;
   if (!proj || !take) return;
   const ids = projIds(proj.root), i0 = ids.indexOf(take.id);
@@ -2196,6 +2196,7 @@ function selectTrack(id) {
   playhead = clamp(ph, 0, dur()); dirty = true;
   if (was) play(playhead);
 }
+const showAddTrack = () => { $("addTrack").hidden = !take || !LS.get("multitrack", false); };   // only with Multitrack on
 function addTrack() {
   if (rec || !take) return;
   if (!LS.get("multitrack", false)) { toast("Multitrack must be enabled in the settings"); return; }
@@ -2863,7 +2864,7 @@ function renderSettings() {
   $("btnSettings").addEventListener("click", () => setSettingsOpen($("settings").hidden));
   $("setMulti").addEventListener("change", e => {
     if (!e.target.checked && hasTracks()) { e.target.checked = true; toast("This take has more than one track: delete the extra tracks to turn Multitrack off."); return; }
-    LS.set("multitrack", e.target.checked); renderSettings(); knobPages();
+    LS.set("multitrack", e.target.checked); renderSettings(); knobPages(); showAddTrack();
   });
   $("setCount").addEventListener("change", e => { LS.set("countIn", e.target.checked); renderSettings(); });
   for (const b of $("setScope").children) b.addEventListener("click", () => {
@@ -3039,7 +3040,7 @@ function updateUI() {
   $("btnExport").disabled = !!rec || !take || !take.length;
   $("btnExpMenu").disabled = !!rec;
   $("title").disabled = !take; syncTitle();
-  $("addTrack").hidden = !take;
+  showAddTrack();
   $("tl").classList.toggle("noaudio", !has && !rec);
   updateCloudUI();
   $("device").disabled = !!rec;

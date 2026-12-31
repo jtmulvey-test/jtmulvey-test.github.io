@@ -54,7 +54,7 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   The input meter holds a line at the loudest level since the last ● (`meterMax`); on phones it sits just above the play bar.
   Long press on a phone knob shows a short tip (`short` in `KNOBS`). A long press on a knob's value (any device) opens a box to type it
   (`typeKnob`, `knobParse`: numbers, Off / Dry / Centre, L 20 / R 20; clamped; Enter or tapping away sets it, Escape cancels). ● with something on the timeline asks first (`askRecord`, `showAsk` menu): New take (opens an empty one), Re-record this
-  take/track (clears `kept`, undoable), and on phones Add a track (greyed out, "Enable Multitrack in the settings", while that is off); each then waits for ● again.
+  take/track (clears `kept`, undoable), and on phones Add a Track (greyed out, "Enable Multitrack in the settings", while that is off); each then waits for ● again.
   Phones (same @media query as the tab viewer, `MOBILE` in the script): takes in a ☰ drawer; panels: edit buttons
   (moved out of the timeline by `placeTools`), timeline (no ruler or trim handles, time above it), knobs and the |< ● ▶ bar at the
   bottom; round back-up and download buttons in the title row (download uses the format last chosen on desktop).
@@ -63,13 +63,13 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   at the right (a pill with a segment per row, the one on show light grey; top half up, bottom half down, or a swipe up / down
   on it) changes row, round and round (`setKRow`, a CSS transform; knobs turn with an up / down drag).
   Settings (phones): gear button at the right of the play bar (mirrors the knob button; one panel open at a time).
-  Multitrack switch (LS `multitrack`, off: "+ Add track" says it must be enabled; opening a take with tracks turns it
+  Multitrack switch (LS `multitrack`, off: no "+ Add Track" button; opening a take with tracks turns it
   on, and it can't be turned off while the open take has them, `hasTracks`),
   Knobs adjust This track / All tracks (LS `knobScope`; all = track 1's knobs for every track, `knobsOf`),
   Count-in (LS `countIn`, `bpm`): 4 clicks played while already recording, the take starts on the next beat (big 1-4 on
   screen). The clicks are found in the recording (`calibMeasure`) to measure that take's delay (saved as the calibration);
   not heard: the last calibration. With Count-in on, the Calibrate step isn't required.
-  More tracks (phones only, a first try): "+ Add track" under the timeline adds an empty track (a take with `parent`,
+  More tracks (phones only, a first try): "+ Add Track" under the timeline (Multitrack on) adds an empty track (a take with `parent`,
   listed in the take's `tracks`, not in the list); ● records into the open empty track while the others play along
   (lined up on stop: the others start at a scheduled audio-clock time, the worklet reports the frame of its first
   sample, and the browser's outputLatency + baseLatency + mic `getSettings().latency` are trimmed too; a toast says how much). Calibration: an empty track with others to play along to shows a
