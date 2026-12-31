@@ -45,6 +45,8 @@ Images live on pCloud, not in the repo: `https://filedn.com/lbA2Vsf4s7Fj5KoVfXs5
   Sidebar "Example" section (under the takes): "Load the example recording" loads `data/recorder/example.jmrec` (Justin's take, renamed, id "example").
   Export menu "Full take · .jmrec" saves the open take with its edits and settings (header JSON + raw float32 audio;
   the format can hold several takes); Open file loads it (takes already there skipped).
+  `example.jmrec` carries its audio as an MP3 instead (mono 128 kbps, 0.8 MB): header fields `mp3` (bytes) and `align`
+  (samples of the original, `decodeMp3Take` uses them to undo the decoder's delay so the cuts stay in place).
   Edit buttons: Keep only, Restore, Split, then a trash button (deletes the selection, like Delete; there is no Cut button;
   with nothing selected and the waveform on show it asks, then deletes everything on the take / track: `askDeleteAll`).
   Deleting everything is allowed: the take is empty until Undo or Show cuts (export refuses); ● then records into it

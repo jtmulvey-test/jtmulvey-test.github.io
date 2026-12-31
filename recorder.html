@@ -2289,6 +2289,8 @@ function takeItem(t) {
 // "JMREC1" + 2 zero bytes, uint32 header length, the header (JSON: each take's metadata and where its
 // audio is), zero padding to a multiple of 4, then every take's audio as raw 32-bit float, back to back.
 // (The format holds any number of takes; Export writes the open one.)
+// A take can also carry its audio as an MP3 (the example does, to be small): its header entry then has
+// mp3 (its size in bytes) and align (a few samples of the original: { at, step, s }).
 async function saveTakeFile(list = take && take.length ? [take] : []) {
   if (rec) return;
   saveNow();
@@ -2309,6 +2311,21 @@ async function saveTakeFile(list = take && take.length ? [take] : []) {
   download(new Blob([pre, hj, pad, ...audioParts], { type: "application/octet-stream" }), name + ".jmrec");
   toast(`Saved ${name}.jmrec (${(off / 1048576).toFixed(0)} MB). Load it anywhere with Open file.`, 6000);
 }
+// Decoders start an MP3 up to ~50 ms late, each by its own amount, which would shift the take's cuts:
+// find where the original's samples (align) match best, and put the audio back in its place.
+async function decodeMp3Take(mp3, e) {
+  const d = (await new OfflineAudioContext(1, 1, e.meta.sr).decodeAudioData(mp3)).getChannelData(0);
+  const { at, step, s } = e.align;
+  let lag = 0, best = -Infinity;
+  for (let k = -3000; k <= 3000; k++) {
+    let c = 0;
+    for (let i = 0; i < s.length; i++) c += s[i] * (d[at + k + i * step] || 0);
+    if (c > best) { best = c; lag = k; }
+  }
+  const raw = new Float32Array(e.length);
+  raw.set(d.subarray(Math.max(0, lag), Math.max(0, lag) + e.length - Math.max(0, -lag)), Math.max(0, -lag));
+  return raw;
+}
 async function loadAllFromFile(f) {
   toast("Loading " + f.name + "…", 60000);
   try {
@@ -2319,7 +2336,8 @@ async function loadAllFromFile(f) {
     let added = 0, skipped = 0;
     for (const e of head.takes) {
       if (takes.some(t => t.id === e.meta.id)) { skipped++; continue; }
-      const raw = new Float32Array(ab.slice(base + e.offset, base + e.offset + e.length * 4));
+      const raw = e.mp3 ? await decodeMp3Take(ab.slice(base + e.offset, base + e.offset + e.mp3), e)
+        : new Float32Array(ab.slice(base + e.offset, base + e.offset + e.length * 4));
       const t = e.meta; t.knobs = Object.assign({}, KNOB_DEFAULTS, t.knobs);
       await tx("audio", "readwrite", s => s.put({ id: t.id, raw }));
       await tx("meta", "readwrite", s => s.put(t));
